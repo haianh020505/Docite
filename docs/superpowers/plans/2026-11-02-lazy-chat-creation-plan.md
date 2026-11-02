@@ -74,7 +74,7 @@ Expected: PASS (Exit code 0, 0 type errors)
 Run: `npm --prefix apps/web run lint`
 Expected: PASS (Exit code 0, 0 lint errors)
 
-- [ ] **Step 5: Commit changes**
+- [x] **Step 5: Commit changes**
 
 ```bash
 git add apps/web/src/pages/ChatPage.tsx
