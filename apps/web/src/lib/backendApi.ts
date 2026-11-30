@@ -1,5 +1,5 @@
 import { apiRequest } from "./auth";
-import type { ChatMessage, ChatSession, Citation, DocItem, Invite, Member, Role } from "./types";
+import type { ChatMessage, ChatSession, Citation, DocItem, DocType, Invite, Member, Role } from "./types";
 
 interface DocumentPayload {
   id: string;
@@ -7,6 +7,8 @@ interface DocumentPayload {
   size_bytes: number;
   status: "processing" | "ready" | "failed";
   error_message: string | null;
+  doc_type: DocType | null;
+  chunk_method: DocType | null;
   created_at: string;
 }
 
@@ -29,6 +31,8 @@ function docItem(item: DocumentPayload): DocItem {
     uploadDate: new Date(item.created_at).toLocaleDateString("vi-VN"),
     status: item.status === "ready" ? "Ready" : item.status === "failed" ? "Failed" : "Processing",
     errorMessage: item.error_message,
+    docType: item.doc_type,
+    chunkMethod: item.chunk_method,
   };
 }
 export async function backendDocuments(): Promise<{ items: DocItem[]; quota: DocumentsPayload["quota"] }> {
@@ -36,10 +40,19 @@ export async function backendDocuments(): Promise<{ items: DocItem[]; quota: Doc
   return { items: payload.items.map(docItem), quota: payload.quota };
 }
 
-export async function backendUploadDocument(file: File): Promise<DocItem> {
+export async function backendUploadDocument(file: File, docType: DocType | null): Promise<DocItem> {
   const body = new FormData();
   body.append("file", file);
+  if (docType) body.append("doc_type", docType);
   return docItem(await apiRequest<DocumentPayload>("/v1/documents", { method: "POST", body }));
+}
+
+export async function backendSetDocumentType(id: string, docType: DocType | null): Promise<DocItem> {
+  return docItem(await apiRequest<DocumentPayload>(`/v1/documents/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ doc_type: docType }),
+  }));
 }
 
 export async function backendDeleteDocument(id: string): Promise<void> {

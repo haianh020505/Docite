@@ -1,5 +1,6 @@
 export type Role = "admin" | "member";
 export type DocStatus = "Processing" | "Ready" | "Failed";
+export type DocType = "legal" | "slides" | "general";
 
 export interface Session {
   user_id: string;
@@ -18,6 +19,8 @@ export interface DocItem {
   uploadDate: string;
   status: DocStatus;
   errorMessage?: string | null;
+  docType: DocType | null;
+  chunkMethod: DocType | null;
 }
 
 export interface Citation {

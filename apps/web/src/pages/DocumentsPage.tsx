@@ -3,15 +3,39 @@ import { UploadCloud, FileText, Trash2, Search, Filter, AlertCircle, CheckCircle
 import {
   backendDeleteDocument,
   backendDocuments,
+  backendSetDocumentType,
   backendUploadDocument,
 } from "@/lib/backendApi";
 import { getSession } from "@/lib/auth";
 import { LIMITS } from "@/config/limits";
-import type { DocItem, Session } from "@/lib/types";
+import type { DocItem, DocType, Session } from "@/lib/types";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Pagination } from "@/components/Pagination";
 
 const PAGE_SIZE = 5;
+
+const DOC_TYPE_LABELS: Record<DocType, string> = {
+  legal: "Văn bản pháp quy / quy chế / hợp đồng",
+  slides: "Slide trình chiếu",
+  general: "Khác",
+};
+
+function docTypeLabel(docType: DocType | null) {
+  return docType ? DOC_TYPE_LABELS[docType] : "Tự động nhận diện";
+}
+
+function docTypeText(d: DocItem) {
+  return d.docType === null && d.chunkMethod ? `Tự động · ${docTypeLabel(d.chunkMethod)}` : docTypeLabel(d.docType);
+}
+
+function DocTypeOptions({ autoLabel }: { autoLabel: string }) {
+  return (
+    <>
+      <option value="">{autoLabel}</option>
+      {(Object.keys(DOC_TYPE_LABELS) as DocType[]).map((t) => <option key={t} value={t}>{DOC_TYPE_LABELS[t]}</option>)}
+    </>
+  );
+}
 
 export default function DocumentsPage() {
   const [session, setSession] = useState<Session | null>(() => getSession());
@@ -25,6 +49,7 @@ export default function DocumentsPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [documentToDelete, setDocumentToDelete] = useState<DocItem | null>(null);
+  const [uploadType, setUploadType] = useState<DocType | null>(null);
 
   function refresh() {
     const s = getSession();
@@ -73,6 +98,14 @@ export default function DocumentsPage() {
     setDocumentToDelete(null);
   }
 
+  function changeDocumentType(doc: DocItem, docType: DocType | null) {
+    setError(null);
+    setNotice(null);
+    backendSetDocumentType(doc.id, docType).then((updated) => {
+      setDocs((items) => items.map((item) => (item.id === updated.id ? updated : item)));
+    }).catch((err) => setError(err instanceof Error ? err.message : "Đổi loại tài liệu thất bại."));
+  }
+
   function handleProcessFile(file: File) {
     if (!session) return;
     setError(null);
@@ -83,7 +116,7 @@ export default function DocumentsPage() {
       return;
     }
 
-    backendUploadDocument(file).then((created) => {
+    backendUploadDocument(file, uploadType).then((created) => {
       refresh();
       setPage(1);
       setNotice(`Đã tải lên "${file.name}" (${created.sizeMB} MB). Đang tiến hành phân tách và chuyển trạng thái sang Ready.`);
@@ -166,22 +199,34 @@ export default function DocumentsPage() {
       )}
 
       {session?.role === "admin" && (
-        <label
-          onDragOver={(e) => {
-            e.preventDefault();
-            setIsDragging(true);
-          }}
-          onDragLeave={() => setIsDragging(false)}
-          onDrop={onDrop}
-          className={`docite-upload !min-h-[110px] !p-4 mb-3 sm:mb-4 ${isDragging ? "is-dragging" : ""}`}
-        >
-          <span className="docite-upload__icon !w-9 !h-9 !mb-1.5"><UploadCloud size={20} aria-hidden="true" /></span>
-          <span className="docite-upload__title text-xs sm:text-sm">Kéo-thả tệp PDF vào đây hoặc bấm để chọn tệp</span>
-          <span className="docite-upload__copy !mt-0.5 text-xs">
-            Mỗi file tối đa <strong>{maxFileMB} MB</strong>. Vượt giới hạn sẽ bị từ chối ngay lập tức (tương đương mã lỗi HTTP 413).
-          </span>
-          <input type="file" accept=".pdf" onChange={onFileInput} className="sr-only" />
-        </label>
+        <div className="flex flex-col sm:flex-row gap-3 mb-3 sm:mb-4">
+          <label
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDragging(true);
+            }}
+            onDragLeave={() => setIsDragging(false)}
+            onDrop={onDrop}
+            className={`docite-upload !min-h-[110px] !p-4 flex-1 ${isDragging ? "is-dragging" : ""}`}
+          >
+            <span className="docite-upload__icon !w-9 !h-9 !mb-1.5"><UploadCloud size={20} aria-hidden="true" /></span>
+            <span className="docite-upload__title text-xs sm:text-sm">Kéo-thả tệp PDF vào đây hoặc bấm để chọn tệp</span>
+            <span className="docite-upload__copy !mt-0.5 text-xs">
+              Mỗi file tối đa <strong>{maxFileMB} MB</strong>. Vượt giới hạn sẽ bị từ chối ngay lập tức (tương đương mã lỗi HTTP 413).
+            </span>
+            <input type="file" accept=".pdf" onChange={onFileInput} className="sr-only" />
+          </label>
+          <label className="docite-settings__field sm:w-72 sm:self-center">
+            <span>Loại tài liệu</span>
+            <select
+              value={uploadType ?? ""}
+              onChange={(e) => setUploadType((e.target.value || null) as DocType | null)}
+              className="docite-field w-full min-w-0 px-3 text-xs"
+            >
+              <DocTypeOptions autoLabel={docTypeLabel(null)} />
+            </select>
+          </label>
+        </div>
       )}
 
       <div className="docite-filter-bar mb-3 sm:mb-4">
@@ -227,7 +272,10 @@ export default function DocumentsPage() {
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-start gap-2.5 min-w-0">
                   <FileText size={18} className="text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span className="font-semibold text-sm text-slate-800 break-all">{d.name}</span>
+                  <div className="min-w-0">
+                    <span className="font-semibold text-sm text-slate-800 break-all">{d.name}</span>
+                    <p className="mt-0.5 text-xs text-slate-500">{docTypeText(d)}</p>
+                  </div>
                 </div>
                 <span className={`docite-status shrink-0 ${d.status === "Ready" ? "docite-status--ready" : d.status === "Processing" ? "docite-status--processing" : "docite-status--failed"}`}>
                   {d.status === "Ready" ? "Sẵn sàng" : d.status === "Processing" ? "Đang xử lý" : "Lỗi xử lý"}
@@ -269,6 +317,7 @@ export default function DocumentsPage() {
                 <th scope="col">Tên tài liệu</th>
                 {session?.role === "admin" && <th scope="col">Dung lượng</th>}
                 {session?.role === "admin" && <th scope="col">Ngày tải lên</th>}
+                <th scope="col">Loại tài liệu</th>
                 <th scope="col">Trạng thái</th>
                 {session?.role === "admin" && <th scope="col" className="text-right">Thao tác</th>}
               </tr>
@@ -279,6 +328,19 @@ export default function DocumentsPage() {
                   <td><div className="docite-table__name"><FileText size={16} aria-hidden="true" /><span>{d.name}</span></div></td>
                   {session?.role === "admin" && <td className="docite-table__mono">{d.sizeMB} MB</td>}
                   {session?.role === "admin" && <td>{d.uploadDate}</td>}
+                  <td>
+                    {session?.role === "admin" && d.status === "Ready" ? (
+                      <select
+                        value={d.docType ?? ""}
+                        onChange={(e) => changeDocumentType(d, (e.target.value || null) as DocType | null)}
+                        aria-label={`Loại tài liệu của ${d.name}`}
+                        className="docite-field !min-h-[38px] !py-1.5 !px-3 text-xs"
+                      >
+                        {/* The automatic option names the type detection applied. */}
+                        <DocTypeOptions autoLabel={d.docType === null ? docTypeText(d) : docTypeLabel(null)} />
+                      </select>
+                    ) : docTypeText(d)}
+                  </td>
                   <td><span className={`docite-status ${d.status === "Ready" ? "docite-status--ready" : d.status === "Processing" ? "docite-status--processing" : "docite-status--failed"}`}>{d.status === "Ready" ? "Sẵn sàng" : d.status === "Processing" ? "Đang xử lý" : "Lỗi xử lý"}</span>{d.status === "Failed" && d.errorMessage && <p className="mt-1 text-xs text-red-600">{d.errorMessage}</p>}</td>
                   {session?.role === "admin" && <td className="text-right">
                     <button
@@ -295,7 +357,7 @@ export default function DocumentsPage() {
               ))}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={session?.role === "admin" ? 5 : 2}>
+                  <td colSpan={session?.role === "admin" ? 6 : 3}>
                     <div className="docite-empty"><FileText size={24} aria-hidden="true" /><strong>Không tìm thấy tài liệu</strong><span>Thử đổi từ khóa hoặc bộ lọc để xem các tài liệu khác trong kho.</span></div>
                   </td>
                 </tr>
