@@ -2,12 +2,14 @@
 
 Usage (from evals/):
   python run_eval.py --label <label> [--reuse-index] [--limit N] [--with-generation]
-                     [--threshold FLOAT] [--tenant TENANT_ID ...]
+                     [--threshold FLOAT] [--tenant TENANT_ID ...] [--general-max-tokens N]
 
 --tenant (repeatable) ingests and scores only those tenants; the default is all of them.
+--general-max-tokens overrides AI_CONFIG.general_max_tokens (at most 448) before ingest.
 
 Writes reports/<label>.json (config, per-question records, summaries) and reports/<label>.md.
-The Chroma index lives in .work/chroma/<label>/ and is rebuilt unless --reuse-index.
+The Chroma index lives in .work/chroma/<label>/ and is rebuilt unless --reuse-index;
+--reuse-index refuses to run unless reports/<label>.json used the same general_max_tokens.
 """
 
 import argparse
@@ -37,6 +39,8 @@ D4_WRONG_DOCUMENT = 0.10
 D4_WRONG_DOCUMENT_CONFUSABLE = 0.20
 RATE_LIMIT_RETRIES = 3
 RATE_LIMIT_WAIT_S = 20
+# "passage: " + a 48-token header + a 448-token chunk stays within e5-small's 512 tokens.
+MAX_CHUNK_TOKENS = 448
 
 METRICS = [
     ("n_questions", "Questions"),
@@ -167,6 +171,28 @@ async def _run(
     if args.threshold is not None:
         # retrieve() reads the threshold on every call; recorded in config below.
         AI_CONFIG.no_source_threshold = args.threshold
+    if args.general_max_tokens is not None:
+        # chunk_document() reads the budget per call; recorded in config below.
+        AI_CONFIG.general_max_tokens = args.general_max_tokens
+    if args.reuse_index:
+        # The index keeps chunks of the size it was built with; mixing sizes skews results.
+        previous = REPORTS_DIR / f"{args.label}.json"
+        stored = (
+            json.loads(previous.read_text(encoding="utf-8"))["config"]
+            if previous.exists()
+            else {}
+        )
+        if stored.get("general_max_tokens") != AI_CONFIG.general_max_tokens:
+            sys.exit(
+                f"--reuse-index: {previous.name} has general_max_tokens="
+                f"{stored.get('general_max_tokens')}, this run uses "
+                f"{AI_CONFIG.general_max_tokens}; rerun without --reuse-index"
+            )
+    filenames = {
+        d["document_id"]: d["filename"]
+        for t in manifest["tenants"]
+        for d in t["documents"]
+    }
 
     documents = {
         t["tenant_id"]: [d["document_id"] for d in t["documents"]]
@@ -185,10 +211,11 @@ async def _run(
             if document_id in present:
                 continue
             started = time.perf_counter()
-            await pipeline.ingest_document(
+            # The manifest filename is the upload name, so embedded titles match production.
+            chunks, _, chunk_method = await pipeline.ingest_document(
                 document_id,
                 tenant_id,
-                f"{document_id}.pdf",
+                filenames[document_id],
                 pdf_path(document_id).read_bytes(),
             )
             seconds = time.perf_counter() - started
@@ -199,10 +226,13 @@ async def _run(
                     "document_id": document_id,
                     "pages": page_counts[document_id],
                     "seconds": seconds,
+                    "chunk_method": chunk_method,
+                    "chunks": len(chunks),
                 }
             )
             print(
-                f"ingested {document_id}: {page_counts[document_id]} pages in {seconds:.1f}s"
+                f"ingested {document_id} ({chunk_method}, {len(chunks)} chunks): "
+                f"{page_counts[document_id]} pages in {seconds:.1f}s"
             )
     per_100 = ingest_seconds / ingest_pages * 100 if ingest_pages else None
 
@@ -222,7 +252,7 @@ async def _run(
         )
         latency_ms = (time.perf_counter() - started) * 1000
         hits = tuple(
-            Hit(c.chunk.document_id, c.chunk.page_number, c.chunk.page_number)
+            Hit(c.chunk.document_id, c.chunk.page_number, c.chunk.page_end)
             for c in chunks
         )
         leaked = sum(hit.document_id not in document_ids for hit in hits)
@@ -243,7 +273,12 @@ async def _run(
                 "tenant_id": question.tenant_id,
                 "kind": question.kind,
                 "hits": [
-                    [c.chunk.document_id, c.chunk.page_number, round(c.score, 4)]
+                    [
+                        c.chunk.document_id,
+                        c.chunk.page_number,
+                        c.chunk.page_end,
+                        round(c.score, 4),
+                    ]
                     for c in chunks
                 ],
                 "first_relevant_rank": first_relevant_rank(hits, question.answers),
@@ -307,7 +342,19 @@ def main() -> None:
     parser.add_argument(
         "--tenant", action="append", help="only this tenant (repeatable); default all"
     )
+    parser.add_argument(
+        "--general-max-tokens",
+        type=int,
+        help=f"override AI_CONFIG.general_max_tokens (1..{MAX_CHUNK_TOKENS})",
+    )
     args = parser.parse_args()
+    if args.general_max_tokens is not None and not (
+        0 < args.general_max_tokens <= MAX_CHUNK_TOKENS
+    ):
+        sys.exit(
+            f"--general-max-tokens must be 1..{MAX_CHUNK_TOKENS}: a larger chunk plus "
+            "the passage prefix and header overflows e5-small's 512-token input"
+        )
 
     manifest = load_manifest(ROOT / "datasets" / "manifest.json")
     unknown = set(args.tenant or ()) - {t["tenant_id"] for t in manifest["tenants"]}

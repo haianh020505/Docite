@@ -19,6 +19,12 @@ from metrics.retrieval import Hit, Question, QuestionResult, summarize
 KEYS = ("recall_at_5", "no_source_accuracy", "false_refusal_rate")
 
 
+def _hit(record_hit: list) -> Hit:
+    # Reports before chunker 2 store [document_id, page, score]: a chunk was one page.
+    document_id, page, *page_end, _score = record_hit
+    return Hit(document_id, page, page_end[0] if page_end else page)
+
+
 def sweep(
     records: list[dict], questions: dict[str, Question], thresholds: list[float]
 ) -> list[dict]:
@@ -28,11 +34,7 @@ def sweep(
         results = [
             QuestionResult(
                 questions[r["id"]],
-                tuple(
-                    Hit(document_id, page, page)
-                    for document_id, page, score in r["hits"]
-                    if score >= threshold
-                ),
+                tuple(_hit(hit) for hit in r["hits"] if hit[-1] >= threshold),
                 r.get("latency_ms", 0.0),
                 r.get("leaked", 0),
             )

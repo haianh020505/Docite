@@ -84,18 +84,24 @@ def test_cross_tenant_probe_searches_every_corpus_document():
     assert leaks == 2
 
 
-def test_sweep_filters_hits_by_threshold():
+def _sweep_module():
     import importlib.util
 
     from dataset import ROOT
-    from metrics.retrieval import GroundTruth, Question
 
     spec = importlib.util.spec_from_file_location(
         "threshold_sweep", ROOT / "tools" / "threshold_sweep.py"
     )
-    sweep_module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(sweep_module)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
+
+def test_sweep_filters_hits_by_threshold():
+    from metrics.retrieval import GroundTruth, Question
+
+    sweep_module = _sweep_module()
+    # Reports written before chunker 2 store [document_id, page, score].
     records = [
         {"id": "a", "hits": [["d1", 3, 0.8], ["d1", 9, 0.6]]},
         {"id": "n", "hits": [["d1", 1, 0.7]]},
@@ -122,8 +128,11 @@ def test_tenant_flag_limits_ingest_and_questions(tmp_path, monkeypatch):
     ingested = []
 
     class Pipeline:  # stands in for docite_ai.pipeline: no model, no Chroma
-        async def ingest_document(self, document_id, tenant_id, filename, data):
+        async def ingest_document(
+            self, document_id, tenant_id, filename, data, doc_type=None
+        ):
             ingested.append(document_id)
+            return [], 0, "general"
 
         async def retrieve(self, text, tenant_id, document_ids):
             return []
@@ -133,7 +142,7 @@ def test_tenant_flag_limits_ingest_and_questions(tmp_path, monkeypatch):
     monkeypatch.setattr(run_eval, "REPORTS_DIR", tmp_path / "reports")
     manifest = {
         "tenants": [
-            {"tenant_id": t, "documents": [{"document_id": d}]}
+            {"tenant_id": t, "documents": [{"document_id": d, "filename": f"{d}.pdf"}]}
             for t, d in (("eval-t1", "t1-d1"), ("eval-t4", "t4-d1"))
         ]
     }
@@ -150,6 +159,7 @@ def test_tenant_flag_limits_ingest_and_questions(tmp_path, monkeypatch):
         with_generation=False,
         threshold=None,
         tenant=["eval-t4"],
+        general_max_tokens=None,
     )
 
     asyncio.run(run_eval._run(args, manifest, questions, {"t1-d1": 3, "t4-d1": 2}))
@@ -212,3 +222,143 @@ def test_tenant_flag_does_not_open_unselected_pdfs(tmp_path, monkeypatch):
     [(full, page_counts)] = ran
     assert full is manifest  # the leak probe still sees every corpus document
     assert page_counts == {"t4-d1": 1}
+
+
+class _Pipeline:  # stands in for docite_ai.pipeline: no model, no Chroma
+    def __init__(self, hits=()):
+        self.hits = list(hits)
+        self.ingested = []  # (filename, general_max_tokens at ingest time)
+
+    async def ingest_document(
+        self, document_id, tenant_id, filename, data, doc_type=None
+    ):
+        from docite_ai.config import AI_CONFIG
+
+        self.ingested.append((filename, AI_CONFIG.general_max_tokens))
+        return ["chunk"] * 3, 9, "legal"
+
+    async def retrieve(self, text, tenant_id, document_ids):
+        return self.hits
+
+    async def list_document_vector_ids(self, tenant_id):
+        return set()
+
+
+def _question():
+    from metrics.retrieval import GroundTruth, Question
+
+    return Question(
+        "t1-a01", "eval-t1", "?", "answerable", (GroundTruth("t1-d1", (4,)),), "r"
+    )
+
+
+def _run_one_document(tmp_path, monkeypatch, pipeline, **overrides):
+    """Run _run on one eval-t1 document with a fake pipeline; return the JSON report."""
+    import asyncio
+    import json
+    from types import SimpleNamespace
+
+    import docite_ai
+    from docite_ai.config import AI_CONFIG
+
+    # _run sets these on the shared config; monkeypatch restores them after the test.
+    monkeypatch.setattr(AI_CONFIG, "general_max_tokens", AI_CONFIG.general_max_tokens)
+    monkeypatch.setattr(docite_ai, "pipeline", pipeline, raising=False)
+    monkeypatch.setattr(run_eval, "pdf_path", lambda d: tmp_path / f"{d}.pdf")
+    monkeypatch.setattr(run_eval, "REPORTS_DIR", tmp_path / "reports")
+    (tmp_path / "t1-d1.pdf").write_bytes(b"%PDF")
+    manifest = {
+        "tenants": [
+            {
+                "tenant_id": "eval-t1",
+                "documents": [
+                    {"document_id": "t1-d1", "filename": "luat-doanh-nghiep-2020.pdf"}
+                ],
+            }
+        ]
+    }
+    args = {
+        "label": "x",
+        "reuse_index": False,
+        "limit": None,
+        "with_generation": False,
+        "threshold": None,
+        "tenant": None,
+        "general_max_tokens": None,
+        **overrides,
+    }
+    asyncio.run(
+        run_eval._run(SimpleNamespace(**args), manifest, [_question()], {"t1-d1": 9})
+    )
+    return json.loads((tmp_path / "reports" / "x.json").read_text("utf-8"))
+
+
+def test_hits_use_page_end(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    spanning = SimpleNamespace(
+        chunk=SimpleNamespace(document_id="t1-d1", page_number=3, page_end=5),
+        score=0.9,
+    )
+    report = _run_one_document(tmp_path, monkeypatch, _Pipeline([spanning]))
+
+    [record] = report["records"]
+    assert record["hits"] == [["t1-d1", 3, 5, 0.9]]
+    assert record["first_relevant_rank"] == 1  # ground-truth page 4 lies in 3..5
+    [row] = _sweep_module().sweep(report["records"], {"t1-a01": _question()}, [0.5])
+    assert row["recall_at_5"] == 1.0
+
+
+def test_ingest_uses_manifest_filename(tmp_path, monkeypatch):
+    pipeline = _Pipeline()
+    _run_one_document(tmp_path, monkeypatch, pipeline)
+    assert [filename for filename, _ in pipeline.ingested] == [
+        "luat-doanh-nghiep-2020.pdf"
+    ]
+
+
+def test_general_max_tokens_flag_reaches_config_and_report(tmp_path, monkeypatch):
+    import sys
+
+    import pytest
+
+    pipeline = _Pipeline()
+    report = _run_one_document(tmp_path, monkeypatch, pipeline, general_max_tokens=256)
+
+    assert [size for _, size in pipeline.ingested] == [256]  # set before ingest
+    assert report["config"]["general_max_tokens"] == 256
+    markdown = (tmp_path / "reports" / "x.md").read_text("utf-8")
+    assert "| general_max_tokens | 256 |" in markdown
+
+    # Above 448 a chunk plus prefix and header no longer fits e5's 512 tokens.
+    monkeypatch.setattr(
+        sys, "argv", ["run_eval.py", "--label", "x", "--general-max-tokens", "512"]
+    )
+    # Without the check main() would go on to a real run; stop it before that.
+    monkeypatch.setattr(
+        run_eval, "load_manifest", lambda path: pytest.fail("512 was accepted")
+    )
+    with pytest.raises(SystemExit, match="448"):
+        run_eval.main()
+
+
+def test_reuse_index_refuses_another_general_size(tmp_path, monkeypatch):
+    import pytest
+
+    _run_one_document(tmp_path, monkeypatch, _Pipeline(), general_max_tokens=256)
+
+    with pytest.raises(SystemExit, match="general_max_tokens"):
+        _run_one_document(
+            tmp_path, monkeypatch, _Pipeline(), reuse_index=True, general_max_tokens=448
+        )
+    pipeline = _Pipeline()
+    _run_one_document(
+        tmp_path, monkeypatch, pipeline, reuse_index=True, general_max_tokens=256
+    )
+    assert pipeline.ingested == [("luat-doanh-nghiep-2020.pdf", 256)]
+
+
+def test_ingest_records_chunk_method(tmp_path, monkeypatch):
+    report = _run_one_document(tmp_path, monkeypatch, _Pipeline())
+    [record] = report["ingest"]["documents"]
+    assert (record["chunk_method"], record["chunks"]) == ("legal", 3)
