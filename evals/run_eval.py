@@ -1,9 +1,323 @@
-"""evals/run_eval.py — Evaluation runner entry point (stub).
+"""Offline eval runner: ingest the corpus into a throwaway Chroma, retrieve, score, report.
 
-Usage:
-  python run_eval.py [--dataset datasets/sample_qa.json] [--output reports/]
+Usage (from evals/):
+  python run_eval.py --label <label> [--reuse-index] [--limit N] [--with-generation]
+                     [--threshold FLOAT]
+
+Writes reports/<label>.json (config, per-question records, summaries) and reports/<label>.md.
+The Chroma index lives in .work/chroma/<label>/ and is rebuilt unless --reuse-index.
 """
 
-# TODO: implement evaluation loop
+import argparse
+import asyncio
+import json
+import os
+import shutil
+import sys
+import time
+from pathlib import Path
+
+import fitz
+
+from dataset import ROOT, load_manifest, load_questions, pdf_path, validate
+from metrics.retrieval import (
+    ANSWERABLE,
+    Hit,
+    QuestionResult,
+    first_relevant_rank,
+    summarize,
+)
+from metrics.rouge import rouge_l_f1
+
+WORK_ROOT = ROOT / ".work"
+REPORTS_DIR = ROOT / "reports"
+D4_WRONG_DOCUMENT = 0.10
+D4_WRONG_DOCUMENT_CONFUSABLE = 0.20
+RATE_LIMIT_RETRIES = 3
+RATE_LIMIT_WAIT_S = 20
+
+METRICS = [
+    ("n_questions", "Questions"),
+    ("recall_at_5", "Recall@5"),
+    ("mrr", "MRR"),
+    ("wrong_document_rate", "Wrong-document rate"),
+    ("wrong_document_rate_confusable", "Wrong-document rate (confusable)"),
+    ("no_source_accuracy", "No-source accuracy"),
+    ("false_refusal_rate", "False refusal rate"),
+    ("cross_tenant_leaks", "Cross-tenant leaks"),
+    ("latency_p50_ms", "Latency p50 (ms)"),
+    ("latency_p95_ms", "Latency p95 (ms)"),
+    ("rouge_l_f1", "ROUGE-L F1"),
+]
+
+
+def prepare_chroma_dir(label: str, reuse: bool) -> Path:
+    directory = WORK_ROOT / "chroma" / label
+    if directory.exists() and not reuse:
+        shutil.rmtree(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    return directory
+
+
+def _fmt(value) -> str:
+    if value is None:
+        return "n/a"
+    if isinstance(value, float):
+        return f"{value:.3f}"
+    return str(value)
+
+
+def render_report(
+    label: str,
+    config: dict,
+    overall: dict,
+    per_tenant: dict[str, dict],
+    ingest_s_per_100_pages: float | None,
+) -> str:
+    wrong = overall.get("wrong_document_rate") or 0.0
+    wrong_confusable = overall.get("wrong_document_rate_confusable") or 0.0
+    fired = wrong > D4_WRONG_DOCUMENT or wrong_confusable > D4_WRONG_DOCUMENT_CONFUSABLE
+    leaks = overall.get("cross_tenant_leaks", 0)
+    ingest = (
+        "n/a (index reused)"
+        if ingest_s_per_100_pages is None
+        else f"{ingest_s_per_100_pages:.1f} s per 100 pages"
+    )
+    lines = [
+        f"# Eval report: {label}",
+        "",
+        (
+            f"- D4 trigger: {'FIRED' if fired else 'not fired'} (wrong-document rate "
+            f"{_fmt(wrong)}, fires above {D4_WRONG_DOCUMENT}; confusable "
+            f"{_fmt(wrong_confusable)}, fires above {D4_WRONG_DOCUMENT_CONFUSABLE})"
+        ),
+        f"- Cross-tenant leaks: {leaks}" + (" — LEAK" if leaks else ""),
+        f"- Ingest: {ingest}",
+    ]
+    if "generation_failed" in overall:
+        lines.append(f"- Generation failed: {overall['generation_failed']}")
+    tenants = sorted(per_tenant)
+    lines += [
+        "",
+        "## Metrics",
+        "",
+        "| Metric | Overall | " + " | ".join(tenants) + " |",
+        "|---|---|" + "---|" * len(tenants),
+    ]
+    for key, name in METRICS:
+        cells = [_fmt(overall.get(key))] + [
+            _fmt(per_tenant[t].get(key)) for t in tenants
+        ]
+        lines.append(f"| {name} | " + " | ".join(cells) + " |")
+    lines += ["", "## Config", "", "| Key | Value |", "|---|---|"]
+    lines += [f"| {key} | {value} |" for key, value in config.items()]
+    return "\n".join(lines) + "\n"
+
+
+async def _generate(pipeline, question, document_ids: list[str]):
+    """Return (answer text, ROUGE-L F1, failed). A refusal scores 0.0.
+
+    Rate limits are retried; any other Groq API error marks the question failed so
+    the run keeps its results instead of aborting.
+    """
+    from groq import APIError, RateLimitError
+
+    for attempt in range(RATE_LIMIT_RETRIES + 1):
+        try:
+            answer = await pipeline.answer_question(
+                question.text, question.tenant_id, document_ids
+            )
+        except RateLimitError:
+            if attempt == RATE_LIMIT_RETRIES:
+                return None, None, True
+            await asyncio.sleep(RATE_LIMIT_WAIT_S)
+            continue
+        except APIError as exc:
+            print(f"generation failed: {type(exc).__name__}")
+            return None, None, True
+        score = (
+            rouge_l_f1(answer.text, question.reference_answer)
+            if answer.has_source
+            else 0.0
+        )
+        return answer.text, score, False
+    return None, None, True
+
+
+async def cross_tenant_probe(
+    pipeline, text: str, tenant_id: str, own_ids: list[str], all_ids: list[str]
+) -> int:
+    """Count hits outside the tenant when retrieval is offered every corpus document.
+
+    Passing only the tenant's own ids would let the document filter hide a broken
+    tenant filter, so the probe relies on the tenant_id filter alone.
+    """
+    chunks = await pipeline.retrieve(text, tenant_id, all_ids)
+    return sum(c.chunk.document_id not in own_ids for c in chunks)
+
+
+async def _run(
+    args, manifest: dict, questions: list, page_counts: dict[str, int]
+) -> None:
+    from docite_ai import pipeline
+    from docite_ai.config import AI_CONFIG
+
+    if args.threshold is not None:
+        # retrieve() reads the threshold on every call; recorded in config below.
+        AI_CONFIG.no_source_threshold = args.threshold
+
+    documents = {
+        t["tenant_id"]: [d["document_id"] for d in t["documents"]]
+        for t in manifest["tenants"]
+    }
+
+    ingest_seconds, ingest_pages, ingest_records = 0.0, 0, []
+    for tenant_id, document_ids in documents.items():
+        present = (
+            await pipeline.list_document_vector_ids(tenant_id)
+            if args.reuse_index
+            else set()
+        )
+        for document_id in document_ids:
+            if document_id in present:
+                continue
+            started = time.perf_counter()
+            await pipeline.ingest_document(
+                document_id,
+                tenant_id,
+                f"{document_id}.pdf",
+                pdf_path(document_id).read_bytes(),
+            )
+            seconds = time.perf_counter() - started
+            ingest_seconds += seconds
+            ingest_pages += page_counts[document_id]
+            ingest_records.append(
+                {
+                    "document_id": document_id,
+                    "pages": page_counts[document_id],
+                    "seconds": seconds,
+                }
+            )
+            print(
+                f"ingested {document_id}: {page_counts[document_id]} pages in {seconds:.1f}s"
+            )
+    per_100 = ingest_seconds / ingest_pages * 100 if ingest_pages else None
+
+    all_ids = [d for ids in documents.values() for d in ids]
+    first_tenant = next(iter(documents))
+    await pipeline.retrieve("warm-up", first_tenant, documents[first_tenant])
+
+    selected = questions[: args.limit] if args.limit else questions
+    results, records, generation_failed = [], [], 0
+    for number, question in enumerate(selected, start=1):
+        document_ids = documents[question.tenant_id]
+        started = time.perf_counter()
+        chunks = await pipeline.retrieve(
+            question.text, question.tenant_id, document_ids
+        )
+        latency_ms = (time.perf_counter() - started) * 1000
+        hits = tuple(
+            Hit(c.chunk.document_id, c.chunk.page_number, c.chunk.page_number)
+            for c in chunks
+        )
+        leaked = sum(hit.document_id not in document_ids for hit in hits)
+        leaked += await cross_tenant_probe(
+            pipeline, question.text, question.tenant_id, document_ids, all_ids
+        )
+        answer_text, rouge, failed = None, None, False
+        if args.with_generation and question.kind in ANSWERABLE:
+            answer_text, rouge, failed = await _generate(
+                pipeline, question, document_ids
+            )
+            generation_failed += failed
+        result = QuestionResult(question, hits, latency_ms, leaked, rouge)
+        results.append(result)
+        records.append(
+            {
+                "id": question.id,
+                "tenant_id": question.tenant_id,
+                "kind": question.kind,
+                "hits": [
+                    [c.chunk.document_id, c.chunk.page_number, round(c.score, 4)]
+                    for c in chunks
+                ],
+                "first_relevant_rank": first_relevant_rank(hits, question.answers),
+                "latency_ms": latency_ms,
+                "leaked": leaked,
+                "rouge_l": rouge,
+                "answer": answer_text,
+                "generation_failed": failed,
+            }
+        )
+        if number % 10 == 0 or number == len(selected):
+            print(f"{number}/{len(selected)} questions")
+
+    overall = summarize(results)
+    if args.with_generation:
+        overall["generation_failed"] = generation_failed
+    per_tenant = {
+        t: summarize([r for r in results if r.question.tenant_id == t])
+        for t in documents
+        if any(r.question.tenant_id == t for r in results)
+    }
+    kinds = sorted({r.question.kind for r in results})
+    per_kind = {
+        k: summarize([r for r in results if r.question.kind == k]) for k in kinds
+    }
+    config = {
+        "label": args.label,
+        "limit": args.limit,
+        "with_generation": args.with_generation,
+        **AI_CONFIG.model_dump(mode="json"),
+    }
+
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "config": config,
+        "ingest": {"seconds_per_100_pages": per_100, "documents": ingest_records},
+        "summary": {"overall": overall, "per_tenant": per_tenant, "per_kind": per_kind},
+        "records": records,
+    }
+    json_path = REPORTS_DIR / f"{args.label}.json"
+    json_path.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+    md_path = REPORTS_DIR / f"{args.label}.md"
+    md_path.write_text(
+        render_report(args.label, config, overall, per_tenant, per_100),
+        encoding="utf-8",
+    )
+    print(f"wrote {json_path} and {md_path}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--label", required=True)
+    parser.add_argument("--reuse-index", action="store_true")
+    parser.add_argument("--limit", type=int)
+    parser.add_argument("--with-generation", action="store_true")
+    parser.add_argument(
+        "--threshold", type=float, help="override AI_CONFIG.no_source_threshold"
+    )
+    args = parser.parse_args()
+
+    manifest = load_manifest(ROOT / "datasets" / "manifest.json")
+    questions = load_questions(ROOT / "datasets" / "questions.jsonl")
+    page_counts = {}
+    for tenant in manifest["tenants"]:
+        for document in tenant["documents"]:
+            with fitz.open(pdf_path(document["document_id"])) as pdf:
+                page_counts[document["document_id"]] = pdf.page_count
+    problems = validate(manifest, questions, page_counts)
+    if problems:
+        sys.exit("dataset invalid:\n" + "\n".join(problems))
+    if args.with_generation and not os.environ.get("GROQ_API_KEY"):
+        sys.exit("GROQ_API_KEY is not set; it is required for --with-generation")
+
+    # docite_ai reads CHROMA_DIR when it is first imported, inside _run().
+    os.environ["CHROMA_DIR"] = str(prepare_chroma_dir(args.label, args.reuse_index))
+    asyncio.run(_run(args, manifest, questions, page_counts))
+
+
 if __name__ == "__main__":
-    print("Evaluation runner not yet implemented.")
+    main()

@@ -1,1 +1,5 @@
-﻿"""docite_ai/vectorstore — VectorStore interface; search REQUIRES organization_id."""
+﻿"""docite_ai/vectorstore — ChromaDB-backed tenant-scoped vector store."""
+
+from docite_ai.vectorstore.chromadb import ChromaVectorStore
+
+__all__ = ["ChromaVectorStore"]

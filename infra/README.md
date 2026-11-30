@@ -1,37 +1,15 @@
-# infra — Infrastructure Configuration
+# infra — Native local development
 
-**Belongs here:** Environment templates, nginx config, CI/CD config.
-**Must NOT go here:** Application code, secrets, or production environment values.
+Docite intentionally does not use Docker for Project III.
 
-## Database Setup (PostgreSQL native)
-
-Cài PostgreSQL 16 và extension pgvector trực tiếp trên máy:
-
-### 1. Cài PostgreSQL 16
-
-- Windows: tải từ https://www.postgresql.org/download/windows/
-- Sau khi cài, đảm bảo `psql` có trong PATH.
-
-### 2. Cài pgvector extension
-
-```powershell
-# Clone và build pgvector (hoặc dùng installer từ https://github.com/pgvector/pgvector)
-# Với Windows + pgAdmin, có thể cài qua Stack Builder
-```
-
-### 3. Tạo database
+Install PostgreSQL 16 natively, create a database named `docite`, and configure
+`apps/api/.env`. ChromaDB and uploaded PDFs are stored under the local paths
+configured by `UPLOAD_DIR` and `CHROMA_DIR`; they are not stored in PostgreSQL.
 
 ```sql
--- Chạy trong psql hoặc pgAdmin:
 CREATE USER docite WITH PASSWORD 'docite';
 CREATE DATABASE docite OWNER docite;
-\c docite
-CREATE EXTENSION IF NOT EXISTS vector;
 ```
 
-### 4. Cấu hình connection string
-
-Trong `apps/api/.env`:
-```
-DATABASE_URL=postgresql+asyncpg://docite:docite@localhost:5432/docite
-```
+No pgvector extension is required. PostgreSQL stores tenant metadata, document
+metadata, chunk text, chat sessions and messages; ChromaDB stores embeddings.

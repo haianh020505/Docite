@@ -26,6 +26,7 @@ class RetrievedChunk:
 class Citation:
     """A source citation attached to an answer."""
 
+    document_id: str
     filename: str
     page_number: int
     excerpt: str

@@ -1,0 +1,120 @@
+"""answer_question searches only the documents the API marks as ready."""
+
+from typing import Any
+
+import pytest
+
+from docite_ai import pipeline
+from docite_ai.config import AI_CONFIG
+from docite_ai.types import PageChunk, RetrievedChunk
+
+
+class RecordingEmbedder:
+    def __init__(self) -> None:
+        self.calls: list[list[str]] = []
+
+    def embed(self, texts: list[str]) -> Any:
+        import numpy as np
+
+        self.calls.append(list(texts))
+        return iter([np.zeros(3) for _ in texts])
+
+
+class RecordingStore:
+    def __init__(self, results: list[Any] | None = None) -> None:
+        self.calls: list[tuple[Any, ...]] = []
+        self.results = results or []
+
+    async def search(
+        self, query_embedding: list[float], tenant_id: str, top_k: int, document_ids: list[str]
+    ) -> list[Any]:
+        self.calls.append((tenant_id, top_k, document_ids))
+        return self.results
+
+
+@pytest.mark.asyncio
+async def test_answer_without_ready_documents_refuses_without_search(monkeypatch) -> None:
+    embedder, store = RecordingEmbedder(), RecordingStore()
+    monkeypatch.setattr(pipeline, "_embedder", embedder)
+    monkeypatch.setattr(pipeline, "_vector_store", store)
+
+    answer = await pipeline.answer_question("Câu hỏi?", "tenant-a", [])
+
+    assert answer.has_source is False
+    assert answer.citations == []
+    assert embedder.calls == []
+    assert store.calls == []
+
+
+@pytest.mark.asyncio
+async def test_answer_passes_document_ids_to_search(monkeypatch) -> None:
+    store = RecordingStore()
+    monkeypatch.setattr(pipeline, "_embedder", RecordingEmbedder())
+    monkeypatch.setattr(pipeline, "_vector_store", store)
+
+    await pipeline.answer_question("Câu hỏi?", "tenant-a", ["d1"])
+
+    assert len(store.calls) == 1
+    tenant_id, _top_k, document_ids = store.calls[0]
+    assert tenant_id == "tenant-a"
+    assert document_ids == ["d1"]
+
+
+def hit(score: float) -> RetrievedChunk:
+    return RetrievedChunk(PageChunk("text", "d1", "a.pdf", 1, 0), score)
+
+
+@pytest.mark.asyncio
+async def test_retrieve_drops_hits_below_threshold(monkeypatch) -> None:
+    hits = [hit(0.9), hit(AI_CONFIG.no_source_threshold), hit(0.1)]
+    monkeypatch.setattr(pipeline, "_embedder", RecordingEmbedder())
+    monkeypatch.setattr(pipeline, "_vector_store", RecordingStore(hits))
+
+    assert await pipeline.retrieve("q", "tenant-a", ["d1"]) == hits[:2]
+
+
+@pytest.mark.asyncio
+async def test_retrieve_without_documents_skips_embedding(monkeypatch) -> None:
+    embedder, store = RecordingEmbedder(), RecordingStore([hit(0.9)])
+    monkeypatch.setattr(pipeline, "_embedder", embedder)
+    monkeypatch.setattr(pipeline, "_vector_store", store)
+
+    assert await pipeline.retrieve("q", "tenant-a", []) == []
+    assert embedder.calls == []
+    assert store.calls == []
+
+
+@pytest.mark.asyncio
+async def test_retrieve_embeds_query_with_prefix(monkeypatch) -> None:
+    embedder = RecordingEmbedder()
+    monkeypatch.setattr(pipeline, "_embedder", embedder)
+    monkeypatch.setattr(pipeline, "_vector_store", RecordingStore())
+
+    await pipeline.retrieve("Câu hỏi?", "tenant-a", ["d1"])
+
+    assert embedder.calls == [["query: Câu hỏi?"]]
+
+
+@pytest.mark.asyncio
+async def test_ingest_embeds_passages_with_prefix_and_stores_plain_text(monkeypatch) -> None:
+    class UpsertStore:
+        def __init__(self) -> None:
+            self.chunks: list[PageChunk] = []
+
+        async def upsert(self, chunks, embeddings, tenant_id) -> None:
+            self.chunks = list(chunks)
+
+    embedder, store = RecordingEmbedder(), UpsertStore()
+    chunks = [PageChunk("a", "d1", "a.pdf", 1, 0), PageChunk("b", "d1", "a.pdf", 1, 1)]
+    monkeypatch.setattr(pipeline, "_embedder", embedder)
+    monkeypatch.setattr(pipeline, "_vector_store", store)
+    monkeypatch.setattr(pipeline, "_extract_chunks", lambda *args: (chunks, 1))
+
+    await pipeline.ingest_document("d1", "tenant-a", "a.pdf", b"%PDF")
+
+    assert embedder.calls == [["passage: a", "passage: b"]]
+    assert [c.text for c in store.chunks] == ["a", "b"]
+
+
+def test_vector_store_uses_v2_collection() -> None:
+    assert pipeline._vector_store.collection.name == "docite_chunks_v2"

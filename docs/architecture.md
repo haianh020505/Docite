@@ -1,71 +1,43 @@
-# docs/architecture.md — Docite System Architecture
+# Docite System Architecture
 
-## Overview
+Docite serves multiple independent tenants. Every tenant-owned PostgreSQL row
+and every ChromaDB record carries `tenant_id`; the value comes only from the
+verified JWT session, never from request input.
 
-Docite is a multi-tenant Document QA SaaS.  
-Each organization uploads PDFs; users ask questions; the AI answers **only** from that organization's documents, citing file name and page number.  
-One organization must never see another's data.
-
-## Boundary Rules
-
-| Rule | Description |
-|------|-------------|
-| **HTTP only** | `web` ↔ `api` communicate exclusively over HTTP following `docs/api-contract.md` |
-| **Layer discipline** | `api/` routers → `services/` → `repositories/` (DB). No skipping layers. |
-| **AI isolation** | `ai/` never imports FastAPI, SQLAlchemy, or anything from `apps/api`. |
-| **Org scoping** | Every tenant-data function in `repositories/` and `ai/vectorstore/` takes `organization_id` as a **required** parameter with **no default**. |
-| **Prompt versioning** | All prompts are files in `ai/src/docite_ai/prompts/`; never inline strings. |
-| **No secrets in repo** | `.env.example` only; all config via pydantic-settings. |
-| **Synthetic data only** | No real tenant documents or org names in git. |
-
----
-
-## Diagram A — Document Ingestion Pipeline
+## Ingestion
 
 ```mermaid
 flowchart TD
-    Upload["📤 User uploads PDF\n(POST /v1/documents)"]
-    Store["💾 Store file\n(storage/)"]
-    Worker["⚙️ Background worker\n(workers/ingest_document)"]
-    Extract["📄 Extract pages\n(docite_ai/ingestion)"]
-    Chunk["✂️ Chunk text\nwith page numbers\n(docite_ai/chunking)"]
-    Embed["🔢 Generate embeddings\n(docite_ai/embeddings)"]
-    VectorStore["🗄️ Store in vectorstore\ntagged with organization_id\n(docite_ai/vectorstore/pgvector)"]
-    StatusReady["✅ Status → Ready"]
-    StatusFailed["❌ Status → Failed"]
-
-    Upload --> Store
-    Store --> Worker
-    Worker --> Extract
-    Extract --> Chunk
-    Chunk --> Embed
-    Embed --> VectorStore
-    VectorStore --> StatusReady
-    Extract -. "error" .-> StatusFailed
-    Chunk -. "error" .-> StatusFailed
-    Embed -. "error" .-> StatusFailed
-    VectorStore -. "error" .-> StatusFailed
+ Upload[POST /v1/documents] --> Quota[Atomic tenant quota check]
+ Quota --> Store[StorageService: local uploads/<tenant_id>/<document_id>.pdf]
+ Store --> Worker[FastAPI BackgroundTasks]
+ Worker --> Extract[PyMuPDF page extraction]
+ Extract --> Chunk[Chapter/page-aware chunks]
+ Chunk --> Embed[FastEmbed local embeddings]
+ Embed --> Chroma[ChromaDB single collection + tenant_id metadata]
+ Chunk --> Pg[PostgreSQL chunk text for BM25/citations]
+ Chroma --> Ready[Document ready]
+ Pg --> Ready
 ```
 
----
-
-## Diagram B — Question Answering Pipeline
+## Query
 
 ```mermaid
 flowchart TD
-    Question["❓ User asks question\n(POST /v1/chat/sessions/{id}/messages)"]
-    Retrieve["🔍 Retrieve chunks\nfiltered by organization_id\n(docite_ai/retrieval)"]
-    Threshold{"Similarity ≥ threshold?"}
-    NoSource["🚫 No source found\n(docite_ai/guardrails)\nReturn: 'Không tìm thấy...'"]
-    Generate["🤖 Generate answer\n(docite_ai/generation)\nUsing versioned Vietnamese prompt"]
-    Citations["📎 Build citations\nfile name + page number\n(docite_ai/generation)"]
-    Response["📨 Answer with citations\nreturned to user"]
-
-    Question --> Retrieve
-    Retrieve --> Threshold
-    Threshold -- "below threshold" --> NoSource
-    Threshold -- "above threshold" --> Generate
-    Generate --> Citations
-    Citations --> Response
-    NoSource --> Response
+ Q[User question] --> MQ[3-5 multi-query variants]
+ MQ --> Dense[Chroma dense search: where tenant_id]
+ MQ --> Sparse[BM25 over current tenant chunks]
+ Dense --> RRF[Reciprocal Rank Fusion]
+ Sparse --> RRF
+ RRF --> Rerank[Cross-encoder reranking]
+ Rerank --> Guard{Relevant source?}
+ Guard -->|No| Refuse[Strict no-source response; no LLM call]
+ Guard -->|Yes| Groq[Groq Llama 3.3 70B]
+ Groq --> Cite[Answer + document/page citations]
 ```
+
+## Storage boundary
+
+PostgreSQL stores application metadata and chunk text. ChromaDB stores vectors.
+Original PDFs are stored in the configured local upload directory. Docker,
+pgvector and OpenAI clients are intentionally not part of this project.

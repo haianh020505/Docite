@@ -1,10 +1,16 @@
 [project]
 name = "docite-ai"
 version = "0.1.0"
-description = "Docite RAG core — pure Python, no web framework dependencies"
+description = "Docite RAG core — ChromaDB, FastEmbed, BM25 and Groq"
 requires-python = ">=3.12"
 dependencies = [
     "pydantic>=2.7",
+    "chromadb>=0.5",
+    "fastembed>=0.3",
+    "rank-bm25>=0.2",
+    "sentence-transformers>=3.0",
+    "pymupdf>=1.24",
+    "groq>=0.11",
 ]
 
 [project.optional-dependencies]

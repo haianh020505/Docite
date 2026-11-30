@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Docite — Sơ đồ ERD Database</title>
+  <script type="module">
+    import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.esm.min.mjs';
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'dark',
+      er: {
+        useMaxWidth: false,
+        layoutDirection: 'TB',
+        minEntityWidth: 140,
+        minEntityHeight: 80,
+      }
+    });
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background-color: #0d0c15;
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    header {
+      width: 100%;
+      max-width: 1200px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 24px;
+      border-bottom: 1px solid #232235;
+      padding-bottom: 16px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.5rem;
+      color: #c4b5fd;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .badge {
+      font-size: 0.75rem;
+      background: #3b2d6b;
+      color: #ddd6fe;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      font-weight: normal;
+    }
+    .container {
+      width: 100%;
+      max-width: 1400px;
+      background: #151322;
+      border: 1px solid #2c2744;
+      border-radius: 12px;
+      padding: 24px;
+      overflow: auto;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+      display: flex;
+      justify-content: center;
+    }
+    .mermaid {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Docite — Sơ đồ Quan hệ Cơ sở Dữ liệu <span class="badge">9 bảng</span></h1>
+    <span style="color: #94a3b8; font-size: 0.85rem;">Source: docs/erd.md</span>
+  </header>
+  <main class="container">
+    <div class="mermaid">
+erDiagram
+    TENANTS ||--o{ USERS : contains
+    USERS ||--o{ REFRESH_TOKENS : owns
+    USERS ||--o{ PASSWORD_RESET_TOKENS : owns
+    USERS ||--o{ INVITES : creates
+    TENANTS ||--o{ INVITES : scopes
+    TENANTS ||--o{ DOCUMENTS : owns
+    USERS ||--o{ DOCUMENTS : uploads
+    DOCUMENTS ||--o{ CHUNKS : contains
+    TENANTS ||--o{ CHUNKS : scopes
+    USERS ||--o{ CHAT_SESSIONS : owns
+    TENANTS ||--o{ CHAT_SESSIONS : scopes
+    CHAT_SESSIONS ||--o{ MESSAGES : contains
+    TENANTS ||--o{ MESSAGES : scopes
+    REFRESH_TOKENS ||--o| REFRESH_TOKENS : replaces
+
+    TENANTS {
+        uuid id PK
+        string name
+        bigint storage_quota_bytes
+        bigint storage_used_bytes
+        int max_documents
+        int document_count
+    }
+    USERS {
+        uuid id PK
+        uuid tenant_id FK
+        string email UK
+        string hashed_password
+        string role
+        boolean is_active
+    }
+    REFRESH_TOKENS {
+        uuid id PK
+        uuid user_id FK
+        string token_hash UK
+        datetime expires_at
+        datetime used_at
+        datetime revoked_at
+        uuid replaced_by_id FK
+    }
+    PASSWORD_RESET_TOKENS {
+        uuid id PK
+        uuid user_id FK
+        string otp_hash UK
+        datetime expires_at
+        int failed_attempts
+        datetime used_at
+        string recovery_proof_hash UK
+        datetime recovery_proof_expires_at
+        datetime recovery_proof_used_at
+        datetime created_at
+    }
+    INVITES {
+        uuid id PK
+        uuid tenant_id FK
+        uuid created_by FK
+        string code_hash UK
+        string role
+        string status
+        datetime expires_at
+    }
+    DOCUMENTS {
+        uuid id PK
+        uuid tenant_id FK
+        uuid uploaded_by FK
+        string filename
+        bigint size_bytes
+        string status
+        int page_count
+        int chunk_count
+    }
+    CHUNKS {
+        uuid id PK
+        uuid tenant_id FK
+        uuid document_id FK
+        int chunk_index
+        int page_number
+        text content
+    }
+    CHAT_SESSIONS {
+        uuid id PK
+        uuid tenant_id FK
+        uuid user_id FK
+        string title
+    }
+    MESSAGES {
+        uuid id PK
+        uuid tenant_id FK
+        uuid session_id FK
+        string role
+        text content
+        json sources
+    }
+    </div>
+  </main>
+</body>
+</html>
+

@@ -1,11 +1,11 @@
-// apps/web/src/config/limits.ts
-// Application-level limits and constants shared across features.
-// No secrets here — only non-sensitive config.
-
+// Application-level defaults. The backend remains the source of truth for quotas.
+// These values mirror the locked Project III PRD defaults.
 export const LIMITS = {
-  maxFileSizeMb: 50,
-  maxFilesPerUpload: 10,
-  maxDocumentsPerOrg: 500,
-  maxMembersPerOrg: 100,
+  maxFileSizeMb: 20,
+  maxFilesPerUpload: 1,
+  maxDocumentsPerOrg: 20,
+  maxMembersPerOrg: 20,
+  maxTotalStorageMb: 200,
   chatMessageMaxLength: 2000,
+  minPasswordLength: 8,
 } as const;

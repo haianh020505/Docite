@@ -1,6 +1,5 @@
-# apps/api/app/models — SQLAlchemy ORM Models
+"""ORM model package.
 
-One file per domain entity. All tenant-scoped tables include a non-nullable `organization_id` FK.
-
-**Belongs here:** SQLAlchemy `Mapped` model classes.
-**Must NOT go here:** Pydantic schemas (→ `schemas/`), queries (→ `repositories/`), business logic (→ `services/`).
+Every tenant-owned table uses a non-nullable tenant_id foreign key. Business
+logic and query code belong in services/repositories, not in model modules.
+"""

@@ -1,52 +1,27 @@
-# docs/tenancy-and-privacy.md — Multi-Tenancy & Privacy Rules
+# Multi-tenancy & privacy rules
 
-## Core Rules
+## Core rule
+Every tenant-scoped repository, service and AI vector-store operation MUST
+receive `tenant_id` as a required argument with no default. It must originate
+only from the authenticated JWT dependency (`get_tenant_id`), never from a
+request body, query parameter or path parameter.
 
-### Rule 4 — organization_id Scoping
+## Storage isolation
+- PostgreSQL rows carry a non-null `tenant_id` foreign key.
+- ChromaDB records carry `tenant_id` metadata.
+- Every Chroma query MUST include `where={"tenant_id": tenant_id}`.
+- File paths are generated from UUIDs below `<UPLOAD_DIR>/<tenant_id>/`; the
+  original filename is display metadata only.
+- File downloads require authentication and tenant ownership checks.
+- Answers search only the tenant's `ready` documents (`document_id $in`
+  together with the `tenant_id` filter).
+- Deleting a document removes its excerpts and filenames from every member's
+  chat history in that tenant: stored citations become `{"deleted": true}`.
+  Answer text is kept as written.
 
-Every function in `repositories/` and `ai/vectorstore/` that reads or writes tenant data
-MUST take `organization_id` as a **required** parameter with **no default value**.
-
-The `organization_id` MUST originate exclusively from the authenticated session dependency
-(`apps/api/app/api/deps.py::get_organization_id`).
-
-It MUST NOT come from:
-- Request bodies
-- Query string parameters
-- URL path parameters
-- Any client-supplied value
-
-**Rationale:** Prevents a confused-deputy attack where a client tricks the server into
-accessing another tenant's data by supplying a different org ID.
-
-### Rule 7 — Data in Git
-
-Only synthetic, anonymous sample data may be committed to the repository:
-- `data/samples/` — small synthetic PDFs, no real org names, no PII
-- `evals/datasets/` — synthetic golden Q&A pairs only
-
-Real tenant documents, real organization names, and any PII are **permanently prohibited**
-from the repository.
-
----
-
-## Required Security Tests
-
-The following tests MUST exist in `apps/api/tests/security/` before any release:
-
-| Test | Description |
-|------|-------------|
-| `test_cross_tenant_retrieval` | Query from Org A never returns chunks belonging to Org B |
-| `test_cross_tenant_documents` | `GET /v1/documents` for Org A never lists Org B's documents |
-| `test_forbidden_role_invite` | A user with role `member` cannot call `POST /v1/members/invite` (expects 403) |
-| `test_forbidden_role_remove` | A user with role `member` cannot call `DELETE /v1/members/{id}` (expects 403) |
-| `test_no_auth_rejected` | All protected endpoints return 401 without a valid token |
-
----
-
-## Enforcement Checklist
-
-- [ ] `organization_id` parameter type is `uuid.UUID` (not `str`) in all repository functions
-- [ ] CI `security/` tests run in the `api` job
-- [ ] ruff is configured to reject wildcard imports (`*`) in repositories
-- [ ] Alembic migrations always add `organization_id` FK to tenant tables
+## Required security tests
+- `test_cross_tenant_retrieval`: tenant A never receives tenant B chunks.
+- `test_cross_tenant_documents`: tenant A cannot list tenant B documents.
+- `test_forbidden_role_invite`: member receives 403 for invite.
+- `test_forbidden_role_remove`: member receives 403 for member removal.
+- `test_no_auth_rejected`: protected endpoints return 401 without JWT.

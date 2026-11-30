@@ -1,0 +1,195 @@
+import { apiRequest } from "./auth";
+import type { ChatMessage, ChatSession, Citation, DocItem, Invite, Member, Role } from "./types";
+
+interface DocumentPayload {
+  id: string;
+  filename: string;
+  size_bytes: number;
+  status: "processing" | "ready" | "failed";
+  error_message: string | null;
+  created_at: string;
+}
+
+interface DocumentsPayload {
+  items: DocumentPayload[];
+  quota: {
+    document_count: number;
+    max_documents: number;
+    storage_used_bytes: number;
+    storage_quota_bytes: number;
+    max_file_bytes: number;
+  };
+}
+
+function docItem(item: DocumentPayload): DocItem {
+  return {
+    id: item.id,
+    name: item.filename,
+    sizeMB: Math.round((item.size_bytes / 1024 / 1024) * 10) / 10,
+    uploadDate: new Date(item.created_at).toLocaleDateString("vi-VN"),
+    status: item.status === "ready" ? "Ready" : item.status === "failed" ? "Failed" : "Processing",
+  };
+}
+export async function backendDocuments(): Promise<{ items: DocItem[]; quota: DocumentsPayload["quota"] }> {
+  const payload = await apiRequest<DocumentsPayload>("/v1/documents");
+  return { items: payload.items.map(docItem), quota: payload.quota };
+}
+
+export async function backendUploadDocument(file: File): Promise<DocItem> {
+  const body = new FormData();
+  body.append("file", file);
+  return docItem(await apiRequest<DocumentPayload>("/v1/documents", { method: "POST", body }));
+}
+
+export async function backendDeleteDocument(id: string): Promise<void> {
+  await apiRequest<void>(`/v1/documents/${id}`, { method: "DELETE" });
+}
+
+interface SessionPayload { id: string; title: string }
+interface SessionsPayload { items: SessionPayload[] }
+interface MessagesPayload {
+  items: Array<{ id: string; role: "user" | "assistant"; content: string; sources: Citation[] }>;
+}
+
+function chatMessage(value: {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  sources?: Citation[];
+  has_source?: boolean;
+  citations?: Citation[];
+}): ChatMessage {
+  const first = (value.citations ?? value.sources ?? [])[0];
+  return {
+    id: value.id,
+    role: value.role,
+    content: value.content,
+    citation: first ?? null,
+    noSource: value.has_source === false,
+  };
+}
+
+export async function backendChatSessions(): Promise<ChatSession[]> {
+  const payload = await apiRequest<SessionsPayload>("/v1/chat/sessions");
+  return Promise.all(payload.items.map(async (item) => ({
+    id: item.id,
+    title: item.title,
+    messages: await backendChatMessages(item.id),
+  })));
+}
+
+export async function backendCreateChatSession(): Promise<ChatSession> {
+  const item = await apiRequest<SessionPayload>("/v1/chat/sessions", { method: "POST" });
+  return { id: item.id, title: item.title, messages: [] };
+}
+
+export async function backendRenameChatSession(id: string, title: string): Promise<ChatSession> {
+  const item = await apiRequest<SessionPayload>(`/v1/chat/sessions/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title }),
+  });
+  return { id: item.id, title: item.title, messages: [] };
+}
+
+export async function backendDeleteChatSession(id: string): Promise<void> {
+  await apiRequest<void>(`/v1/chat/sessions/${id}`, { method: "DELETE" });
+}
+
+export async function backendChatMessages(id: string): Promise<ChatMessage[]> {
+  const payload = await apiRequest<MessagesPayload>(`/v1/chat/sessions/${id}/messages`);
+  return payload.items.map(chatMessage);
+}
+
+export async function backendSendMessage(id: string, content: string): Promise<ChatMessage> {
+  return chatMessage(await apiRequest(`/v1/chat/sessions/${id}/messages`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content }),
+  }));
+}
+
+export async function backendMembers(): Promise<Member[]> {
+  const payload = await apiRequest<{ items: Array<{ id: string; email: string; display_name: string | null; role: Role; is_active: boolean; created_at?: string }> }>("/v1/members");
+  return payload.items.map((item) => ({
+    id: item.id,
+    name: item.display_name?.trim() || item.email,
+    email: item.email,
+    role: item.role,
+    active: item.is_active,
+    createdAt: item.created_at ? new Date(item.created_at).toLocaleDateString("vi-VN") : undefined,
+  }));
+}
+
+export async function backendChangeMemberRole(id: string, role: Role): Promise<Member> {
+  const item = await apiRequest<{ id: string; email: string; display_name: string | null; role: Role; is_active: boolean; created_at?: string }>(`/v1/members/${id}/role`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role }),
+  });
+  return {
+    id: item.id,
+    name: item.display_name?.trim() || item.email,
+    email: item.email,
+    role: item.role,
+    active: item.is_active,
+    createdAt: item.created_at ? new Date(item.created_at).toLocaleDateString("vi-VN") : undefined,
+  };
+}
+
+export async function backendDeactivateMember(id: string): Promise<void> {
+  await apiRequest<void>(`/v1/members/${id}`, { method: "DELETE" });
+}
+
+export async function backendReactivateMember(id: string): Promise<Member> {
+  const item = await apiRequest<{ id: string; email: string; display_name: string | null; role: Role; is_active: boolean; created_at?: string }>(`/v1/members/${id}/reactivate`, { method: "POST" });
+  return {
+    id: item.id,
+    name: item.display_name?.trim() || item.email,
+    email: item.email,
+    role: item.role,
+    active: item.is_active,
+    createdAt: item.created_at ? new Date(item.created_at).toLocaleDateString("vi-VN") : undefined,
+  };
+}
+
+export async function backendInvites(): Promise<Invite[]> {
+  const payload = await apiRequest<{
+    items: Array<{ id: string; role: Role; status: Invite["status"]; expires_at: string; created_at?: string; code?: string }>;
+  }>("/v1/members/invites");
+  return payload.items.map((item) => ({
+    id: item.id,
+    code: item.code ?? "",
+    role: item.role,
+    status: item.status,
+    expiresAt: new Date(item.expires_at).toLocaleDateString("vi-VN"),
+    createdAt: item.created_at ? new Date(item.created_at).toLocaleDateString("vi-VN") : undefined,
+  }));
+}
+
+export async function backendCreateInvite(role: Role): Promise<Invite> {
+  const item = await apiRequest<{
+    id: string;
+    code: string;
+    role: Role;
+    status: Invite["status"];
+    expires_at: string;
+    created_at?: string;
+  }>("/v1/members/invites", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ role }),
+  });
+  return {
+    id: item.id,
+    code: item.code,
+    role: item.role,
+    status: item.status,
+    expiresAt: new Date(item.expires_at).toLocaleDateString("vi-VN"),
+    createdAt: item.created_at ? new Date(item.created_at).toLocaleDateString("vi-VN") : undefined,
+  };
+}
+
+export async function backendRevokeInvite(id: string): Promise<void> {
+  await apiRequest<void>(`/v1/members/invites/${id}`, { method: "DELETE" });
+}

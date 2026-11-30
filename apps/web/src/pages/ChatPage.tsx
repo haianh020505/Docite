@@ -127,8 +127,8 @@ export default function ChatPage() {
 
   return (
     <div className="docite-page">
-      <div className="docite-page__header"><div className="docite-page__header-copy"><p className="docite-page__eyebrow">Không gian hỏi đáp</p><div className="docite-page__title-row"><h1 className="docite-page__title">Hỏi đáp tài liệu nội bộ</h1><span className="docite-badge text-[11px]">RAG có dẫn nguồn</span></div><p className="docite-page__description">Tra cứu trong kho PDF của tổ chức. Câu trả lời luôn kèm chip trích dẫn tên tệp và số trang.</p></div><NewConversationButton onClick={() => onNewChat()} /></div>
-      <div className="docite-chat__layout grid gap-5 lg:grid-cols-12"><ConversationHistory sessions={sessions} selectedId={selectedId} onSelect={setSelectedId} onRename={setRenameTarget} onDelete={setDeleteTarget} className="lg:col-span-3" /><section className="docite-panel docite-chat__window lg:col-span-9" aria-label="Cửa sổ hỏi đáp">
+      <div className="docite-page__header"><div className="docite-page__header-copy"><p className="docite-page__eyebrow">Không gian hỏi đáp</p><div className="docite-page__title-row"><h1 className="docite-page__title">Hỏi đáp tài liệu nội bộ</h1><span className="docite-badge text-xs">RAG có dẫn nguồn</span></div><p className="docite-page__description">Tra cứu trong kho PDF của tổ chức. Câu trả lời luôn kèm chip trích dẫn tên tệp và số trang.</p></div><NewConversationButton onClick={() => onNewChat()} /></div>
+      <div className="docite-chat__layout grid gap-5 lg:grid-cols-12"><ConversationHistory sessions={sessions} selectedId={selectedId} onSelect={setSelectedId} onRename={setRenameTarget} onDelete={setDeleteTarget} className="lg:col-span-4 xl:col-span-3" /><section className="docite-panel docite-chat__window lg:col-span-8 xl:col-span-9" aria-label="Cửa sổ hỏi đáp">
         {error && <div className="docite-notice docite-notice--error" role="alert">{error}</div>}
         <div className="docite-chat__messages space-y-4 overflow-y-auto pr-1">
           {!selected || selected.messages.length === 0 ? (

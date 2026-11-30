@@ -1,21 +1,14 @@
-# ai — Docite AI / RAG Core
+# AI core
 
-Pure Python package (`docite_ai`) containing the entire AI pipeline.
+The `docite_ai` package is framework-independent. It uses ChromaDB for dense
+vectors and requires `tenant_id` on every tenant-scoped operation.
 
-**Belongs here:** PDF ingestion, chunking, embedding, vector search, retrieval, LLM generation, citation building, prompts, guardrails.
-**Must NOT go here:** FastAPI, SQLAlchemy, HTTP handlers, secrets, or anything from `apps/`.
-`apps/api` installs this package with `pip install -e ../../ai`.
+The intended query flow is:
 
-## Boundary rule
-Every function in `vectorstore/` and `retrieval/` that touches tenant data MUST accept
-`organization_id: str` as a **required** parameter with **no default value**.
-
-## Dev
-```powershell
-cd ai
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -e ".[dev]"
-pytest
-ruff check src/
+```text
+question -> multi-query variants -> tenant-filtered dense + BM25
+          -> RRF -> cross-encoder rerank -> strict guardrail -> Groq/Llama answer
 ```
+
+`tenant_id` is an application security boundary: every Chroma record stores it
+in metadata and every query must pass `where={"tenant_id": tenant_id}`.

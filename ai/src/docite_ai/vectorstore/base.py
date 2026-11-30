@@ -1,9 +1,4 @@
-"""docite_ai/vectorstore/base.py — Abstract VectorStore interface.
-
-CRITICAL RULE: every method that reads or writes tenant data MUST accept
-`organization_id: str` as a required parameter with NO default value.
-This is enforced structurally so any pgvector implementation cannot forget it.
-"""
+"""Abstract tenant-scoped vector-store contract."""
 
 from abc import ABC, abstractmethod
 
@@ -16,23 +11,24 @@ class VectorStore(ABC):
         self,
         chunks: list[PageChunk],
         embeddings: list[list[float]],
-        organization_id: str,  # REQUIRED — no default
+        tenant_id: str,
     ) -> None:
-        """Store chunk embeddings tagged with organization_id."""
+        """Store embeddings tagged with the required tenant_id."""
 
     @abstractmethod
     async def search(
         self,
         query_embedding: list[float],
-        organization_id: str,  # REQUIRED — no default
+        tenant_id: str,
         top_k: int,
+        document_ids: list[str],
     ) -> list[RetrievedChunk]:
-        """Return top_k chunks filtered strictly to organization_id."""
+        """Return only chunks of tenant_id whose document_id is in document_ids."""
 
     @abstractmethod
-    async def delete_document(
-        self,
-        document_id: str,
-        organization_id: str,  # REQUIRED — no default
-    ) -> None:
-        """Delete all chunks for a document, scoped to organization_id."""
+    async def list_document_ids(self, tenant_id: str) -> set[str]:
+        """Return the document IDs that have vectors inside tenant_id."""
+
+    @abstractmethod
+    async def delete_document(self, document_id: str, tenant_id: str) -> None:
+        """Delete a document only inside tenant_id."""

@@ -60,6 +60,40 @@ alembic upgrade head
 alembic downgrade -1
 ```
 
+## Re-ingest sau khi đổi embedder hoặc chunker
+
+Script chỉ chọn tài liệu theo `AI_CONFIG.chunker_version`: các tài liệu `ready` có
+`documents.chunker_version` cũ hơn (hoặc NULL) được ingest lại. Khi đổi embedder (đổi
+`AI_CONFIG.chroma_collection`) phải tăng `chunker_version` cùng lúc, nếu không script báo 0 tài liệu
+và tài liệu cũ mất vector. Trước khi ingest lại xong,
+những tài liệu đó không có vector trong collection mới, nên chat sẽ không tìm thấy nguồn từ chúng.
+
+```powershell
+# 1. Dừng API: Chroma PersistentClient chỉ cho phép một tiến trình ghi.
+cd apps/api
+.venv\Scripts\Activate.ps1
+# 2. Cập nhật schema (cột documents.chunker_version):
+python -m alembic upgrade head
+# 3. Xem số tài liệu sẽ được ingest lại (chỉ đọc):
+python scripts/reingest_all.py --dry-run
+# 4. Ingest lại (có thể giới hạn một tenant bằng --tenant-id <uuid>):
+python scripts/reingest_all.py
+# 5. Khởi động lại API.
+uvicorn app.main:app --reload
+```
+
+Script trả exit code 1 nếu có tài liệu lỗi. Tài liệu lỗi vẫn ở trạng thái `ready`, giữ chunk cũ và
+được chọn lại ở lần chạy sau.
+
+Collection cũ không bị xóa tự động và vẫn chứa text chunk của các tài liệu đã bị xóa sau khi đổi
+embedder (xóa tài liệu chỉ dọn collection hiện tại). Khi `--dry-run` báo 0 và chat đã được kiểm tra,
+dừng API rồi xóa collection cũ:
+
+```powershell
+# 6. Xóa collection cũ (không hoàn tác được; CHROMA_DIR giống của API):
+python -c "import chromadb; chromadb.PersistentClient(path='<CHROMA_DIR>').delete_collection('docite_chunks')"
+```
+
 ## Common Issues
 
 | Issue | Fix |

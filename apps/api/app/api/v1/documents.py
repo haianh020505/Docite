@@ -1,16 +1,171 @@
-"""app/api/v1/documents.py — Documents router (stub).
+"""Tenant-scoped document endpoints."""
 
-Endpoints (to be implemented):
-  GET    /v1/documents
-  POST   /v1/documents          (upload PDF)
-  GET    /v1/documents/{id}
-  DELETE /v1/documents/{id}
+import hashlib
+import uuid
+from pathlib import Path
 
-organization_id is always sourced from Depends(get_organization_id).
-"""
+from fastapi import APIRouter, BackgroundTasks, HTTPException, UploadFile, status
+from sqlalchemy import select
 
-from fastapi import APIRouter
+from app.api.deps import CurrentUser, DbSession, TenantId
+from app.core.config import settings
+from app.models.document import Document
+from app.models.organization import Tenant
+from app.repositories.documents import (
+    redact_document_citations,
+    release_quota,
+    remove_document_data,
+)
+from app.workers.ingest_document import ingest_document
 
 router = APIRouter()
+MAX_FILE_BYTES = 20 * 1024 * 1024
 
-# TODO: implement document endpoints
+
+def _admin(current_user: CurrentUser) -> None:
+    if current_user.get("role") != "admin":
+        raise HTTPException(status_code=403, detail="Admin role required")
+
+
+def _payload(document: Document) -> dict[str, object]:
+    return {
+        "id": str(document.id),
+        "filename": document.filename,
+        "size_bytes": document.size_bytes,
+        "status": document.status,
+        "error_message": document.error_message,
+        "page_count": document.page_count,
+        "chunk_count": document.chunk_count,
+        "created_at": document.created_at,
+        "updated_at": document.updated_at,
+    }
+
+
+def _quota(tenant: Tenant) -> dict[str, int]:
+    return {
+        "document_count": tenant.document_count,
+        "max_documents": tenant.max_documents,
+        "storage_used_bytes": tenant.storage_used_bytes,
+        "storage_quota_bytes": tenant.storage_quota_bytes,
+        "max_file_bytes": MAX_FILE_BYTES,
+    }
+
+
+@router.get("")
+async def list_documents(tenant_id: TenantId, session: DbSession) -> dict[str, object]:
+    documents = await session.scalars(
+        select(Document).where(Document.tenant_id == tenant_id).order_by(Document.created_at.desc())
+    )
+    tenant = await session.get(Tenant, tenant_id)
+    if tenant is None:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+    return {"items": [_payload(item) for item in documents], "quota": _quota(tenant)}
+
+
+@router.post("", status_code=status.HTTP_201_CREATED)
+async def upload_document(
+    background_tasks: BackgroundTasks,
+    file: UploadFile,
+    current_user: CurrentUser,
+    tenant_id: TenantId,
+    session: DbSession,
+) -> dict[str, object]:
+    _admin(current_user)
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=422, detail="Chỉ hỗ trợ tệp PDF.")
+    content = await file.read()
+    size = len(content)
+    if size == 0 or size > MAX_FILE_BYTES:
+        raise HTTPException(status_code=413, detail="Tệp vượt quá giới hạn 20 MB.")
+    if not content.startswith(b"%PDF-"):
+        # The extension is client-controlled; the PDF signature is the real type check.
+        raise HTTPException(status_code=422, detail="Chỉ hỗ trợ tệp PDF.")
+    tenant = await session.scalar(select(Tenant).where(Tenant.id == tenant_id).with_for_update())
+    if tenant is None:
+        raise HTTPException(status_code=404, detail="Tenant not found")
+    if (
+        tenant.document_count >= tenant.max_documents
+        or tenant.storage_used_bytes + size > tenant.storage_quota_bytes
+    ):
+        raise HTTPException(status_code=413, detail="Quota tài liệu đã vượt giới hạn.")
+    content_hash = hashlib.sha256(content).hexdigest()
+    existing = await session.scalar(
+        select(Document)
+        .where(Document.tenant_id == tenant_id, Document.content_hash == content_hash)
+        .with_for_update()
+    )
+    if existing is not None:
+        if existing.status != "failed":
+            raise HTTPException(status_code=409, detail="Tài liệu đã tồn tại.")
+        # A failed upload already released its quota, file and vectors; replace its row.
+        await session.delete(existing)
+        await session.flush()
+    document_id = uuid.uuid4()
+    path = settings.upload_dir / str(tenant_id) / f"{document_id}.pdf"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(content)
+    document = Document(
+        id=document_id,
+        tenant_id=tenant_id,
+        uploaded_by=uuid.UUID(str(current_user["sub"])),
+        filename=Path(file.filename).name,
+        storage_path=str(path),
+        size_bytes=size,
+        content_hash=content_hash,
+    )
+    session.add(document)
+    tenant.document_count += 1
+    tenant.storage_used_bytes += size
+    try:
+        await session.commit()
+    except Exception:
+        # No row points at the file, so it would be an untracked orphan on disk.
+        path.unlink(missing_ok=True)
+        raise
+    background_tasks.add_task(ingest_document, document_id, tenant_id, document.filename, content)
+    return _payload(document)
+
+
+@router.get("/{document_id}")
+async def get_document(
+    document_id: uuid.UUID, tenant_id: TenantId, session: DbSession
+) -> dict[str, object]:
+    document = await session.scalar(
+        select(Document).where(Document.id == document_id, Document.tenant_id == tenant_id)
+    )
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+    return _payload(document)
+
+
+@router.delete("/{document_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_document(
+    document_id: uuid.UUID,
+    current_user: CurrentUser,
+    tenant_id: TenantId,
+    session: DbSession,
+) -> None:
+    _admin(current_user)
+    document = await session.scalar(
+        select(Document)
+        .where(Document.id == document_id, Document.tenant_id == tenant_id)
+        .with_for_update()
+    )
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+    if document.status == "processing":
+        # The ingestion task would write vectors after this delete and leave them orphaned.
+        raise HTTPException(
+            status_code=409, detail="Tài liệu đang được xử lý, vui lòng thử lại sau."
+        )
+    # A failed document already released its quota when ingestion failed.
+    if document.status != "failed":
+        await release_quota(session, document)
+    # Saved answers must not keep excerpts of a deleted document. Keep this after
+    # release_quota: its tenant-row lock serializes concurrent deletes, so a message citing
+    # both documents is never rewritten from a stale read.
+    await redact_document_citations(session, tenant_id, document.id)
+    await session.delete(document)  # chunks follow through ON DELETE CASCADE
+    await session.commit()
+    # Remove external data only after the row is gone, so a failed commit never loses the file.
+    await remove_document_data(document)

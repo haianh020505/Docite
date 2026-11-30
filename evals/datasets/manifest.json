@@ -1,0 +1,145 @@
+{
+  "tenants": [
+    {
+      "tenant_id": "eval-t1",
+      "documents": [
+        {
+          "document_id": "t1-d1",
+          "filename": "luat-doanh-nghiep-2020.pdf",
+          "url": "https://legalzone.vn/wp-content/uploads/legal-sources/enterprise-exit/luat-doanh-nghiep-59-2020-qh14.pdf",
+          "license": "Vietnamese legal normative document (not protected, IP Law Art. 15)",
+          "sha256": "0ffccb61e9196c9198c8abdc4d32d06b3c7d4042f731038038445fc0102a014c",
+          "language": "vi"
+        },
+        {
+          "document_id": "t1-d2",
+          "filename": "viet-nam-2035.pdf",
+          "url": "https://openknowledge.worldbank.org/server/api/core/bitstreams/b4c0a0e4-41de-55a9-aa86-b807dc708882/content",
+          "license": "CC BY 3.0 IGO",
+          "sha256": "f4582860b1d3c020fb7b9212f9226b30dca35bbbcedc054ef1a54e213360ba37",
+          "language": "vi"
+        },
+        {
+          "document_id": "t1-d3",
+          "filename": "ten-steps-results-based-me.pdf",
+          "url": "https://openknowledge.worldbank.org/server/api/core/bitstreams/f87d81cf-54e9-5a35-ab9e-dc24fc61f85a/content",
+          "license": "CC BY 3.0 IGO",
+          "sha256": "0c877316047cb47622416c6c00781ba331870da4b0235b9b490093dce58c742f",
+          "language": "en"
+        },
+        {
+          "document_id": "t1-mix",
+          "filename": "tong-hop-o-nhiem-nong-nghiep.pdf",
+          "license": "CC BY 3.0 IGO",
+          "language": "vi",
+          "parts": [
+            {
+              "url": "https://openknowledge.worldbank.org/server/api/core/bitstreams/78826ec7-4035-5f9a-b6aa-29b920846778/content",
+              "sha256": "8095224e67ec1746a77a56874751ac0789844b52ce895d348cb19093f56dfb83",
+              "pages": [1, 40]
+            },
+            {
+              "url": "https://openknowledge.worldbank.org/server/api/core/bitstreams/26543b80-b2b3-5531-8c41-1f1ad4fc5bfd/content",
+              "sha256": "1f2d220705bdd0887e2a166ffbc5afb2d0dcc9e8dd78f4fd19b21070579e878f",
+              "pages": [1, 56]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tenant_id": "eval-t2",
+      "documents": [
+        {
+          "document_id": "t2-d1",
+          "filename": "luat-sua-doi-bo-luat-hinh-su-2017.pdf",
+          "url": "https://faolex.fao.org/docs/pdf/vie212779V.pdf",
+          "license": "Vietnamese legal normative document (not protected, IP Law Art. 15)",
+          "sha256": "45170d3b6691d5e5e99218de8304e78175bb2cece0e631d8e00babb8d02efd2b",
+          "language": "vi"
+        },
+        {
+          "document_id": "t2-d2",
+          "filename": "do-thi-hoa-viet-nam.pdf",
+          "url": "https://openknowledge.worldbank.org/server/api/core/bitstreams/b3232021-f177-4ffe-9dc2-bce9536f96c7/content",
+          "license": "CC BY 3.0 IGO",
+          "sha256": "ea32aa402c250065d0d237cb79c06d87134799b0169e7e5277b69fb77b995b09",
+          "language": "vi"
+        },
+        {
+          "document_id": "t2-d3",
+          "filename": "art-of-knowledge-exchange.pdf",
+          "url": "https://openknowledge.worldbank.org/server/api/core/bitstreams/9545d770-6930-5c20-ab45-b5ac55b35063/content",
+          "license": "CC BY 3.0 IGO",
+          "sha256": "d9e6b8c3e4d1089a7b77f13fb98659566779f4cc84dc75e7d2e6bb1e606578c2",
+          "language": "en"
+        },
+        {
+          "document_id": "t2-mix",
+          "filename": "tong-hop-thuong-mai-va-nhua.pdf",
+          "license": "CC BY 3.0 IGO",
+          "language": "vi",
+          "parts": [
+            {
+              "url": "https://openknowledge.worldbank.org/server/api/core/bitstreams/aa397496-2188-55cc-a72d-1cba92ac0971/content",
+              "sha256": "0671ce0c06fb9d362fcc1c89147ae5ee5d49dbd181f9a9df875825530783e184",
+              "pages": [1, 45]
+            },
+            {
+              "url": "https://openknowledge.worldbank.org/server/api/core/bitstreams/ac509311-1b0f-5e41-8205-b00cdff46ded/content",
+              "sha256": "cf6abbab2275ae560e6abff9f2e670ff8f6cb3ac82ddcfe9515544bae1e22fff",
+              "pages": [1, 45]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "tenant_id": "eval-t3",
+      "documents": [
+        {
+          "document_id": "t3-d1",
+          "filename": "so-tay-an-toan-thuc-pham.pdf",
+          "url": "https://openknowledge.worldbank.org/server/api/core/bitstreams/3beb45b4-38c1-58af-a6d8-d6b4925371dc/content",
+          "license": "CC BY 3.0 IGO",
+          "sha256": "36a514ecba6ebd31164246783d89e7ce174686b699850d1f16998f1a257ffb14",
+          "language": "vi"
+        },
+        {
+          "document_id": "t3-d2",
+          "filename": "quan-ly-chat-thai-ran.pdf",
+          "url": "https://openknowledge.worldbank.org/server/api/core/bitstreams/bbbca4db-0e1f-5bb6-9600-d7255c1a8cf2/content",
+          "license": "CC BY 3.0 IGO",
+          "sha256": "f5cf39ee1f1100929c11808106c2cfaf29754791b300763cb9ca570e045db62a",
+          "language": "vi"
+        },
+        {
+          "document_id": "t3-d3",
+          "filename": "enterprising-women.pdf",
+          "url": "https://openknowledge.worldbank.org/server/api/core/bitstreams/105101b5-0dbe-56eb-bbfb-4275bff3cd6a/content",
+          "license": "CC BY 3.0 IGO",
+          "sha256": "3df17c7ac3aff5d7bb1d89e85aa0d98e67d61baa5a529018e324992a7da0ada3",
+          "language": "en"
+        },
+        {
+          "document_id": "t3-mix",
+          "filename": "tong-hop-trong-trot-thuy-san.pdf",
+          "license": "CC BY 3.0 IGO",
+          "language": "vi",
+          "parts": [
+            {
+              "url": "https://openknowledge.worldbank.org/server/api/core/bitstreams/9cbd7fc5-8f64-53dd-8319-930013081ee8/content",
+              "sha256": "780e54ce4a5341fbc1ebcc6ec30ce8259164dd29674b359fa3c0598cf8335a79",
+              "pages": [1, 50]
+            },
+            {
+              "url": "https://openknowledge.worldbank.org/server/api/core/bitstreams/03ff9c19-4a10-566e-aae4-1f42c6eb0412/content",
+              "sha256": "11fe8347a2e515d68df720c116dd4c705fd52b3ef9ca2b459943aeec9fc487a4",
+              "pages": [1, 44]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

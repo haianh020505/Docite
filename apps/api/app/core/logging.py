@@ -1,10 +1,15 @@
-"""app/core/logging.py — Structured logging setup (stub).
-
-Will configure structlog or the standard library logging for JSON output.
-Import `logger` from here; do not configure logging elsewhere.
-"""
+"""Standard-library logging setup for the API process."""
 
 import logging
 
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("docite")
+
+
+def configure_logging() -> None:
+    """Configure logging once without changing handlers supplied by a host."""
+    if not logging.getLogger().handlers:
+        logging.basicConfig(
+            level=logging.INFO,
+            format="%(levelname)s %(name)s %(message)s",
+        )
+    logger.setLevel(logging.INFO)

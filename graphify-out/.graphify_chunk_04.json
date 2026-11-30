@@ -1,0 +1,104 @@
+﻿{
+  "nodes": [
+    {
+      "id": "hero_autoplay_final_upload_processing_state",
+      "label": "Hero Upload Processing State",
+      "file_type": "image",
+      "source_file": "D:\\HaiAnh-HUST\\Code\\Docite\\hero-autoplay-final.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "description": "Desktop marketing hero showing Docite's document-Q&A workspace during PDF upload and indexing. The center shows filename, size, orange processing status and progress; the left rail has organization/chat navigation, while the right related-sources panel is empty until an answer exists. A floating rounded navigation bar with Vietnamese links, login and invite actions sits across the top."
+    },
+    {
+      "id": "hero_showcase_question_answer_workspace",
+      "label": "Hero Showcase Question-and-Answer Workspace",
+      "file_type": "image",
+      "source_file": "D:\\HaiAnh-HUST\\Code\\Docite\\hero-showcase.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "description": "Composite desktop hero demonstrating Docite's four-step workflow and an answered-question state. The top stepper highlights asking a question; the workspace shows a ready PDF, quota, a Vietnamese chat question, focused prompt field and blue send button. Organization/chat navigation is on the left, sources are reserved to the right, and a broad rounded marketing-navigation pill overlays the composite."
+    },
+    {
+      "id": "docite_workspace_three_column_layout",
+      "label": "Three-Column Document Q&A Workspace Layout",
+      "file_type": "concept",
+      "source_file": "D:\\HaiAnh-HUST\\Code\\Docite\\hero-autoplay-final.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "description": "Workspace composition with a persistent organization/chat sidebar, wide central document or conversation canvas, and right related-sources rail. It separates navigation, primary task content and evidence for document-grounded Q&A."
+    },
+    {
+      "id": "docite_upload_indexing_status_feedback",
+      "label": "Upload and Indexing Status Feedback",
+      "file_type": "concept",
+      "source_file": "D:\\HaiAnh-HUST\\Code\\Docite\\hero-autoplay-final.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "description": "Inline PDF processing status beside the filename, with progress copy in the main content area. The empty sources panel says sources will appear after an answer, clarifying asynchronous ingestion and the evidence workflow."
+    },
+    {
+      "id": "docite_workflow_stepper_and_active_step",
+      "label": "Four-Step Workflow Stepper",
+      "file_type": "concept",
+      "source_file": "D:\\HaiAnh-HUST\\Code\\Docite\\hero-showcase.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "description": "Horizontal four-stage progress indicator—upload document, create chat, ask question, answer and citations—with the third stage highlighted. It frames the interface as a guided workflow."
+    },
+    {
+      "id": "docite_grounded_answer_prompt_and_source_rail",
+      "label": "Grounded Answer Prompt and Source Rail",
+      "file_type": "concept",
+      "source_file": "D:\\HaiAnh-HUST\\Code\\Docite\\hero-showcase.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "description": "Q&A pattern pairing a ready document and quota context with a chat question, prompt/send control and dedicated related-sources rail. The arrangement communicates answers grounded in organizational documents, though no source cards are visible in this frame."
+    },
+    {
+      "id": "docite_light_blue_workspace_visual_language",
+      "label": "Light Blue Workspace Visual Language",
+      "file_type": "concept",
+      "source_file": "D:\\HaiAnh-HUST\\Code\\Docite\\hero-showcase.png",
+      "source_location": null,
+      "source_url": null,
+      "captured_at": null,
+      "author": null,
+      "contributor": null,
+      "description": "Restrained light UI with pale gray-white surfaces, subtle borders and shadows, navy text/icons, blue selection and focus accents, and rounded pills/cards. Blue emphasizes active navigation and input focus without a dense dashboard aesthetic."
+    }
+  ],
+  "edges": [
+    {"source":"hero_autoplay_final_upload_processing_state","target":"docite_workspace_three_column_layout","relation":"conceptually_related_to","confidence":"EXTRACTED","confidence_score":1.0,"source_file":"D:\\HaiAnh-HUST\\Code\\Docite\\hero-autoplay-final.png","source_location":null,"weight":1.0},
+    {"source":"hero_autoplay_final_upload_processing_state","target":"docite_upload_indexing_status_feedback","relation":"conceptually_related_to","confidence":"EXTRACTED","confidence_score":1.0,"source_file":"D:\\HaiAnh-HUST\\Code\\Docite\\hero-autoplay-final.png","source_location":null,"weight":1.0},
+    {"source":"hero_showcase_question_answer_workspace","target":"docite_workflow_stepper_and_active_step","relation":"conceptually_related_to","confidence":"EXTRACTED","confidence_score":1.0,"source_file":"D:\\HaiAnh-HUST\\Code\\Docite\\hero-showcase.png","source_location":null,"weight":1.0},
+    {"source":"hero_showcase_question_answer_workspace","target":"docite_grounded_answer_prompt_and_source_rail","relation":"conceptually_related_to","confidence":"EXTRACTED","confidence_score":1.0,"source_file":"D:\\HaiAnh-HUST\\Code\\Docite\\hero-showcase.png","source_location":null,"weight":1.0},
+    {"source":"hero_showcase_question_answer_workspace","target":"docite_light_blue_workspace_visual_language","relation":"conceptually_related_to","confidence":"EXTRACTED","confidence_score":1.0,"source_file":"D:\\HaiAnh-HUST\\Code\\Docite\\hero-showcase.png","source_location":null,"weight":1.0},
+    {"source":"docite_workspace_three_column_layout","target":"docite_grounded_answer_prompt_and_source_rail","relation":"semantically_similar_to","confidence":"INFERRED","confidence_score":0.85,"source_file":"D:\\HaiAnh-HUST\\Code\\Docite\\hero-showcase.png","source_location":null,"weight":1.0},
+    {"source":"docite_upload_indexing_status_feedback","target":"docite_workflow_stepper_and_active_step","relation":"conceptually_related_to","confidence":"INFERRED","confidence_score":0.75,"source_file":"D:\\HaiAnh-HUST\\Code\\Docite\\hero-showcase.png","source_location":null,"weight":1.0}
+  ],
+  "hyperedges": [],
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "coverage": {
+    "D:\\HaiAnh-HUST\\Code\\Docite\\hero-autoplay-final.png": 1,
+    "D:\\HaiAnh-HUST\\Code\\Docite\\hero-showcase.png": 1
+  }
+}

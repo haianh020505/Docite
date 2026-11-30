@@ -1,19 +1,38 @@
 # evals — Offline Quality Evaluation
 
-Separate from unit tests. Measures AI pipeline quality on golden datasets.
+Separate from unit tests. Measures the AI pipeline (`ai/`) on a public corpus with
+hand-written questions, so configurations can be compared phase by phase.
 
-**Belongs here:** datasets (synthetic Q&A only), metric scripts, evaluation runner, reports.
-**Must NOT go here:** real tenant documents, real organization names, pytest unit tests, or any production secrets.
+**Belongs here:** the corpus manifest and questions, metric code, the runner, its tests.
+**Must NOT go here:** real tenant documents, real organization names, PDFs (downloaded, not
+committed), reports (`reports/`, git-ignored) or any secret.
 
-## Metrics tracked
-- Retrieval Hit@k (does the correct chunk appear in top-k?)
-- Citation correctness (file name + page matches ground truth)
-- No-source accuracy (correctly abstains when answer is absent)
-- Cross-tenant leak check (Org A's question never retrieves Org B's chunks)
+## Layout
+
+| Path | Content |
+|---|---|
+| `datasets/manifest.json` | 3 tenants × 4 documents, source URLs, SHA-256 (see `datasets/README.md`) |
+| `datasets/questions.jsonl` | 120 questions: kind, ground-truth document/pages, reference answer |
+| `dataset.py` | Load and validate manifest and questions |
+| `metrics/` | Page-level retrieval metrics and ROUGE-L |
+| `run_eval.py` | Runner: ingest, retrieve, score, write `reports/<label>.{json,md}` |
+| `tools/` | `build_corpus.py` (download + verify), `sample_pages.py` (question writing) |
+| `.work/` | Git-ignored scratch: downloads, Chroma indexes per label, logs |
 
 ## Run
+
+From `evals/`, with the `ai/` virtual environment:
+
 ```powershell
-cd evals
-python run_eval.py
-# Reports saved to evals/reports/ (gitignored)
+../ai/.venv/Scripts/python.exe tools/build_corpus.py          # once: download + verify PDFs
+../ai/.venv/Scripts/python.exe -m pytest tests -q             # unit tests
+../ai/.venv/Scripts/python.exe run_eval.py --label smoke --limit 5
+../ai/.venv/Scripts/python.exe run_eval.py --label baseline --reuse-index --with-generation
 ```
+
+- The Chroma index for a label lives in `.work/chroma/<label>/` and is rebuilt unless
+  `--reuse-index`; with it, only documents missing from the index are ingested.
+- `--with-generation` needs `GROQ_API_KEY` in the environment and calls Groq once per
+  answerable/confusable question (rate-limit errors: 3 retries 20 s apart, then counted as failed).
+- A report with `cross_tenant_leaks > 0` is a security defect, not a quality result.
+- Only comparisons between configurations are meaningful: the questions are written by us.

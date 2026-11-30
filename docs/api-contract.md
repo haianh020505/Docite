@@ -1,57 +1,136 @@
-# docs/api-contract.md — Docite API Contract
+# Docite API contract
 
-> **Status:** Headings-only scaffold. Paste the full contract here.
+All tenant-scoped endpoints derive `tenant_id` from the authenticated Bearer
+JWT. Clients MUST NOT send `tenant_id` to select a tenant.
 
-All communication between `apps/web` and `apps/api` follows this contract.
-TypeScript types in `apps/web/src/api/types.ts` must mirror the Pydantic schemas defined here.
+## Conventions
 
----
+- Auth header: `Authorization: Bearer <access_token>`.
+- Access token lifetime: 15 minutes. Refresh token: cookie with `httpOnly`, `Secure`, `SameSite=Lax`, path `/v1/auth`, 7 days. Clients send requests with `credentials: "include"`.
+- Timestamps: ISO 8601 UTC. IDs: UUID strings.
+- Errors: `{"detail": "message"}`.
+- Status codes: 401 missing, invalid or expired token, or a token whose user no
+  longer exists or is deactivated; 403 role not allowed; 404 resource missing or
+  belonging to another tenant or user; 409 would leave the tenant without an
+  active admin, the email is already in use, the document already exists, or the
+  document is still processing; 413 quota or file size exceeded; 422 invalid
+  input, including a file that is not a PDF; 503 the answer service is
+  temporarily unavailable.
+- Every authenticated request re-reads the user's `role` and `is_active` from
+  PostgreSQL. A demotion or deactivation takes effect on the next request, not
+  when the 15-minute access token expires.
+- Pagination: `page` and `page_size` on list endpoints where the result can grow.
 
 ## Authentication
 
-### POST /v1/auth/register
-### POST /v1/auth/login
-### POST /v1/auth/logout
-### POST /v1/auth/refresh
+- `POST /v1/auth/register`: body `{tenant_name, email, password}`. Creates a
+  tenant and its admin. Returns 201 with `access_token`, `user` and `tenant`.
+  The user payload includes `id`, `email`, `role` and nullable `display_name`.
+  The `tenant_name` field is shown in the UI as "Tên tổ chức".
+- `POST /v1/auth/register-with-invite`: body `{invite_code, email, password}`.
+  Returns 201 with the same shape. The role comes from the invite. A `member`
+  code admits any number of people until it expires or is revoked; an `admin`
+  code admits exactly one person. Both expire 7 days after creation. The invite
+  is claimed with one atomic conditional `UPDATE ... RETURNING`, in the same
+  transaction that creates the user. Any invalid
+  code returns 400 with the generic message. An email already in use, including
+  by a deactivated user, returns 409 with a generic message.
+- `POST /v1/auth/login`: body `{email, password}`. Returns 200 with the same
+  shape. Wrong credentials, or a deactivated user, return 401 with the same
+  generic message.
+- `POST /v1/auth/refresh`: no body; reads the refresh cookie. Rotates the token
+  and returns a new access token. Reuse of a rotated token returns 401 and
+  revokes all refresh tokens of that user. A deactivated user gets 401.
+- `POST /v1/auth/logout`: revokes the refresh token in the cookie. Returns 204.
+- `GET /v1/auth/me`: returns the current `user` (id, email, role,
+  nullable `display_name`) and `tenant` (id, name).
+- `PATCH /v1/auth/profile`: authenticated users may send
+  `{display_name}` to update their own display name. The value may be null to
+  clear it, or a trimmed non-empty string up to 100 characters. The response
+  returns the updated `user` and `tenant`; the user is resolved from the JWT
+  subject and cannot be selected by the client.
+- `POST /v1/auth/change-password`: authenticated users send
+  `{current_password, new_password, confirm_password}`. The current password
+  must match and the new password must equal its confirmation. On success, all
+  active refresh tokens are revoked and the client must log in again.
+- `POST /v1/auth/forgot-password`: body `{email}`. Always returns the same
+  generic success message, including when the account does not exist or SMTP
+  delivery is unavailable. Reset links are one-time use and expire after
+  `PASSWORD_RESET_TOKEN_MINUTES` (30 minutes by default); only the token hash
+  is stored.
+- `GET /v1/auth/reset-password/verify?token=...`: validates a reset link.
+- `POST /v1/auth/reset-password`: body `{token, password}`. Changes the
+  password, consumes the token, revokes all active refresh tokens, and does not
+  automatically log the user in. SMTP uses `SMTP_HOST`, `SMTP_PORT`,
+  `SMTP_USERNAME`, `SMTP_PASSWORD` and `SMTP_SENDER`.
 
----
-
-## Health
-
-### GET /health
-
----
+Rate limiting for password-reset requests is a pre-production requirement and
+remains outside this minimal implementation.
 
 ## Documents
 
-### GET /v1/documents
-### POST /v1/documents
-### GET /v1/documents/{document_id}
-### DELETE /v1/documents/{document_id}
+- `GET /v1/documents`: list documents of the current tenant. Any role. Response:
+  `{items, quota}`, where `quota` holds `document_count`, `max_documents`,
+  `storage_used_bytes`, `storage_quota_bytes` and `max_file_bytes`.
+- `POST /v1/documents`: admin only. Multipart field `file` (PDF). Quota is
+  reserved atomically before ingestion. Returns 201 with status `processing`.
+  Returns 413 when the file is over 20 MB or the tenant quota would be exceeded,
+  and 422 when the name does not end in `.pdf` or the content does not start
+  with the `%PDF-` signature. Identical content already in the tenant returns
+  409, unless that document is `failed`: then the failed row is replaced by the
+  new upload.
+- `GET /v1/documents/{document_id}`: any role. Current tenant only.
+- `DELETE /v1/documents/{document_id}`: admin only. Deletes the row and its
+  chunks, then the vectors and file, and releases quota. Returns 204. Returns
+  409 while the document is `processing`.
 
----
+Document statuses: `processing`, `ready`, `failed`. A `failed` document includes
+a Vietnamese `error_message`; its chunks, vectors and file are removed and its
+quota is released when it fails, so deleting it later releases nothing again.
+Documents left `processing` by a server restart become `failed` at startup.
+Defaults: 20 documents per tenant, 20 MB per file, 200 MB total.
 
 ## Chat
 
-### GET /v1/chat/sessions
-### POST /v1/chat/sessions
-### POST /v1/chat/sessions/{session_id}/messages
+Every chat endpoint returns only the current user's sessions. Another user's
+session returns 404, even in the same tenant.
 
----
+- `GET /v1/chat/sessions`: list the current user's sessions.
+- `POST /v1/chat/sessions`: create a session. Returns 201.
+- `PATCH /v1/chat/sessions/{session_id}`: body `{title}`; trims and validates a
+  non-empty title up to 200 characters, marks it manually renamed, and returns
+  the updated session. A session owned by another user returns 404.
+- `DELETE /v1/chat/sessions/{session_id}`: permanently deletes the current
+  user's session and its messages. Returns 204; another user's session returns
+  404.
+- `GET /v1/chat/sessions/{session_id}/messages`: list messages of one session.
+  A stored citation whose document was later deleted is `{"deleted": true}`
+  (no filename, page or excerpt).
+- `POST /v1/chat/sessions/{session_id}/messages`: body `{content}`. Retrieves
+  with the mandatory tenant filter, searching only the tenant's `ready`
+  documents, and returns the assistant message:
+  `{id, role, content, has_source, citations}`. Each citation holds
+  `document_id`, `filename`, `page_number` and `excerpt`. If no source passes
+  the relevance check, `has_source` is false, `citations` is empty, and no LLM
+  call is made. If retrieval or generation fails, returns 503 with a retryable
+  Vietnamese message and stores nothing.
 
-## Members
+## Members (admin only)
 
-### GET /v1/members
-### POST /v1/members/invite
-### DELETE /v1/members/{member_id}
-### PATCH /v1/members/{member_id}/role
-
----
-
-## Common Conventions
-
-- All timestamps: ISO 8601 UTC (`2024-01-01T00:00:00Z`)
-- All IDs: UUID v4 strings
-- Errors: `{"detail": "message"}` (FastAPI default)
-- Auth: Bearer token in `Authorization` header
-- Pagination: `?page=1&page_size=20` where applicable
+- `GET /v1/members`: list members of the current tenant, including deactivated
+  ones (`is_active` false), so an admin can reactivate them. Each member includes
+  nullable `display_name`, also returned after role changes and reactivation.
+- `PATCH /v1/members/{member_id}/role`: body `{role}` (`admin` or `member`).
+  Returns 409 if the change would leave the tenant without an admin.
+- `DELETE /v1/members/{member_id}`: deactivates the user and revokes their
+  refresh tokens. Returns 204. Returns 409 for the last active admin. The
+  admin rows are locked with `SELECT ... FOR UPDATE` in a fixed order (by `id`)
+  so two concurrent changes cannot leave the tenant without an admin.
+- `POST /v1/members/{member_id}/reactivate`: sets `is_active` to true. The
+  member keeps their email and password and must log in again. Returns 200 with
+  the member. Returns 200 unchanged if the member is already active.
+- `POST /v1/members/invites`: body `{role}` (default `member`). Returns 201 with
+  `{id, code, role, status, expires_at, is_reusable, use_count}`.
+- `GET /v1/members/invites`: list invite codes of the current tenant with status
+  (`active`, `used`, `expired`, `revoked`).
+- `DELETE /v1/members/invites/{invite_id}`: revokes an invite. Returns 204.

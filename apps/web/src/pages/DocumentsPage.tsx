@@ -1,0 +1,333 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { UploadCloud, FileText, Trash2, Search, Filter, AlertCircle, CheckCircle2 } from "lucide-react";
+import {
+  backendDeleteDocument,
+  backendDocuments,
+  backendUploadDocument,
+} from "@/lib/backendApi";
+import { getSession } from "@/lib/auth";
+import { LIMITS } from "@/config/limits";
+import type { DocItem, Session } from "@/lib/types";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import { Pagination } from "@/components/Pagination";
+
+const PAGE_SIZE = 5;
+
+export default function DocumentsPage() {
+  const [session, setSession] = useState<Session | null>(() => getSession());
+  const [docs, setDocs] = useState<DocItem[]>([]);
+  const [quota, setQuota] = useState<{ document_count: number; max_documents: number; storage_used_bytes: number; storage_quota_bytes: number; max_file_bytes: number }>({ document_count: 0, max_documents: LIMITS.maxDocumentsPerOrg, storage_used_bytes: 0, storage_quota_bytes: LIMITS.maxTotalStorageMb * 1024 * 1024, max_file_bytes: LIMITS.maxFileSizeMb * 1024 * 1024 });
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const docsTableRef = useRef<HTMLElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [documentToDelete, setDocumentToDelete] = useState<DocItem | null>(null);
+
+  function refresh() {
+    const s = getSession();
+    if (!s) return;
+    setSession(s);
+    void backendDocuments().then((result) => {
+      setDocs(result.items);
+      setQuota(result.quota);
+    }).catch((err) => setError(err instanceof Error ? err.message : "Không thể tải tài liệu."));
+  }
+
+  useEffect(() => {
+    const timer = window.setTimeout(refresh, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const summary = {
+    count: quota.document_count,
+    totalMB: quota.storage_used_bytes / (1024 * 1024),
+  };
+  const maxDocuments = quota.max_documents;
+  const maxTotalMB = quota.storage_quota_bytes / (1024 * 1024);
+  const maxFileMB = quota.max_file_bytes / (1024 * 1024);
+
+  const countPercent = Math.min(100, Math.round((summary.count / maxDocuments) * 100));
+  const mbPercent = Math.min(100, Math.round((summary.totalMB / maxTotalMB) * 100));
+  const filtered = docs.filter((d) => {
+    const okSearch = d.name.toLowerCase().includes(search.toLowerCase());
+    const okStatus = statusFilter === "all" || d.status === statusFilter;
+    return okSearch && okStatus;
+  });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(Math.max(1, page), totalPages);
+  const paginatedDocs = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filtered.slice(start, start + PAGE_SIZE);
+  }, [filtered, safePage]);
+
+  function confirmDeleteDocument() {
+    if (!documentToDelete) return;
+    backendDeleteDocument(documentToDelete.id).then(() => {
+      refresh();
+      setNotice(`Đã xóa tài liệu "${documentToDelete.name}" và giải phóng ${documentToDelete.sizeMB} MB vào quota kho.`);
+    }).catch((err) => setError(err instanceof Error ? err.message : "Xóa tài liệu thất bại."));
+    setDocumentToDelete(null);
+  }
+
+  function handleProcessFile(file: File) {
+    if (!session) return;
+    setError(null);
+    setNotice(null);
+
+    if (!file.name.toLowerCase().endsWith(".pdf")) {
+      setError("Hệ thống Docite hiện tại chỉ hỗ trợ xử lý và phân tách tệp định dạng .PDF.");
+      return;
+    }
+
+    backendUploadDocument(file).then((created) => {
+      refresh();
+      setPage(1);
+      setNotice(`Đã tải lên "${file.name}" (${created.sizeMB} MB). Đang tiến hành phân tách và chuyển trạng thái sang Ready.`);
+    }).catch((err) => setError(err instanceof Error ? err.message : "Tải lên thất bại."));
+  }
+
+  function onFileInput(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (file) handleProcessFile(file);
+    e.target.value = "";
+  }
+
+  function onDrop(e: React.DragEvent) {
+    e.preventDefault();
+    setIsDragging(false);
+    if (session?.role !== "admin") return;
+    const file = e.dataTransfer.files?.[0];
+    if (file) handleProcessFile(file);
+  }
+
+  return (
+    <div className="docite-page">
+      <div className="docite-page__header !pb-3">
+        <div className="docite-page__header-copy">
+          <p className="docite-page__eyebrow">Kho tài liệu riêng</p>
+          <div className="docite-page__title-row">
+            <h1 className="docite-page__title">Kho tài liệu tổ chức</h1>
+            {session?.role === "admin" && <span className="docite-badge text-xs">Hạn mức 200 MB</span>}
+          </div>
+          <p className="docite-page__description">
+            {session?.role === "admin"
+              ? "Quản trị viên tải lên tài liệu PDF. Dữ liệu được trích xuất và cách ly riêng theo tổ chức."
+              : "Xem các tài liệu đang được sử dụng làm nguồn tham chiếu cho Chat trong tổ chức."}
+          </p>
+        </div>
+      </div>
+
+      {session?.role === "admin" && (
+        <section className="docite-panel docite-quota !p-3.5 sm:!p-4 mb-3 sm:mb-4" aria-labelledby="quota-title">
+          <div className="docite-quota__summary">
+            <h2 id="quota-title" className="docite-quota__summary-label">Hạn mức kho lưu trữ</h2>
+            <span className="docite-quota__summary-value">
+              {summary.count} / {maxDocuments} tài liệu · {summary.totalMB.toFixed(1)} / {maxTotalMB} MB
+            </span>
+          </div>
+          <div className="docite-quota__grid">
+            <div className="docite-quota__metric">
+              <div className="docite-quota__metric-head">
+                <span>Số lượng tài liệu PDF</span>
+                <strong>{summary.count} / {maxDocuments}</strong>
+              </div>
+              <div className="docite-quota__track" role="progressbar" aria-label="Hạn mức số lượng tài liệu" aria-valuemin={0} aria-valuemax={maxDocuments} aria-valuenow={summary.count}>
+                <div className="docite-quota__fill" style={{ width: `${countPercent}%` }} />
+              </div>
+            </div>
+            <div className="docite-quota__metric">
+              <div className="docite-quota__metric-head">
+                <span>Dung lượng đã sử dụng</span>
+                <strong>{summary.totalMB.toFixed(1)} / {maxTotalMB} MB</strong>
+              </div>
+              <div className="docite-quota__track" role="progressbar" aria-label="Hạn mức dung lượng lưu trữ" aria-valuemin={0} aria-valuemax={maxTotalMB} aria-valuenow={summary.totalMB}>
+                <div className="docite-quota__fill docite-quota__fill--teal" style={{ width: `${mbPercent}%` }} />
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {error && (
+        <div className="docite-notice docite-notice--error mb-3" role="alert">
+          <AlertCircle size={18} aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      )}
+      {notice && (
+        <div className="docite-notice docite-notice--success mb-3" role="status" aria-live="polite">
+          <CheckCircle2 size={18} aria-hidden="true" />
+          <span>{notice}</span>
+        </div>
+      )}
+
+      {session?.role === "admin" && (
+        <label
+          onDragOver={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={onDrop}
+          className={`docite-upload !min-h-[110px] !p-4 mb-3 sm:mb-4 ${isDragging ? "is-dragging" : ""}`}
+        >
+          <span className="docite-upload__icon !w-9 !h-9 !mb-1.5"><UploadCloud size={20} aria-hidden="true" /></span>
+          <span className="docite-upload__title text-xs sm:text-sm">Kéo-thả tệp PDF vào đây hoặc bấm để chọn tệp</span>
+          <span className="docite-upload__copy !mt-0.5 text-xs">
+            Mỗi file tối đa <strong>{maxFileMB} MB</strong>. Vượt giới hạn sẽ bị từ chối ngay lập tức (tương đương mã lỗi HTTP 413).
+          </span>
+          <input type="file" accept=".pdf" onChange={onFileInput} className="sr-only" />
+        </label>
+      )}
+
+      <div className="docite-filter-bar mb-3 sm:mb-4">
+        <div className="docite-filter-bar__search">
+          <Search size={16} aria-hidden="true" />
+          <input
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Tìm kiếm theo tên tài liệu…"
+            aria-label="Tìm kiếm tài liệu"
+            className="docite-field"
+          />
+        </div>
+        <label className="docite-filter-bar__select">
+          <Filter size={16} aria-hidden="true" />
+          <span className="sr-only">Lọc theo trạng thái</span>
+          <select
+            value={statusFilter}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
+            className="docite-field"
+          >
+            <option value="all">Tất cả trạng thái</option>
+            <option value="Ready">Sẵn sàng</option>
+            <option value="Processing">Đang xử lý</option>
+            <option value="Failed">Lỗi xử lý</option>
+          </select>
+        </label>
+      </div>
+
+      <section ref={docsTableRef} className="docite-panel docite-table-shell scroll-mt-6" aria-labelledby="documents-table-title">
+        <h2 id="documents-table-title" className="sr-only">Danh sách tài liệu</h2>
+
+        {/* Mobile card list (< 640px) */}
+        <div className="divide-y divide-slate-100 sm:hidden">
+          {paginatedDocs.map((d) => (
+            <div key={d.id} className="p-4 space-y-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <FileText size={18} className="text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span className="font-semibold text-sm text-slate-800 break-all">{d.name}</span>
+                </div>
+                <span className={`docite-status shrink-0 ${d.status === "Ready" ? "docite-status--ready" : d.status === "Processing" ? "docite-status--processing" : "docite-status--failed"}`}>
+                  {d.status === "Ready" ? "Sẵn sàng" : d.status === "Processing" ? "Đang xử lý" : "Lỗi xử lý"}
+                </span>
+              </div>
+              {d.status === "Failed" && d.errorMessage && <p className="text-xs text-red-600">{d.errorMessage}</p>}
+              <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
+                {session?.role === "admin" && (
+                  <>
+                    <span>{d.sizeMB} MB · {d.uploadDate}</span>
+                    <button
+                      type="button"
+                      onClick={() => setDocumentToDelete(d)}
+                      aria-label={`Xóa tài liệu ${d.name}`}
+                      className="docite-table__action text-red-600 hover:text-red-700"
+                    >
+                      <Trash2 size={13} aria-hidden="true" />
+                      <span>Xóa</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          ))}
+          {filtered.length === 0 && (
+            <div className="docite-empty p-8">
+              <FileText size={24} aria-hidden="true" />
+              <strong>Không tìm thấy tài liệu</strong>
+              <span>Thử đổi từ khóa hoặc bộ lọc để xem các tài liệu khác trong kho.</span>
+            </div>
+          )}
+        </div>
+
+        {/* Desktop table (>= 640px) */}
+        <div className="hidden sm:block overflow-x-auto">
+          <table className="docite-table">
+            <thead>
+              <tr>
+                <th scope="col">Tên tài liệu</th>
+                {session?.role === "admin" && <th scope="col">Dung lượng</th>}
+                {session?.role === "admin" && <th scope="col">Ngày tải lên</th>}
+                <th scope="col">Trạng thái</th>
+                {session?.role === "admin" && <th scope="col" className="text-right">Thao tác</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {paginatedDocs.map((d) => (
+                <tr key={d.id}>
+                  <td><div className="docite-table__name"><FileText size={16} aria-hidden="true" /><span>{d.name}</span></div></td>
+                  {session?.role === "admin" && <td className="docite-table__mono">{d.sizeMB} MB</td>}
+                  {session?.role === "admin" && <td>{d.uploadDate}</td>}
+                  <td><span className={`docite-status ${d.status === "Ready" ? "docite-status--ready" : d.status === "Processing" ? "docite-status--processing" : "docite-status--failed"}`}>{d.status === "Ready" ? "Sẵn sàng" : d.status === "Processing" ? "Đang xử lý" : "Lỗi xử lý"}</span>{d.status === "Failed" && d.errorMessage && <p className="mt-1 text-xs text-red-600">{d.errorMessage}</p>}</td>
+                  {session?.role === "admin" && <td className="text-right">
+                    <button
+                      type="button"
+                      onClick={() => setDocumentToDelete(d)}
+                      aria-label={`Xóa tài liệu ${d.name}`}
+                      className="docite-table__action"
+                    >
+                      <Trash2 size={13} aria-hidden="true" />
+                      <span>Xóa</span>
+                    </button>
+                  </td>}
+                </tr>
+              ))}
+              {filtered.length === 0 && (
+                <tr>
+                  <td colSpan={session?.role === "admin" ? 5 : 2}>
+                    <div className="docite-empty"><FileText size={24} aria-hidden="true" /><strong>Không tìm thấy tài liệu</strong><span>Thử đổi từ khóa hoặc bộ lọc để xem các tài liệu khác trong kho.</span></div>
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+        <Pagination
+          currentPage={safePage}
+          totalPages={totalPages}
+          totalItems={filtered.length}
+          pageSize={PAGE_SIZE}
+          onPageChange={setPage}
+          itemLabel="tài liệu"
+          scrollTargetRef={docsTableRef}
+        />
+      </section>
+
+      <ConfirmDialog
+        open={documentToDelete !== null}
+        titleId="delete-document-title"
+        title="Xóa tài liệu này?"
+        confirmLabel="Xóa tài liệu"
+        onConfirm={confirmDeleteDocument}
+        onCancel={() => setDocumentToDelete(null)}
+      >
+        {documentToDelete && (
+          <p>
+            Tài liệu <strong>"{documentToDelete.name}"</strong> sẽ bị xóa khỏi kho. Dung lượng {documentToDelete.sizeMB} MB sẽ được giải phóng. Hành động này không thể hoàn tác.
+          </p>
+        )}
+      </ConfirmDialog>
+    </div>
+  );
+}

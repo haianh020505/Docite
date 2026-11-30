@@ -1,6 +1,23 @@
-"""app/models — SQLAlchemy ORM models.
+"""Import all ORM models for metadata discovery and application use."""
 
-One file per domain entity. Every table that stores tenant data MUST
-include an `organization_id` foreign key column as a non-nullable field.
-Must NOT go here: business logic, Pydantic schemas, queries.
-"""
+from app.models.chat_session import ChatSession
+from app.models.chunk import Chunk
+from app.models.document import Document
+from app.models.invite import Invite
+from app.models.message import Message
+from app.models.organization import Tenant
+from app.models.password_reset_token import PasswordResetToken
+from app.models.refresh_token import RefreshToken
+from app.models.user import User
+
+__all__ = [
+    "ChatSession",
+    "Chunk",
+    "Document",
+    "Invite",
+    "Message",
+    "PasswordResetToken",
+    "RefreshToken",
+    "Tenant",
+    "User",
+]

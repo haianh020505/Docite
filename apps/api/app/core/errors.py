@@ -1,13 +1,10 @@
-"""app/core/errors.py — Custom exception classes and global error handlers (stub).
-
-Define domain exceptions here; register FastAPI exception handlers in main.py.
-"""
+"""Application exceptions and their HTTP representation."""
 
 from fastapi import HTTPException, status
 
 
 class NotFoundError(HTTPException):
-    def __init__(self, detail: str = "Not found"):
+    def __init__(self, detail: str = "Resource not found"):
         super().__init__(status_code=status.HTTP_404_NOT_FOUND, detail=detail)
 
 
@@ -17,5 +14,14 @@ class ForbiddenError(HTTPException):
 
 
 class UnauthorizedError(HTTPException):
-    def __init__(self, detail: str = "Unauthorized"):
-        super().__init__(status_code=status.HTTP_401_UNAUTHORIZED, detail=detail)
+    def __init__(self, detail: str = "Authentication required"):
+        super().__init__(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=detail,
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+
+class ConflictError(HTTPException):
+    def __init__(self, detail: str = "Conflict"):
+        super().__init__(status_code=status.HTTP_409_CONFLICT, detail=detail)

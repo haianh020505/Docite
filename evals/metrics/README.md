@@ -1,4 +1,11 @@
 # evals/metrics — Metric Implementations
 
-**Belongs here:** Python scripts computing individual metrics (hit@k, citation correctness, etc.).
-**Must NOT go here:** Datasets, reports, or production code.
+**Belongs here:** pure functions computing metrics from results; no I/O, no model loading.
+**Must NOT go here:** datasets, reports, or production code.
+
+| File | Metrics |
+|---|---|
+| `retrieval.py` | `summarize()`: Recall@5 and MRR (a hit counts if a ground-truth page lies in `[page_number, page_end]`), wrong-document rate (overall and confusable), no-source accuracy, false refusal rate, cross-tenant leaks, latency p50/p95 (nearest rank), mean ROUGE-L |
+| `rouge.py` | `rouge_l_f1()`: LCS-based F1 on NFC, lowercased Vietnamese syllable tokens |
+
+"Answerable" means kinds `answerable` and `confusable`; `no_answer` questions should return no hits.
