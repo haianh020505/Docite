@@ -43,6 +43,8 @@ Spec conflict to rule on (decision C): the re-ingest script selects documents by
 
 ## Phase 2 — adaptive chunking
 
+> **Superseded on 2026-11-30** by `2026-11-30-phase-2-doc-type-chunking.md` (document-type chunking). The table below is history.
+
 | Task | Content | Gate / evidence |
 |---|---|---|
 | 2.1 Vendor | Copy 4 upstream files at `ea87ce8` into `ai/src/docite_ai/chunking/_vendor/adaptive_chunking/` + LICENSE + `VENDORED.md`; deps `pandas`, `tiktoken`, `pymupdf4llm` (decision B) | Vendored files import without torch/spaCy |

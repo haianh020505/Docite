@@ -1,6 +1,8 @@
 # Adaptive chunking and hybrid retrieval — design
 
 Date: 2026-11-12. Status: draft for review (revision 2).
+**2026-11-30: D5 and the Adaptive Chunking method are superseded by
+`2026-11-30-doc-type-chunking-design.md`.** D1–D4, the header idea, §8 evaluation and Phase 3 still apply.
 Research basis: `reports/Chunking cho RAG đa tenant.md` and `research_notes/Chunking cho RAG đa tenant/`.
 Method source: Adaptive Chunking (De Moura Junior, Lelong, Blangero, LREC 2026, arXiv 2603.25333),
 code at https://github.com/ekimetrics/adaptive-chunking (MIT), read at commit `ea87ce8`.
