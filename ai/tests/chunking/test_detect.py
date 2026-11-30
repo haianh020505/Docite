@@ -4,7 +4,7 @@ import pytest
 
 from docite_ai.chunking.detect import detect_doc_type
 from docite_ai.chunking.text import read_pages
-from tests.chunking.test_text import pdf
+from tests.chunking.conftest import pdf
 
 # Git-ignored, licensed local corpus (evals/dataset.py pdf_path); may be absent on other machines.
 CORPUS = Path(__file__).resolve().parents[3] / "evals" / "datasets" / "pdfs"

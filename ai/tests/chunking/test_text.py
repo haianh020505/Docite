@@ -1,19 +1,12 @@
+import time
 import unicodedata
 
-import pymupdf
+import pytest
 
 from docite_ai.chunking.text import count_tokens, read_pages, truncate_to_tokens
+from tests.chunking.conftest import pdf
 
-
-def pdf(texts: list[str], landscape: bool = False) -> bytes:
-    width, height = (842, 595) if landscape else (595, 842)
-    document = pymupdf.open()
-    for text in texts:
-        page = document.new_page(width=width, height=height)
-        if text:
-            # insert_text's built-in Helvetica has no Vietnamese glyphs; htmlbox embeds a font.
-            page.insert_htmlbox(page.rect, text)
-    return document.tobytes()
+CJK_RUN = "".join(chr(0x4E00 + i * 37 % 20000) for i in range(20000))
 
 
 def test_count_tokens_is_not_truncated_at_512():
@@ -43,6 +36,24 @@ def test_truncate_to_tokens_keeps_a_whole_word_that_fits():
     )
     result = truncate_to_tokens(text, 10)
     assert result.endswith("người") and text.startswith(result) and count_tokens(result) <= 10
+
+
+@pytest.mark.parametrize(
+    "text",
+    [CJK_RUN[:300], "Điều 5. Quyền và nghĩa vụ " + "củangườilaođộng" * 20],
+    ids=["cjk", "vietnamese"],
+)
+def test_truncate_to_tokens_matches_the_exhaustive_longest_prefix(text):
+    longest = max(n for n in range(len(text) + 1) if count_tokens(text[:n]) <= 60)
+    assert truncate_to_tokens(text, 60) == text[:longest]
+
+
+def test_truncate_to_tokens_is_fast_on_a_long_run_without_spaces():
+    count_tokens("")  # load the tokenizer outside the timed call
+    started = time.perf_counter()
+    result = truncate_to_tokens(CJK_RUN, 448)
+    assert time.perf_counter() - started < 1
+    assert CJK_RUN.startswith(result) and 0 < count_tokens(result) <= 448
 
 
 def test_read_pages_keeps_physical_numbers_for_blank_pages():
