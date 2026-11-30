@@ -37,6 +37,14 @@ def test_truncate_to_tokens_returns_a_prefix_of_the_input():
     assert truncate_to_tokens("Chương II", 48) == "Chương II"
 
 
+def test_truncate_to_tokens_keeps_a_whole_word_that_fits():
+    text = (
+        "Chương II Điều 5. Quyền và nghĩa vụ của người lao động trong doanh nghiệp nhà nước " * 20
+    )
+    result = truncate_to_tokens(text, 10)
+    assert result.endswith("người") and text.startswith(result) and count_tokens(result) <= 10
+
+
 def test_read_pages_keeps_physical_numbers_for_blank_pages():
     pages = read_pages(pdf(["một", "", "ba"]))
     assert [(p.number, p.text) for p in pages] == [(1, "một"), (2, ""), (3, "ba")]
