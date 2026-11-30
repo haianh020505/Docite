@@ -19,15 +19,37 @@ EMPHASIS = re.compile(r"\*\*|__")
 
 def split_text(text: str, max_tokens: int) -> list[str]:
     """Split text into stripped slices of at most max_tokens tokens, keeping every word."""
-    parts = (text[start:end].strip() for start, end in _spans(text, 0, len(text), max_tokens, 0))
-    return [part for part in parts if part]
+    spans = _spans(text, 0, len(text), max_tokens, BOUNDARIES)
+    return [part for start, end in spans if (part := text[start:end].strip())]
 
 
-def _spans(text: str, start: int, end: int, max_tokens: int, level: int) -> list[tuple[int, int]]:
-    """Partition text[start:end] into spans that fit, cutting at the coarsest boundary."""
+def split_units(
+    units: list[tuple[int, str]],
+    separator: str,
+    max_tokens: int,
+    boundaries: list[re.Pattern[str]] = BOUNDARIES,
+) -> list[tuple[str, int, int]]:
+    """Join (page, text) units, split like split_text; each part gets its first and last page."""
+    text = separator.join(unit for _, unit in units)
+    # Parts are slices of text: their first and last characters locate their pages.
+    unit_ends = list(accumulate(len(unit) + len(separator) for _, unit in units))
+    parts = []
+    for start, end in _spans(text, 0, len(text), max_tokens, boundaries):
+        if part := text[start:end].strip():
+            at = text.index(part, start)
+            first = units[bisect_right(unit_ends, at)][0]
+            last = units[bisect_right(unit_ends, at + len(part) - 1)][0]
+            parts.append((part, first, last))
+    return parts
+
+
+def _spans(
+    text: str, start: int, end: int, max_tokens: int, boundaries: list[re.Pattern[str]]
+) -> list[tuple[int, int]]:
+    """Partition text[start:end] into spans that fit, cutting at the coarsest boundary first."""
     if count_tokens(text[start:end].strip()) <= max_tokens:
         return [(start, end)]
-    if level == len(BOUNDARIES):
+    if not boundaries:
         spans = []
         while start < end:
             # max(…, 1) always advances, even if no single character fits the budget.
@@ -35,12 +57,12 @@ def _spans(text: str, start: int, end: int, max_tokens: int, level: int) -> list
             spans.append((start, cut))
             start = cut
         return spans
-    bounds = [start, *(m.end() for m in BOUNDARIES[level].finditer(text, start, end)), end]
+    bounds = [start, *(m.end() for m in boundaries[0].finditer(text, start, end)), end]
     spans = [
         span
         for a, b in pairwise(bounds)
         if a < b
-        for span in _spans(text, a, b, max_tokens, level + 1)
+        for span in _spans(text, a, b, max_tokens, boundaries[1:])
     ]
     packed = spans[:1]
     for a, b in spans[1:]:
@@ -84,16 +106,9 @@ def chunk_general(md_pages: list[tuple[int, str]], max_tokens: int) -> list[Piec
     draft: list[tuple[int, str, bool]] = []  # (page, text, is body) of the chunk being built
 
     def flush() -> None:
-        text = "\n\n".join(unit for _, unit, _ in draft)
         path = " › ".join(heading for _, heading in headings)
-        # Parts are slices of text: their first and last characters locate their pages.
-        unit_ends = list(accumulate(len(unit) + 2 for _, unit, _ in draft))
-        position = 0
-        for part in split_text(text, max_tokens):
-            start = text.index(part, position)
-            position = start + len(part)
-            first = draft[bisect_right(unit_ends, start)][0]
-            last = draft[bisect_right(unit_ends, position - 1)][0]
+        units = [(page, unit) for page, unit, _ in draft]
+        for part, first, last in split_units(units, "\n\n", max_tokens):
             pieces.append(Piece(part, first, last, path))
         draft.clear()
 
