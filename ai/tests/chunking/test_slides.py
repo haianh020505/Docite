@@ -1,3 +1,5 @@
+import pytest
+
 from docite_ai.chunking.slides import chunk_slides
 from docite_ai.chunking.text import Page, count_tokens, read_pages
 from tests.chunking.conftest import pdf
@@ -10,6 +12,13 @@ def test_slide_per_page_with_title_path():
     pieces = chunk_slides([Page(1, f"{title}\n{BODY}", True), Page(2, f"Biến\n{BODY}", True)], 448)
     assert [(p.page_number, p.page_end) for p in pieces] == [(1, 1), (2, 2)]
     assert [p.section_path for p in pieces] == [title.strip()[:120], "Biến"]
+
+
+@pytest.mark.parametrize("number", ["7", "7 / 64", "- 7 -", "7/64"])
+def test_slide_path_skips_page_number_lines(number):
+    assert chunk_slides([Page(1, f"{number}\nBiến\n{BODY}", True)], 448)[0].section_path == "Biến"
+    pieces = chunk_slides([Page(1, f"{number}\n64", True), Page(2, BODY, True)], 448)
+    assert [(p.page_number, p.page_end, p.section_path) for p in pieces] == [(1, 2, "")]
 
 
 def test_short_slide_merges_into_next_page():

@@ -1,10 +1,14 @@
 """Chunker for slide decks: one piece per page."""
 
+import re
+
 from docite_ai.chunking.general import split_units
 from docite_ai.chunking.text import Page, Piece, count_tokens
 
 MIN_PAGE_TOKENS = 40
 MAX_PATH_LINE = 120
+# Slide footers ("7", "7 / 64", "- 7 -") often come first in PyMuPDF's text order.
+PAGE_NUMBER = re.compile(r"[\d\s/–—-]*")
 
 
 def chunk_slides(pages: list[Page], max_tokens: int) -> list[Piece]:
@@ -22,7 +26,14 @@ def chunk_slides(pages: list[Page], max_tokens: int) -> list[Piece]:
     elif short:
         groups.append(short)
     titles = {
-        page.number: page.text.splitlines()[0].strip()[:MAX_PATH_LINE]
+        page.number: next(
+            (
+                line.strip()[:MAX_PATH_LINE]
+                for line in page.text.splitlines()
+                if not PAGE_NUMBER.fullmatch(line)
+            ),
+            "",
+        )
         for page in pages
         if page.text
     }
