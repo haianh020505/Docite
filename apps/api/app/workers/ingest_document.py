@@ -46,11 +46,12 @@ async def ingest_document(
     tenant_id: uuid.UUID,
     filename: str,
     file_bytes: bytes,
+    doc_type: str | None = None,
 ) -> None:
     async with _ingestion_lock:
         try:
-            chunks, page_count, _ = await run_ingestion(
-                str(document_id), str(tenant_id), filename, file_bytes
+            chunks, page_count, applied = await run_ingestion(
+                str(document_id), str(tenant_id), filename, file_bytes, doc_type
             )
             if not chunks:
                 await _fail(document_id, tenant_id, NO_TEXT_MESSAGE)
@@ -72,12 +73,14 @@ async def ingest_document(
                         chunk_index=chunk.chunk_index,
                         page_number=chunk.page_number,
                         content=chunk.text,
+                        section_path=chunk.section_path or None,
                     )
                     for chunk in chunks
                 )
                 document.status = "ready"
                 document.chunk_count = len(chunks)
                 document.chunker_version = AI_CONFIG.chunker_version
+                document.chunk_method = applied
                 document.page_count = page_count
                 await session.commit()
         except Exception:
@@ -104,11 +107,15 @@ async def reingest_document(document_id: uuid.UUID, tenant_id: uuid.UUID) -> boo
                 )
                 if document is None:
                     return False
-                storage_path, filename = document.storage_path, document.filename
+                storage_path, filename, doc_type = (
+                    document.storage_path,
+                    document.filename,
+                    document.doc_type,
+                )
             file_bytes = await asyncio.to_thread(Path(storage_path).read_bytes)
             await delete_document_vectors(str(document_id), str(tenant_id))
-            chunks, page_count, _ = await run_ingestion(
-                str(document_id), str(tenant_id), filename, file_bytes
+            chunks, page_count, applied = await run_ingestion(
+                str(document_id), str(tenant_id), filename, file_bytes, doc_type
             )
             if not chunks:
                 raise ValueError("re-ingestion produced no chunks")
@@ -134,12 +141,17 @@ async def reingest_document(document_id: uuid.UUID, tenant_id: uuid.UUID) -> boo
                         chunk_index=chunk.chunk_index,
                         page_number=chunk.page_number,
                         content=chunk.text,
+                        section_path=chunk.section_path or None,
                     )
                     for chunk in chunks
                 )
                 document.chunk_count = len(chunks)
                 document.page_count = page_count
-                document.chunker_version = AI_CONFIG.chunker_version
+                document.chunk_method = applied
+                # A type change during this run left the result stale: stay outdated so a
+                # lost follow-up run (failure, restart) is retried.
+                if document.doc_type == doc_type:
+                    document.chunker_version = AI_CONFIG.chunker_version
                 await session.commit()
             return True
         except Exception:

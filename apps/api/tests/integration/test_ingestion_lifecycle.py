@@ -105,13 +105,18 @@ async def run_worker(monkeypatch, document_id, tenant_id, result):
 async def test_success_stores_chunk_rows_with_ready_status(context, monkeypatch):
     client, factory, headers, tenant_id, _ = context
     document_id = await upload(client, headers)
-    chunks = [PageChunk(f"text {i}", str(document_id), "a.pdf", i + 1, i) for i in range(3)]
+    paths = ["Mục 1", "Mục 2", ""]
+    chunks = [
+        PageChunk(f"text {i}", str(document_id), "a.pdf", i + 1, i, section_path=paths[i])
+        for i in range(3)
+    ]
 
     await run_worker(monkeypatch, document_id, tenant_id, (chunks, 5, "general"))
 
     document = await load(factory, document_id)
     assert (document.status, document.chunk_count, document.page_count) == ("ready", 3, 5)
     assert document.chunker_version == AI_CONFIG.chunker_version
+    assert (document.doc_type, document.chunk_method) == (None, "general")
     async with factory() as session:
         rows = (
             await session.scalars(
@@ -121,6 +126,7 @@ async def test_success_stores_chunk_rows_with_ready_status(context, monkeypatch)
     assert [(r.tenant_id, r.chunk_index, r.page_number, r.content) for r in rows] == [
         (tenant_id, i, i + 1, f"text {i}") for i in range(3)
     ]
+    assert [r.section_path for r in rows] == ["Mục 1", "Mục 2", None]
     assert (await quota(client, headers))["document_count"] == 1
 
 

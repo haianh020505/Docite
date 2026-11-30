@@ -29,6 +29,14 @@ class Document(Base):
             "status IN ('processing', 'ready', 'failed')",
             name="ck_documents_status",
         ),
+        CheckConstraint(
+            "doc_type IN ('legal', 'slides', 'general')",
+            name="ck_documents_doc_type",
+        ),
+        CheckConstraint(
+            "chunk_method IN ('legal', 'slides', 'general')",
+            name="ck_documents_chunk_method",
+        ),
         CheckConstraint("size_bytes > 0", name="ck_documents_size_positive"),
         CheckConstraint(
             "page_count IS NULL OR page_count > 0", name="ck_documents_page_count_positive"
@@ -69,6 +77,10 @@ class Document(Base):
     chunk_count: Mapped[int | None] = mapped_column(Integer)
     # docite_ai chunker version of the stored chunks; NULL = ingested before versioning.
     chunker_version: Mapped[int | None] = mapped_column(SmallInteger)
+    # Admin override of the chunking type; NULL = detect it automatically.
+    doc_type: Mapped[str | None] = mapped_column(String(16))
+    # Type the last successful ingest applied; NULL = not ingested by a typed chunker yet.
+    chunk_method: Mapped[str | None] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

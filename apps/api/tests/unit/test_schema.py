@@ -1,5 +1,7 @@
 """Schema metadata checks that run without a database server."""
 
+import re
+
 from sqlalchemy import CheckConstraint, ForeignKeyConstraint, Index, UniqueConstraint
 
 from app.db.base import Base, import_models
@@ -73,6 +75,26 @@ def test_required_status_and_role_constraints_are_database_constraints() -> None
     assert any("status IN" in expression for expression in checks["invites"])
     assert any("role IN" in expression for expression in checks["invites"])
     assert any("role IN" in expression for expression in checks["messages"])
+
+
+def test_document_type_columns_accept_only_known_types() -> None:
+    documents = Base.metadata.tables["documents"]
+    checks = {
+        constraint.name: str(constraint.sqltext)
+        for constraint in documents.constraints
+        if isinstance(constraint, CheckConstraint)
+    }
+
+    for column in ("doc_type", "chunk_method"):
+        assert documents.c[column].nullable
+        assert documents.c[column].type.length == 16
+        # Only these literals pass, so any other value such as "topic" is rejected.
+        assert re.findall(r"'(\w+)'", checks[f"ck_documents_{column}"]) == [
+            "legal",
+            "slides",
+            "general",
+        ]
+    assert Base.metadata.tables["chunks"].c.section_path.nullable
 
 
 def test_chat_sessions_support_manual_titles() -> None:

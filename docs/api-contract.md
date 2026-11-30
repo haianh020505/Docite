@@ -12,8 +12,9 @@ JWT. Clients MUST NOT send `tenant_id` to select a tenant.
 - Status codes: 401 missing, invalid or expired token, or a token whose user no
   longer exists or is deactivated; 403 role not allowed; 404 resource missing or
   belonging to another tenant or user; 409 would leave the tenant without an
-  active admin, the email is already in use, the document already exists, or the
-  document is still processing; 413 quota or file size exceeded; 422 invalid
+  active admin, the email is already in use, the document already exists, the
+  document is still processing, or a document type change targets a document that
+  is not `ready`; 413 quota or file size exceeded; 422 invalid
   input, including a file that is not a PDF; 503 the answer service is
   temporarily unavailable.
 - Every authenticated request re-reads the user's `role` and `is_active` from
@@ -72,7 +73,10 @@ remains outside this minimal implementation.
 - `GET /v1/documents`: list documents of the current tenant. Any role. Response:
   `{items, quota}`, where `quota` holds `document_count`, `max_documents`,
   `storage_used_bytes`, `storage_quota_bytes` and `max_file_bytes`.
-- `POST /v1/documents`: admin only. Multipart field `file` (PDF). Quota is
+- `POST /v1/documents`: admin only. Multipart field `file` (PDF) and optional
+  field `doc_type` (`legal` | `slides` | `general`); absent means the type is
+  detected automatically. Any other `doc_type` returns 422
+  `Loại tài liệu không hợp lệ.` before any file or quota work. Quota is
   reserved atomically before ingestion. Returns 201 with status `processing`.
   Returns 413 when the file is over 20 MB or the tenant quota would be exceeded,
   and 422 when the name does not end in `.pdf` or the content does not start
@@ -80,9 +84,28 @@ remains outside this minimal implementation.
   409, unless that document is `failed`: then the failed row is replaced by the
   new upload.
 - `GET /v1/documents/{document_id}`: any role. Current tenant only.
+- `PATCH /v1/documents/{document_id}`: admin only (403 otherwise). JSON body
+  `{"doc_type": "legal" | "slides" | "general" | null}`; `null` returns the
+  document to automatic detection. A missing key or any other value returns 422
+  `Loại tài liệu không hợp lệ.`. Another tenant's or an unknown id returns 404.
+  Only a `ready` document can change type; otherwise 409
+  `Chỉ đổi được loại của tài liệu đã sẵn sàng.`. The same value returns 200 and
+  changes nothing.
+  Otherwise the value is saved, `chunker_version` is cleared and the document is
+  re-chunked and re-embedded in the background with the type stored on the row
+  when the task runs. Returns 200 with the document payload. The document stays
+  `ready` but is **not searchable** while it is re-ingested (its vectors are
+  deleted first; about the ingest time of the file). A re-ingest that fails or is
+  cut by a restart leaves `chunker_version` empty, so
+  `scripts/reingest_all.py` retries it.
 - `DELETE /v1/documents/{document_id}`: admin only. Deletes the row and its
   chunks, then the vectors and file, and releases quota. Returns 204. Returns
   409 while the document is `processing`.
+
+Document payloads (list items, upload, get, PATCH) include `id`, `filename`,
+`size_bytes`, `status`, `error_message`, `page_count`, `chunk_count`,
+`doc_type` (the admin override, `null` = automatic), `chunk_method` (the type the
+last successful ingest applied, `null` until then), `created_at` and `updated_at`.
 
 Document statuses: `processing`, `ready`, `failed`. A `failed` document includes
 a Vietnamese `error_message`; its chunks, vectors and file are removed and its

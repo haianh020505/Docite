@@ -3,8 +3,10 @@
 import hashlib
 import uuid
 from pathlib import Path
+from typing import Annotated, get_args
 
-from fastapi import APIRouter, BackgroundTasks, HTTPException, UploadFile, status
+from docite_ai.types import DocType
+from fastapi import APIRouter, BackgroundTasks, Form, HTTPException, UploadFile, status
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession, TenantId
@@ -16,15 +18,22 @@ from app.repositories.documents import (
     release_quota,
     remove_document_data,
 )
-from app.workers.ingest_document import ingest_document
+from app.workers.ingest_document import ingest_document, reingest_document
 
 router = APIRouter()
 MAX_FILE_BYTES = 20 * 1024 * 1024
+DOC_TYPES = get_args(DocType)
 
 
 def _admin(current_user: CurrentUser) -> None:
     if current_user.get("role") != "admin":
         raise HTTPException(status_code=403, detail="Admin role required")
+
+
+def _check_doc_type(value: object) -> None:
+    # None = detect automatically. A tuple, so an unhashable JSON value compares instead of raising.
+    if value is not None and value not in DOC_TYPES:
+        raise HTTPException(status_code=422, detail="Loại tài liệu không hợp lệ.")
 
 
 def _payload(document: Document) -> dict[str, object]:
@@ -36,6 +45,8 @@ def _payload(document: Document) -> dict[str, object]:
         "error_message": document.error_message,
         "page_count": document.page_count,
         "chunk_count": document.chunk_count,
+        "doc_type": document.doc_type,
+        "chunk_method": document.chunk_method,
         "created_at": document.created_at,
         "updated_at": document.updated_at,
     }
@@ -69,8 +80,10 @@ async def upload_document(
     current_user: CurrentUser,
     tenant_id: TenantId,
     session: DbSession,
+    doc_type: Annotated[str | None, Form()] = None,
 ) -> dict[str, object]:
     _admin(current_user)
+    _check_doc_type(doc_type)
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=422, detail="Chỉ hỗ trợ tệp PDF.")
     content = await file.read()
@@ -112,6 +125,7 @@ async def upload_document(
         storage_path=str(path),
         size_bytes=size,
         content_hash=content_hash,
+        doc_type=doc_type,
     )
     session.add(document)
     tenant.document_count += 1
@@ -122,7 +136,9 @@ async def upload_document(
         # No row points at the file, so it would be an untracked orphan on disk.
         path.unlink(missing_ok=True)
         raise
-    background_tasks.add_task(ingest_document, document_id, tenant_id, document.filename, content)
+    background_tasks.add_task(
+        ingest_document, document_id, tenant_id, document.filename, content, doc_type
+    )
     return _payload(document)
 
 
@@ -135,6 +151,38 @@ async def get_document(
     )
     if document is None:
         raise HTTPException(status_code=404, detail="Document not found")
+    return _payload(document)
+
+
+@router.patch("/{document_id}")
+async def change_document_type(
+    document_id: uuid.UUID,
+    data: dict[str, object],
+    background_tasks: BackgroundTasks,
+    current_user: CurrentUser,
+    tenant_id: TenantId,
+    session: DbSession,
+) -> dict[str, object]:
+    _admin(current_user)
+    doc_type = data.get("doc_type", "")  # a missing key is invalid, not "automatic"
+    _check_doc_type(doc_type)
+    document = await session.scalar(
+        select(Document)
+        .where(Document.id == document_id, Document.tenant_id == tenant_id)
+        .with_for_update()
+    )
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+    if document.status != "ready":
+        raise HTTPException(status_code=409, detail="Chỉ đổi được loại của tài liệu đã sẵn sàng.")
+    if document.doc_type != doc_type:
+        document.doc_type = doc_type
+        # NULL marks the document outdated, so reingest_outdated retries a failed or
+        # interrupted re-ingest. The task reads doc_type from the row when it runs.
+        document.chunker_version = None
+        await session.commit()
+        await session.refresh(document)  # updated_at is set by the database on UPDATE
+        background_tasks.add_task(reingest_document, document.id, tenant_id)
     return _payload(document)
 
 
