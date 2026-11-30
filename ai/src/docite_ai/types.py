@@ -1,6 +1,9 @@
 """docite_ai/types.py — Shared type definitions for the AI pipeline."""
 
 from dataclasses import dataclass, field
+from typing import Literal
+
+DocType = Literal["legal", "slides", "general"]
 
 
 @dataclass
