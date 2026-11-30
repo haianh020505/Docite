@@ -149,3 +149,96 @@ def test_load_questions_reads_jsonl(tmp_path):
             "Đáp.",
         )
     ]
+
+
+def with_slides(pages):
+    """The default fixture plus a slides-profile tenant of two local decks."""
+    slides = manifest()
+    slides["tenants"].append(
+        {
+            "tenant_id": "eval-t4",
+            "profile": "slides",
+            "documents": [
+                {
+                    "document_id": f"t4-d{m}",
+                    "path": f"data/raw/unit-{m}.pdf",
+                    "sha256": "c" * 64,
+                }
+                for m in (1, 2)
+            ],
+        }
+    )
+    return slides, {**PAGES, "t4-d1": pages, "t4-d2": pages}
+
+
+def slides_questions(answerable, confusable, no_answer):
+    items = []
+    for kind, count in [
+        ("answerable", answerable),
+        ("confusable", confusable),
+        ("no_answer", no_answer),
+    ]:
+        for i in range(count):
+            answers = () if kind == "no_answer" else (GroundTruth("t4-d2", (5,)),)
+            reference = None if kind == "no_answer" else "Answer."
+            items.append(
+                Question(f"t4-{kind}-{i}", "eval-t4", "?", kind, answers, reference)
+            )
+    return questions() + items
+
+
+def test_slides_profile_tenant_uses_slide_rules():
+    # 2 decks of 20+ pages, no stitched doc, mix answerable 14 / confusable 3 / no_answer 3
+    slides, counts = with_slides(pages=25)
+    assert validate(slides, slides_questions(14, 3, 3), counts) == []
+
+
+def test_slides_profile_rejects_short_decks_and_wrong_mix():
+    slides, counts = with_slides(pages=12)
+    problems = validate(slides, slides_questions(13, 3, 3), counts)
+    assert any("< 20" in p for p in problems)
+    assert any("question mix" in p for p in problems)
+
+
+def test_slides_profile_rejects_stitched_document():
+    slides, counts = with_slides(pages=25)
+    slides["tenants"][2]["documents"].append(
+        {
+            "document_id": "t4-mix",
+            "parts": [{"url": "https://x/p.pdf", "pages": [1, 5], "sha256": "b" * 64}],
+        }
+    )
+    problems = validate(slides, slides_questions(14, 3, 3), {**counts, "t4-mix": 5})
+    assert any("stitched" in p for p in problems)
+
+
+def test_default_profile_rules_unchanged():
+    assert validate(manifest(), questions(), PAGES) == []
+    # The same two decks without the slides profile are judged by the default rules.
+    default, counts = with_slides(pages=25)
+    del default["tenants"][2]["profile"]
+    problems = validate(default, slides_questions(14, 3, 3), counts)
+    assert any("at least 3" in p for p in problems)
+    assert any("stitched" in p for p in problems)
+    assert any("< 100" in p for p in problems)
+    assert any("question mix" in p for p in problems)
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        {"document_id": "t1-d1", "sha256": "a" * 64},
+        {
+            "document_id": "t1-d1",
+            "url": "https://x/a.pdf",
+            "path": "a.pdf",
+            "sha256": "a" * 64,
+        },
+        {"document_id": "t1-d1", "path": "a.pdf", "parts": [], "sha256": "a" * 64},
+    ],
+)
+def test_document_needs_exactly_one_of_url_path_or_parts(document):
+    broken = manifest()
+    broken["tenants"][0]["documents"][0] = document
+    problems = validate(broken, questions(), PAGES)
+    assert any("exactly one of url, path or parts" in p for p in problems)

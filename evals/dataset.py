@@ -10,6 +10,9 @@ from metrics.retrieval import ANSWERABLE, GroundTruth, Question
 ROOT = Path(__file__).parent
 MIN_PAGES = 100
 KIND_COUNTS = {"answerable": 24, "confusable": 8, "no_answer": 8}
+# A tenant with "profile": "slides" holds short slide decks and no stitched document.
+SLIDES_MIN_PAGES = 20
+SLIDES_KIND_COUNTS = {"answerable": 14, "confusable": 3, "no_answer": 3}
 
 
 def load_manifest(path: Path) -> dict:
@@ -48,22 +51,32 @@ def load_questions(path: Path) -> list[Question]:
     return questions
 
 
+def _source_keys(document: dict) -> list[str]:
+    return [key for key in ("url", "path", "parts") if key in document]
+
+
 def _validate_manifest(manifest: dict, page_counts: dict[str, int]) -> list[str]:
     problems = []
     seen: set[str] = set()
     for tenant in manifest["tenants"]:
         tenant_id = tenant["tenant_id"]
-        single = [d for d in tenant["documents"] if "url" in d and "parts" not in d]
-        stitched = [d for d in tenant["documents"] if "parts" in d and "url" not in d]
-        if len(single) + len(stitched) != len(tenant["documents"]):
+        slides = tenant.get("profile") == "slides"
+        min_single, min_pages = (2, SLIDES_MIN_PAGES) if slides else (3, MIN_PAGES)
+        documents = tenant["documents"]
+        single = [d for d in documents if _source_keys(d) in (["url"], ["path"])]
+        stitched = [d for d in documents if _source_keys(d) == ["parts"]]
+        if len(single) + len(stitched) != len(documents):
             problems.append(
-                f"{tenant_id}: each document needs exactly one of url or parts"
+                f"{tenant_id}: each document needs exactly one of url, path or parts"
             )
-        if len(single) < 3:
+        if len(single) < min_single:
             problems.append(
-                f"{tenant_id}: needs at least 3 long documents, has {len(single)}"
+                f"{tenant_id}: needs at least {min_single} long documents, "
+                f"has {len(single)}"
             )
-        if not stitched:
+        if slides and stitched:
+            problems.append(f"{tenant_id}: a slides tenant has no stitched document")
+        if not slides and not stitched:
             problems.append(f"{tenant_id}: needs a stitched multi-topic document")
         for document in tenant["documents"]:
             document_id = document["document_id"]
@@ -75,9 +88,9 @@ def _validate_manifest(manifest: dict, page_counts: dict[str, int]) -> list[str]
             seen.add(document_id)
         for document in single:
             pages = page_counts.get(document["document_id"], 0)
-            if pages < MIN_PAGES:
+            if pages < min_pages:
                 problems.append(
-                    f"{document['document_id']}: {pages} pages < {MIN_PAGES}"
+                    f"{document['document_id']}: {pages} pages < {min_pages}"
                 )
     return problems
 
@@ -119,6 +132,12 @@ def validate(
         t["tenant_id"]: {d["document_id"] for d in t["documents"]}
         for t in manifest["tenants"]
     }
+    expected_mix = {
+        t["tenant_id"]: SLIDES_KIND_COUNTS
+        if t.get("profile") == "slides"
+        else KIND_COUNTS
+        for t in manifest["tenants"]
+    }
     ids = Counter(q.id for q in questions)
     problems += [f"{qid}: duplicate question id" for qid, n in ids.items() if n > 1]
     for question in questions:
@@ -128,8 +147,8 @@ def validate(
         problems += _validate_question(
             question, documents[question.tenant_id], page_counts
         )
-    for tenant_id in documents:
+    for tenant_id, expected in expected_mix.items():
         kinds = Counter(q.kind for q in questions if q.tenant_id == tenant_id)
-        if dict(kinds) != KIND_COUNTS:
-            problems.append(f"{tenant_id}: question mix {dict(kinds)} != {KIND_COUNTS}")
+        if dict(kinds) != expected:
+            problems.append(f"{tenant_id}: question mix {dict(kinds)} != {expected}")
     return problems

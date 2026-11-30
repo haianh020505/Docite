@@ -140,6 +140,36 @@
           ]
         }
       ]
+    },
+    {
+      "tenant_id": "eval-t4",
+      "profile": "slides",
+      "documents": [
+        {
+          "document_id": "t4-d1",
+          "filename": "Android_Basics_Compose_Unit_1.pdf",
+          "path": "data/raw/Android_Basics_Compose_Unit_1.pdf",
+          "license": "licensed to the project owner for this use; local only, not redistributed",
+          "sha256": "9a7758fd407dd1b4a94d4d4e3d4d696c28817ea7732331029c70e5e94b5c0023",
+          "language": "vi"
+        },
+        {
+          "document_id": "t4-d2",
+          "filename": "Android_Basics_Compose_Unit_2.pdf",
+          "path": "data/raw/Android_Basics_Compose_Unit_2.pdf",
+          "license": "licensed to the project owner for this use; local only, not redistributed",
+          "sha256": "370d0b699a90f57865af9b7861a4150f373d5bbb08282dcd869457a3d8e69b52",
+          "language": "vi"
+        },
+        {
+          "document_id": "t4-d3",
+          "filename": "Android_Basics_Compose_Unit_3.pdf",
+          "path": "data/raw/Android_Basics_Compose_Unit_3.pdf",
+          "license": "licensed to the project owner for this use; local only, not redistributed",
+          "sha256": "0d68dfa1d82c3be2b75675897813f11b02196a459bfad9ed4457dd9d9bc241ab",
+          "language": "vi"
+        }
+      ]
     }
   ]
 }

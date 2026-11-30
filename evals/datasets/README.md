@@ -10,6 +10,12 @@ Tenants `eval-t1..3` simulate three unrelated organizations. Each has three sing
 with different layouts (legal articles or forms, prose report, handbook) and one stitched
 document (`t<N>-mix`) built from page ranges of two sources. Page numbers are 1-based PDF indexes.
 
+Tenant `eval-t4` (`"profile": "slides"`) holds three landscape slide decks of one Android course
+(Vietnamese body text), licensed to the project owner for this use only and never redistributed.
+They are `path` sources: `build_corpus.py` copies them from the git-ignored `data/raw/` after the
+SHA-256 check, so this tenant builds only where the decks exist. The slides profile needs at least
+two decks of 20+ pages, no stitched document, and 14 answerable / 3 confusable / 3 no-answer questions.
+
 ## Sources
 
 | document_id | Title | Source | License | Pages | Lang |
@@ -26,6 +32,9 @@ document (`t<N>-mix`) built from page ranges of two sources. Page numbers are 1-
 | t3-d2 | Thu hẹp khoảng cách quản lý chất thải rắn (World Bank, 2021) | [World Bank OKR](https://openknowledge.worldbank.org/server/api/core/bitstreams/bbbca4db-0e1f-5bb6-9600-d7255c1a8cf2/content) | CC BY 3.0 IGO | 206 | vi |
 | t3-d3 | Enterprising Women (World Bank, 2022) | [World Bank OKR](https://openknowledge.worldbank.org/server/api/core/bitstreams/105101b5-0dbe-56eb-bbfb-4275bff3cd6a/content) | CC BY 3.0 IGO | 184 | en |
 | t3-mix | Ô nhiễm nông nghiệp VN: trồng trọt (tr. 1–50) + thuỷ sản (tr. 1–44) | [crops](https://openknowledge.worldbank.org/server/api/core/bitstreams/9cbd7fc5-8f64-53dd-8319-930013081ee8/content), [aquaculture](https://openknowledge.worldbank.org/server/api/core/bitstreams/03ff9c19-4a10-566e-aae4-1f42c6eb0412/content) | CC BY 3.0 IGO | 94 | vi |
+| t4-d1 | Slides: Unit 1 – First App | local `data/raw/`, not redistributed | Licensed to the project owner | 64 | vi |
+| t4-d2 | Slides: Unit 2 – Xây dựng giao diện ứng dụng | local `data/raw/`, not redistributed | Licensed to the project owner | 48 | vi |
+| t4-d3 | Slides: Unit 3 – Display lists and use Material Design | local `data/raw/`, not redistributed | Licensed to the project owner | 69 | vi |
 
 Attribution: World Bank documents © International Bank for Reconstruction and Development / The
 World Bank, licensed under CC BY 3.0 IGO; used unmodified except for page-range stitching.

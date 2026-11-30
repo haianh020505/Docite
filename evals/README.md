@@ -11,8 +11,8 @@ committed), reports (`reports/`, git-ignored) or any secret.
 
 | Path | Content |
 |---|---|
-| `datasets/manifest.json` | 3 tenants × 4 documents, source URLs, SHA-256 (see `datasets/README.md`) |
-| `datasets/questions.jsonl` | 120 questions: kind, ground-truth document/pages, reference answer |
+| `datasets/manifest.json` | `eval-t1..3` × 4 documents, slide tenant `eval-t4` × 3 decks, sources, SHA-256 (see `datasets/README.md`) |
+| `datasets/questions.jsonl` | 140 questions: kind, ground-truth document/pages, reference answer |
 | `dataset.py` | Load and validate manifest and questions |
 | `metrics/` | Page-level retrieval metrics and ROUGE-L |
 | `run_eval.py` | Runner: ingest, retrieve, score, write `reports/<label>.{json,md}` |
@@ -30,6 +30,8 @@ From `evals/`, with the `ai/` virtual environment:
 ../ai/.venv/Scripts/python.exe run_eval.py --label baseline --reuse-index --with-generation
 ```
 
+- `--tenant <tenant_id>` (repeatable) ingests and scores only those tenants, e.g.
+  `run_eval.py --label phase2-t4-baseline --tenant eval-t4`; the default is every tenant.
 - The Chroma index for a label lives in `.work/chroma/<label>/` and is rebuilt unless
   `--reuse-index`; with it, only documents missing from the index are ingested.
 - `--with-generation` needs `GROQ_API_KEY` in the environment and calls Groq once per

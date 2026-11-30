@@ -108,3 +108,53 @@ def test_sweep_filters_hits_by_threshold():
     assert (low["threshold"], low["recall_at_5"]) == (0.75, 1.0)
     assert (low["no_source_accuracy"], low["false_refusal_rate"]) == (1.0, 0.0)
     assert (high["recall_at_5"], high["false_refusal_rate"]) == (0.0, 1.0)
+
+
+def test_tenant_flag_limits_ingest_and_questions(tmp_path, monkeypatch):
+    import asyncio
+    import json
+    from types import SimpleNamespace
+
+    import docite_ai
+
+    from metrics.retrieval import GroundTruth, Question
+
+    ingested = []
+
+    class Pipeline:  # stands in for docite_ai.pipeline: no model, no Chroma
+        async def ingest_document(self, document_id, tenant_id, filename, data):
+            ingested.append(document_id)
+
+        async def retrieve(self, text, tenant_id, document_ids):
+            return []
+
+    monkeypatch.setattr(docite_ai, "pipeline", Pipeline(), raising=False)
+    monkeypatch.setattr(run_eval, "pdf_path", lambda d: tmp_path / f"{d}.pdf")
+    monkeypatch.setattr(run_eval, "REPORTS_DIR", tmp_path / "reports")
+    manifest = {
+        "tenants": [
+            {"tenant_id": t, "documents": [{"document_id": d}]}
+            for t, d in (("eval-t1", "t1-d1"), ("eval-t4", "t4-d1"))
+        ]
+    }
+    for d in ("t1-d1", "t4-d1"):
+        (tmp_path / f"{d}.pdf").write_bytes(b"%PDF")
+    questions = [
+        Question(f"{d[:2]}-a01", t, "?", "answerable", (GroundTruth(d, (1,)),), "r")
+        for t, d in (("eval-t1", "t1-d1"), ("eval-t4", "t4-d1"))
+    ]
+    args = SimpleNamespace(
+        label="t4-only",
+        reuse_index=False,
+        limit=None,
+        with_generation=False,
+        threshold=None,
+        tenant=["eval-t4"],
+    )
+
+    asyncio.run(run_eval._run(args, manifest, questions, {"t1-d1": 3, "t4-d1": 2}))
+
+    report = json.loads((tmp_path / "reports" / "t4-only.json").read_text("utf-8"))
+    assert ingested == ["t4-d1"]
+    assert [r["id"] for r in report["records"]] == ["t4-a01"]
+    assert list(report["summary"]["per_tenant"]) == ["eval-t4"]

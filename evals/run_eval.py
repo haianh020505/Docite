@@ -2,7 +2,9 @@
 
 Usage (from evals/):
   python run_eval.py --label <label> [--reuse-index] [--limit N] [--with-generation]
-                     [--threshold FLOAT]
+                     [--threshold FLOAT] [--tenant TENANT_ID ...]
+
+--tenant (repeatable) ingests and scores only those tenants; the default is all of them.
 
 Writes reports/<label>.json (config, per-question records, summaries) and reports/<label>.md.
 The Chroma index lives in .work/chroma/<label>/ and is rebuilt unless --reuse-index.
@@ -169,6 +171,7 @@ async def _run(
     documents = {
         t["tenant_id"]: [d["document_id"] for d in t["documents"]]
         for t in manifest["tenants"]
+        if not args.tenant or t["tenant_id"] in args.tenant
     }
 
     ingest_seconds, ingest_pages, ingest_records = 0.0, 0, []
@@ -203,11 +206,13 @@ async def _run(
             )
     per_100 = ingest_seconds / ingest_pages * 100 if ingest_pages else None
 
-    all_ids = [d for ids in documents.values() for d in ids]
+    # Every corpus document, so the probe also covers tenants left out by --tenant.
+    all_ids = [d["document_id"] for t in manifest["tenants"] for d in t["documents"]]
     first_tenant = next(iter(documents))
     await pipeline.retrieve("warm-up", first_tenant, documents[first_tenant])
 
-    selected = questions[: args.limit] if args.limit else questions
+    selected = [q for q in questions if q.tenant_id in documents]
+    selected = selected[: args.limit] if args.limit else selected
     results, records, generation_failed = [], [], 0
     for number, question in enumerate(selected, start=1):
         document_ids = documents[question.tenant_id]
@@ -299,9 +304,15 @@ def main() -> None:
     parser.add_argument(
         "--threshold", type=float, help="override AI_CONFIG.no_source_threshold"
     )
+    parser.add_argument(
+        "--tenant", action="append", help="only this tenant (repeatable); default all"
+    )
     args = parser.parse_args()
 
     manifest = load_manifest(ROOT / "datasets" / "manifest.json")
+    unknown = set(args.tenant or ()) - {t["tenant_id"] for t in manifest["tenants"]}
+    if unknown:
+        sys.exit(f"unknown tenant: {', '.join(sorted(unknown))}")
     questions = load_questions(ROOT / "datasets" / "questions.jsonl")
     page_counts = {}
     for tenant in manifest["tenants"]:
