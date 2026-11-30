@@ -314,12 +314,23 @@ def main() -> None:
     if unknown:
         sys.exit(f"unknown tenant: {', '.join(sorted(unknown))}")
     questions = load_questions(ROOT / "datasets" / "questions.jsonl")
+    # Only the selected tenants need their PDFs, e.g. t1-t3 runs without the t4 decks.
+    tenants = [
+        t
+        for t in manifest["tenants"]
+        if not args.tenant or t["tenant_id"] in args.tenant
+    ]
     page_counts = {}
-    for tenant in manifest["tenants"]:
+    for tenant in tenants:
         for document in tenant["documents"]:
             with fitz.open(pdf_path(document["document_id"])) as pdf:
                 page_counts[document["document_id"]] = pdf.page_count
-    problems = validate(manifest, questions, page_counts)
+    selected_ids = {t["tenant_id"] for t in tenants}
+    problems = validate(
+        {**manifest, "tenants": tenants},
+        [q for q in questions if q.tenant_id in selected_ids],
+        page_counts,
+    )
     if problems:
         sys.exit("dataset invalid:\n" + "\n".join(problems))
     if args.with_generation and not os.environ.get("GROQ_API_KEY"):

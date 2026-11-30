@@ -158,3 +158,57 @@ def test_tenant_flag_limits_ingest_and_questions(tmp_path, monkeypatch):
     assert ingested == ["t4-d1"]
     assert [r["id"] for r in report["records"]] == ["t4-a01"]
     assert list(report["summary"]["per_tenant"]) == ["eval-t4"]
+
+
+def test_tenant_flag_does_not_open_unselected_pdfs(tmp_path, monkeypatch):
+    import sys
+
+    import fitz
+
+    from metrics.retrieval import GroundTruth, Question
+
+    deck = fitz.open()
+    deck.new_page()
+    deck.save(
+        tmp_path / "t4-d1.pdf"
+    )  # t1-d1.pdf is missing, as on a clone without data/raw/
+    manifest = {
+        "tenants": [
+            {"tenant_id": t, "documents": [{"document_id": d}]}
+            for t, d in (("eval-t1", "t1-d1"), ("eval-t4", "t4-d1"))
+        ]
+    }
+    questions = [
+        Question(f"{d[:2]}-a01", t, "?", "answerable", (GroundTruth(d, (1,)),), "r")
+        for t, d in (("eval-t1", "t1-d1"), ("eval-t4", "t4-d1"))
+    ]
+    validated, ran = [], []
+
+    def fake_validate(manifest, questions, page_counts):
+        validated.append((manifest, questions))
+        return []
+
+    async def fake_run(args, manifest, questions, page_counts):
+        ran.append((manifest, page_counts))
+
+    monkeypatch.setattr(run_eval, "load_manifest", lambda path: manifest)
+    monkeypatch.setattr(run_eval, "load_questions", lambda path: questions)
+    monkeypatch.setattr(run_eval, "pdf_path", lambda d: tmp_path / f"{d}.pdf")
+    monkeypatch.setattr(run_eval, "validate", fake_validate)
+    monkeypatch.setattr(run_eval, "_run", fake_run)
+    monkeypatch.setattr(run_eval, "WORK_ROOT", tmp_path / "work")
+    monkeypatch.setenv(
+        "CHROMA_DIR", "unused"
+    )  # main() sets it; restored after the test
+    monkeypatch.setattr(
+        sys, "argv", ["run_eval.py", "--label", "x", "--tenant", "eval-t4"]
+    )
+
+    run_eval.main()
+
+    [(checked, checked_questions)] = validated
+    assert [t["tenant_id"] for t in checked["tenants"]] == ["eval-t4"]
+    assert [q.id for q in checked_questions] == ["t4-a01"]
+    [(full, page_counts)] = ran
+    assert full is manifest  # the leak probe still sees every corpus document
+    assert page_counts == {"t4-d1": 1}
