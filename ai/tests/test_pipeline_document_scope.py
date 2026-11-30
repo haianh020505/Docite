@@ -13,7 +13,7 @@ class RecordingEmbedder:
     def __init__(self) -> None:
         self.calls: list[list[str]] = []
 
-    def embed(self, texts: list[str]) -> Any:
+    def embed(self, texts: list[str], batch_size: int = 256) -> Any:
         import numpy as np
 
         self.calls.append(list(texts))
@@ -108,11 +108,11 @@ async def test_ingest_embeds_passages_with_prefix_and_stores_plain_text(monkeypa
     chunks = [PageChunk("a", "d1", "a.pdf", 1, 0), PageChunk("b", "d1", "a.pdf", 1, 1)]
     monkeypatch.setattr(pipeline, "_embedder", embedder)
     monkeypatch.setattr(pipeline, "_vector_store", store)
-    monkeypatch.setattr(pipeline, "_extract_chunks", lambda *args: (chunks, 1))
+    monkeypatch.setattr(pipeline, "_extract_chunks", lambda *args: (chunks, 1, "general", "A"))
 
     await pipeline.ingest_document("d1", "tenant-a", "a.pdf", b"%PDF")
 
-    assert embedder.calls == [["passage: a", "passage: b"]]
+    assert embedder.calls == [["passage: A\na", "passage: A\nb"]]
     assert [c.text for c in store.chunks] == ["a", "b"]
 
 

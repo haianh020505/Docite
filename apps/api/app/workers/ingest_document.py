@@ -49,7 +49,7 @@ async def ingest_document(
 ) -> None:
     async with _ingestion_lock:
         try:
-            chunks, page_count = await run_ingestion(
+            chunks, page_count, _ = await run_ingestion(
                 str(document_id), str(tenant_id), filename, file_bytes
             )
             if not chunks:
@@ -107,7 +107,7 @@ async def reingest_document(document_id: uuid.UUID, tenant_id: uuid.UUID) -> boo
                 storage_path, filename = document.storage_path, document.filename
             file_bytes = await asyncio.to_thread(Path(storage_path).read_bytes)
             await delete_document_vectors(str(document_id), str(tenant_id))
-            chunks, page_count = await run_ingestion(
+            chunks, page_count, _ = await run_ingestion(
                 str(document_id), str(tenant_id), filename, file_bytes
             )
             if not chunks:

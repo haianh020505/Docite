@@ -15,6 +15,12 @@ class PageChunk:
     filename: str
     page_number: int
     chunk_index: int
+    page_end: int = 0
+    section_path: str = ""
+
+    def __post_init__(self) -> None:
+        # A chunk spans at least its first page; 0 means "not given" (chunker 1, old callers).
+        self.page_end = max(self.page_end, self.page_number)
 
 
 @dataclass

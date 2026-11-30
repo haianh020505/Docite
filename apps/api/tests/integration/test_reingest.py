@@ -74,7 +74,7 @@ async def test_reingest_replaces_chunks_and_sets_version(context, monkeypatch, e
     document_id = await upload(client, headers)
     await make_ready(factory, document_id, tenant_id)
     new = [PageChunk(f"new {i}", str(document_id), "a.pdf", i + 1, i) for i in range(3)]
-    fake_ingestion(monkeypatch, events, (new, 4))
+    fake_ingestion(monkeypatch, events, (new, 4, "general"))
 
     assert await worker.reingest_outdated(tenant_id=tenant_id) == (1, 1)
 
@@ -89,7 +89,7 @@ async def test_reingest_skips_current_version(context, monkeypatch, events):  # 
     client, factory, headers, tenant_id, _ = context
     document_id = await upload(client, headers)
     await make_ready(factory, document_id, tenant_id, version=AI_CONFIG.chunker_version)
-    fake_ingestion(monkeypatch, events, ([], 1))
+    fake_ingestion(monkeypatch, events, ([], 1, "general"))
 
     assert await worker.reingest_outdated(tenant_id=tenant_id) == (0, 0)
     assert events == []
@@ -117,7 +117,7 @@ async def test_reingest_of_deleted_document_writes_nothing(context, monkeypatch,
         async with factory() as session:
             await session.execute(delete(Document).where(Document.id == document_id))
             await session.commit()
-        return [PageChunk("new", str(document_id), "a.pdf", 1, 0)], 1
+        return [PageChunk("new", str(document_id), "a.pdf", 1, 0)], 1, "general"
 
     async def run(document_id_, tenant_id_, filename, file_bytes):
         events.append(("ingest", document_id_))

@@ -6,16 +6,18 @@ fallback tenant, preventing accidental cross-tenant access.
 
 import asyncio
 
-import fitz
-
+from docite_ai.chunking import build_header, chunk_document
 from docite_ai.config import AI_CONFIG
 from docite_ai.embeddings import embedder
-from docite_ai.types import Answer, Citation, PageChunk, RetrievedChunk
+from docite_ai.types import Answer, Citation, DocType, PageChunk, RetrievedChunk
 from docite_ai.vectorstore import ChromaVectorStore
 
 # e5 models are trained with these prefixes; stored chunk text stays unprefixed.
 QUERY_PREFIX = "query: "
 PASSAGE_PREFIX = "passage: "
+# FastEmbed's default batch (256) of ~500-token passages asks ONNX for a ~3 GB attention
+# buffer and fails; on t1-d2, batches of 8 to 64 embed equally fast.
+EMBED_BATCH_SIZE = 8
 
 _embedder = embedder()
 _vector_store = ChromaVectorStore(
@@ -24,27 +26,14 @@ _vector_store = ChromaVectorStore(
 
 
 def _extract_chunks(
-    file_bytes: bytes, document_id: str, filename: str
-) -> tuple[list[PageChunk], int]:
-    document = fitz.open(stream=file_bytes, filetype="pdf")
-    chunks: list[PageChunk] = []
-    index = 0
-    for page_number, page in enumerate(document, start=1):
-        text = page.get_text("text").strip()
-        if not text:
-            continue
-        words = text.split()
-        size = AI_CONFIG.chunk_size_tokens
-        overlap = AI_CONFIG.chunk_overlap_tokens
-        step = max(1, size - overlap)
-        for start in range(0, len(words), step):
-            content = " ".join(words[start : start + size]).strip()
-            if content:
-                chunks.append(PageChunk(content, document_id, filename, page_number, index))
-                index += 1
-            if start + size >= len(words):
-                break
-    return chunks, document.page_count
+    file_bytes: bytes, document_id: str, filename: str, doc_type: DocType | None
+) -> tuple[list[PageChunk], int, DocType, str]:
+    pieces, page_count, applied, title = chunk_document(file_bytes, filename, doc_type)
+    chunks = [
+        PageChunk(p.text, document_id, filename, p.page_number, index, p.page_end, p.section_path)
+        for index, p in enumerate(pieces)
+    ]
+    return chunks, page_count, applied, title
 
 
 async def ingest_document(
@@ -52,19 +41,29 @@ async def ingest_document(
     tenant_id: str,
     filename: str,
     file_bytes: bytes,
-) -> tuple[list[PageChunk], int]:
-    """Extract, chunk, embed and store vectors; return the chunks and the PDF page count.
+    doc_type: DocType | None = None,
+) -> tuple[list[PageChunk], int, DocType]:
+    """Chunk by document type, embed and store vectors; return chunks, page count, applied type.
 
-    The caller persists the returned chunk text. No vectors are written for a PDF without text.
+    doc_type None auto-detects the type. The caller persists the returned chunk text, which
+    excludes the embedded header. No vectors are written for a PDF without text.
     """
     # CPU-bound parsing/embedding runs in a thread so the API event loop stays responsive.
-    chunks, page_count = await asyncio.to_thread(_extract_chunks, file_bytes, document_id, filename)
+    chunks, page_count, applied, title = await asyncio.to_thread(
+        _extract_chunks, file_bytes, document_id, filename, doc_type
+    )
     if not chunks:
-        return chunks, page_count
-    passages = [PASSAGE_PREFIX + c.text for c in chunks]
-    embeddings = await asyncio.to_thread(lambda: list(_embedder.embed(passages)))
+        return chunks, page_count, applied
+
+    def embed() -> list:
+        passages = [
+            PASSAGE_PREFIX + build_header(title, c.section_path) + "\n" + c.text for c in chunks
+        ]
+        return list(_embedder.embed(passages, batch_size=EMBED_BATCH_SIZE))
+
+    embeddings = await asyncio.to_thread(embed)
     await _vector_store.upsert(chunks, [vector.tolist() for vector in embeddings], tenant_id)
-    return chunks, page_count
+    return chunks, page_count, applied
 
 
 async def delete_document_vectors(document_id: str, tenant_id: str) -> None:

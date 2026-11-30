@@ -11,8 +11,12 @@ from pydantic import BaseModel, Field
 
 
 class AIConfig(BaseModel):
-    chunk_size_tokens: int = 105
-    chunk_overlap_tokens: int = 18
+    # Budgets in e5-small tokens, read at call time so the eval can override them.
+    legal_max_tokens: int = 448
+    slides_max_tokens: int = 448
+    general_max_tokens: int = 448  # provisional: the Phase 2 eval picks 256 or 448
+    # passage: + header + "\n" + a 448-token chunk + special tokens stays within e5's 512.
+    header_max_tokens: int = 48
     top_k_dense: int = 12
     top_k_sparse: int = 12
     top_k_rerank: int = 5
@@ -24,7 +28,7 @@ class AIConfig(BaseModel):
     # for re-ingest, so a collection bump alone leaves old documents without vectors.
     chroma_collection: str = "docite_chunks_v2"
     # Stored on documents.chunker_version; outdated documents are re-ingested.
-    chunker_version: int = 1
+    chunker_version: int = 2
     generation_model: str = Field(
         default_factory=lambda: os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
     )

@@ -44,6 +44,8 @@ class ChromaVectorStore:
                     "filename": chunk.filename,
                     "page_number": chunk.page_number,
                     "chunk_index": chunk.chunk_index,
+                    "page_end": chunk.page_end,
+                    "section_path": chunk.section_path,
                 }
                 for chunk in chunks
             ],
@@ -82,6 +84,9 @@ class ChromaVectorStore:
                     filename=str(metadata["filename"]),
                     page_number=int(metadata["page_number"]),
                     chunk_index=int(metadata["chunk_index"]),
+                    # Vectors written by chunker 1 lack both keys until re-ingested.
+                    page_end=int(metadata.get("page_end", metadata["page_number"])),
+                    section_path=str(metadata.get("section_path", "")),
                 ),
                 score=1.0 - float(distance),
             )

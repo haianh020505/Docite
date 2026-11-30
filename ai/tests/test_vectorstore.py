@@ -2,6 +2,7 @@
 
 from typing import Any
 
+import chromadb
 import pytest
 
 from docite_ai.types import PageChunk
@@ -81,9 +82,55 @@ async def test_upsert_tags_every_vector_with_tenant() -> None:
             "filename": "guide.pdf",
             "page_number": 2,
             "chunk_index": 0,
+            "page_end": 2,
+            "section_path": "",
         }
     ]
     assert collection.upsert_call["ids"] == ["tenant-a:document-1:0"]
+
+
+@pytest.mark.asyncio
+async def test_upsert_writes_page_end_and_section_path() -> None:
+    store, collection = make_store()
+    chunk = PageChunk("Nội dung", "document-1", "guide.pdf", 2, 0, 3, "Chương I › Điều 1.")
+
+    await store.upsert([chunk], [[0.1, 0.2]], "tenant-a")
+
+    assert collection.upsert_call is not None
+    [metadata] = collection.upsert_call["metadatas"]
+    assert (metadata["page_end"], metadata["section_path"]) == (3, "Chương I › Điều 1.")
+
+
+@pytest.mark.asyncio
+async def test_search_defaults_metadata_of_chunker_1_vectors() -> None:
+    # A real in-memory collection: chunker 1 vectors stay in Chroma until re-ingested.
+    store = object.__new__(ChromaVectorStore)
+    store.collection = chromadb.EphemeralClient().get_or_create_collection(
+        "chunker-1-vectors", metadata={"hnsw:space": "cosine"}
+    )
+    store.collection.upsert(
+        ids=["tenant-a:old:0"],
+        embeddings=[[1.0, 0.0]],
+        documents=["Cũ"],
+        metadatas=[
+            {
+                "tenant_id": "tenant-a",
+                "document_id": "old",
+                "filename": "old.pdf",
+                "page_number": 4,
+                "chunk_index": 0,
+            }
+        ],
+    )
+    await store.upsert([PageChunk("Mới", "new", "new.pdf", 2, 0, 3)], [[1.0, 0.0]], "tenant-a")
+
+    results = await store.search([1.0, 0.0], "tenant-a", 5, ["old", "new"])
+
+    chunks = sorted((r.chunk for r in results), key=lambda c: c.document_id)
+    assert [(c.document_id, c.page_number, c.page_end, c.section_path) for c in chunks] == [
+        ("new", 2, 3, ""),
+        ("old", 4, 4, ""),
+    ]
 
 
 @pytest.mark.asyncio

@@ -107,7 +107,7 @@ async def test_success_stores_chunk_rows_with_ready_status(context, monkeypatch)
     document_id = await upload(client, headers)
     chunks = [PageChunk(f"text {i}", str(document_id), "a.pdf", i + 1, i) for i in range(3)]
 
-    await run_worker(monkeypatch, document_id, tenant_id, (chunks, 5))
+    await run_worker(monkeypatch, document_id, tenant_id, (chunks, 5, "general"))
 
     document = await load(factory, document_id)
     assert (document.status, document.chunk_count, document.page_count) == ("ready", 3, 5)
@@ -128,7 +128,7 @@ async def test_success_stores_chunk_rows_with_ready_status(context, monkeypatch)
     "result,message",
     [
         (RuntimeError("boom"), worker.FAILED_MESSAGE),
-        (([], 2), worker.NO_TEXT_MESSAGE),
+        (([], 2, "general"), worker.NO_TEXT_MESSAGE),
     ],
 )
 async def test_failure_releases_quota_once_and_keeps_row(context, monkeypatch, result, message):
