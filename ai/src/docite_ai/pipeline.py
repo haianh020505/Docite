@@ -7,10 +7,9 @@ fallback tenant, preventing accidental cross-tenant access.
 import asyncio
 
 import fitz
-from fastembed import TextEmbedding
 
 from docite_ai.config import AI_CONFIG
-from docite_ai.embeddings import register_e5_small
+from docite_ai.embeddings import embedder
 from docite_ai.types import Answer, Citation, PageChunk, RetrievedChunk
 from docite_ai.vectorstore import ChromaVectorStore
 
@@ -18,8 +17,7 @@ from docite_ai.vectorstore import ChromaVectorStore
 QUERY_PREFIX = "query: "
 PASSAGE_PREFIX = "passage: "
 
-register_e5_small()
-_embedder = TextEmbedding(model_name=AI_CONFIG.embedding_model)
+_embedder = embedder()
 _vector_store = ChromaVectorStore(
     path=str(AI_CONFIG.chroma_dir), collection_name=AI_CONFIG.chroma_collection
 )
