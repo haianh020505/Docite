@@ -1,3 +1,4 @@
+import re
 from pathlib import Path
 
 import pytest
@@ -83,9 +84,32 @@ def test_legal_pieces_keep_every_word_across_pages():
     assert pieces[-3].section_path == "Chương II › Điều 3. Sửa đổi"
 
 
+def test_reference_wrapped_onto_article_line_stays_in_previous_article():
+    law = "Điều 2. Thay thế cụm từ\n1. Thay cụm từ “2018” tại\nĐiều 426. \n3. Bỏ từ.\nĐiều 3. B\nX."
+    pieces = chunk_legal(pages(law), 448)
+    assert [p.section_path for p in pieces] == ["Điều 2. Thay thế cụm từ", "Điều 3. B"]
+    assert pieces[0].text.endswith("Điều 426. \n3. Bỏ từ.")
+
+
+def test_reference_wrapped_onto_section_line_is_not_a_heading():
+    law = (
+        "Chương I\nQUY ĐỊNH CHUNG\nĐiều 5. A\ntheo quy định tại\nMục 2 Chương này.\n"
+        "Nội dung tiếp.\nĐiều 6. B\nNội dung."
+    )
+    pieces = chunk_legal(pages(law), 448)
+    assert [p.section_path for p in pieces] == [
+        "Chương I QUY ĐỊNH CHUNG › Điều 5. A",
+        "Chương I QUY ĐỊNH CHUNG › Điều 6. B",
+    ]
+    assert pieces[0].text.endswith("Mục 2 Chương này.\nNội dung tiếp.")
+
+
 @pytest.mark.skipif(not (LAW.exists() and AMENDMENT.exists()), reason="eval corpus not downloaded")
 def test_corpus_legal_documents_chunk_by_article():
     law = chunk_legal(read_pages(LAW.read_bytes()), 448)
     assert len(law) >= 218 and all(count_tokens(p.text) <= 448 for p in law)
     amendment = chunk_legal(read_pages(AMENDMENT.read_bytes()), 448)
     assert not any(p.section_path.startswith("“Điều") for p in amendment)
+    # t2-d1 wraps "… năm 2018” tại" onto a bare "Điều 426. " line: a reference, not an article.
+    last = [p.section_path.split(" › ")[-1] for p in law + amendment]
+    assert not any(re.fullmatch(r"Điều \d+[a-zđ]?\.", component) for component in last)

@@ -7,8 +7,13 @@ from docite_ai.chunking.general import BOUNDARIES, split_units
 from docite_ai.chunking.text import Page, Piece
 
 # Unquoted only: a quoted “Điều N. inside an amendment item is content, not a boundary.
-ARTICLE = re.compile(r"\s*(?:Điều\s+\d+[a-zđ]?\s*\.|\d+\.\s+(?:Sửa đổi|Bổ sung|Bãi bỏ|Thay thế))")
-HEADING = re.compile(r"\s*(?:(?P<chapter>Chương|CHƯƠNG)\s+[IVXLC\d]+|(?:Mục|MỤC)\s+\d+)")
+# A bare "Điều N." line is a cross-reference wrapped onto its own line, so a title must follow.
+ARTICLE = re.compile(
+    r"\s*(?:Điều\s+\d+[a-zđ]?\s*\.\s*\S|\d+\.\s+(?:Sửa đổi|Bổ sung|Bãi bỏ|Thay thế))"
+)
+HEADING = re.compile(
+    r"\s*(?:(?P<chapter>Chương|CHƯƠNG)\s+[IVXLC\d]+|(?:Mục|MỤC)\s+\d+)(?P<rest>.*)"
+)
 # An oversized segment splits before Khoản lines first, then like split_text.
 CLAUSE_SPLITS = [re.compile(r"\n(?=\s*\d+\.\s)"), *BOUNDARIES]
 MAX_PATH_LINE = 120
@@ -35,6 +40,8 @@ def _segments(pages: list[Page]) -> Iterator[tuple[list[str], list[tuple[int, st
             stripped = line.strip()
             boundary = ARTICLE.match(line)
             heading = None if boundary else HEADING.match(line)
+            if heading and any(char.islower() for char in heading["rest"]):
+                heading = None  # a wrapped cross-reference such as "Mục 2 Chương này."
             if (boundary or heading) and has_body:
                 yield [*heads, article], lines
                 lines, article, has_body = [], "", False
