@@ -27,13 +27,18 @@ From `evals/`, with the `ai/` virtual environment:
 ../ai/.venv/Scripts/python.exe tools/build_corpus.py          # once: download + verify PDFs
 ../ai/.venv/Scripts/python.exe -m pytest tests -q             # unit tests
 ../ai/.venv/Scripts/python.exe run_eval.py --label smoke --limit 5
-../ai/.venv/Scripts/python.exe run_eval.py --label baseline --reuse-index --with-generation
+../ai/.venv/Scripts/python.exe run_eval.py --label phase2-g448 --general-max-tokens 448
+../ai/.venv/Scripts/python.exe run_eval.py --label phase2-g448 --general-max-tokens 448 --reuse-index --with-generation
 ```
 
 - `--tenant <tenant_id>` (repeatable) ingests and scores only those tenants, e.g.
   `run_eval.py --label phase2-t4-baseline --tenant eval-t4`; the default is every tenant.
+- `--general-max-tokens N` (at most 448) overrides `AI_CONFIG.general_max_tokens` for the run
+  and is recorded in the report config; without it the config default (256) is used.
 - The Chroma index for a label lives in `.work/chroma/<label>/` and is rebuilt unless
   `--reuse-index`; with it, only documents missing from the index are ingested.
+  `--reuse-index` refuses to run unless `reports/<label>.json` exists with the same
+  `general_max_tokens`, so labels built by chunker 1 (`baseline`, `phase1-e5`) cannot be reused.
 - `--with-generation` needs `GROQ_API_KEY` in the environment and calls Groq once per
   answerable/confusable question (rate-limit errors: 3 retries 20 s apart, then counted as failed).
 - A report with `cross_tenant_leaks > 0` is a security defect, not a quality result.

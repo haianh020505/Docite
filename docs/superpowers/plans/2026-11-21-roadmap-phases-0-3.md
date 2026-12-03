@@ -43,7 +43,7 @@ Spec conflict to rule on (decision C): the re-ingest script selects documents by
 
 ## Phase 2 — adaptive chunking
 
-> **Superseded on 2026-11-30** by `2026-11-30-phase-2-doc-type-chunking.md` (document-type chunking). The table below is history.
+> **Superseded on 2026-11-30** by `2026-11-30-phase-2-doc-type-chunking.md` (document-type chunking), done 2026-12-03: report `docs/reports/phase-2-doc-type-chunking.md`. The table below is history.
 
 | Task | Content | Gate / evidence |
 |---|---|---|
