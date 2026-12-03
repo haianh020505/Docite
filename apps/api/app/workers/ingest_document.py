@@ -107,6 +107,10 @@ async def reingest_document(document_id: uuid.UUID, tenant_id: uuid.UUID) -> boo
                 )
                 if document is None:
                     return False
+                # Current means an earlier queued run already chunked the current type: a
+                # burst of type changes costs at most two runs.
+                if document.chunker_version == AI_CONFIG.chunker_version:
+                    return True
                 storage_path, filename, doc_type = (
                     document.storage_path,
                     document.filename,

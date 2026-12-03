@@ -214,6 +214,38 @@ async def test_patch_marks_document_outdated_so_failed_reingest_is_retried(
     assert await worker.reingest_outdated(tenant_id=tenant_id) == (1, 0)
 
 
+async def test_queued_type_changes_coalesce_into_one_reingest(
+    context,  # noqa: F811
+    monkeypatch,
+    scheduled,
+    events,  # noqa: F811
+):
+    client, factory, headers, tenant_id, _ = context
+    document_id = await ready_document(client, factory, headers, tenant_id)
+    received = []
+
+    async def run(document_id_, tenant_id_, filename, file_bytes, doc_type):
+        received.append(doc_type)
+        return [PageChunk("new", document_id_, filename, 1, 0)], 1, doc_type
+
+    monkeypatch.setattr(worker, "run_ingestion", run)
+    for doc_type in ("legal", "slides"):
+        response = await client.patch(
+            f"/v1/documents/{document_id}", headers=headers, json={"doc_type": doc_type}
+        )
+        assert response.status_code == 200, response.text
+
+    assert [await worker.reingest_document(*task) for task in scheduled] == [True, True]
+
+    # The first queued run chunks the latest type; the second finds the document current.
+    assert received == ["slides"]
+    document = await load(factory, document_id)
+    assert (document.chunk_method, document.chunker_version) == (
+        "slides",
+        AI_CONFIG.chunker_version,
+    )
+
+
 async def test_payload_exposes_doc_type_and_chunk_method(context):  # noqa: F811
     client, factory, headers, _, _ = context
     response = await client.post(
