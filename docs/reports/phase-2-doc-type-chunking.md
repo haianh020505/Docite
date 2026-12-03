@@ -20,6 +20,8 @@ Cập nhật: 2026-12-03
     ngoài vào, giữ tên tài liệu và heading trong cùng). Không overlap.
   - Chroma metadata thêm `page_end`, `section_path`; text lưu không có header. `chunker_version` 2.
   - `EMBED_BATCH_SIZE = 8`: batch 256 làm ONNX hết bộ nhớ với chunk 448 token.
+  - `general` bỏ markup của pymupdf4llm khỏi text lưu: `**`/`__`, `#`, `<!-- … -->`, `> ` đầu dòng;
+    `<br>` thành dấu cách. Giữ `_nghiêng_` vì dễ làm hỏng định danh.
 - `apps/api/`:
   - Migration `20261130_0010`, chỉ thêm cột nullable: `documents.doc_type` (ghi đè, NULL = tự
     động), `documents.chunk_method` (loại đã áp dụng), `chunks.section_path`.
@@ -35,7 +37,9 @@ Cập nhật: 2026-12-03
 
 Lần chạy `phase2-g256` (cấu hình đã chọn) so với `phase1-e5` trên t1–t3 và với
 `phase2-t4-baseline` (chunker 1) trên t4. Bảng đầy đủ: `evals/reports/phase2-g256-vs-*.md`
-(git-ignored).
+(git-ignored). Recall@5 và MRR của t1–t3 lấy từ `phase2-g256-clean`: chạy lại t1–t3 sau khi bỏ
+markup pymupdf4llm. Recall@5 không đổi, MRR giảm 0,007 (khoảng trang) và 0,005 (trang đầu).
+Wrong-doc, latency và ingest giữ số của `phase2-g256`.
 
 Có hai cách tính trúng trang:
 - **Khoảng trang** (luật của spec): trúng nếu trang đáp án nằm trong `page_number`–`page_end`.
@@ -49,8 +53,8 @@ t1–t3 gộp (96 câu answerable và confusable):
 |---|---|---|---|
 | Recall@5, khoảng trang | 0,885 | 0,948 | +0,063 |
 | Recall@5, trang đầu | 0,885 | 0,896 | +0,010 |
-| MRR, khoảng trang | 0,822 | 0,831 | +0,009 |
-| MRR, trang đầu | 0,822 | 0,778 | −0,044 |
+| MRR, khoảng trang | 0,822 | 0,824 | +0,002 |
+| MRR, trang đầu | 0,822 | 0,773 | −0,049 |
 | Wrong-document rate | 0,010 | 0,021 | +0,010 |
 | Wrong-document rate (confusable) | 0,042 | 0,083 | +0,042 |
 | No-source accuracy | 0,000 | 0,000 | 0 |
@@ -61,9 +65,9 @@ Theo tenant (khoảng trang; t4 so với chunker 1):
 
 | Tenant | Recall@5 | MRR | Wrong-doc | p50 / p95 (ms) | Ingest (s / 100 trang) |
 |---|---|---|---|---|---|
-| eval-t1 | 0,875 → 0,906 | 0,815 → 0,826 | 0,031 → 0,031 | 38/53 → 42/56 | 56,6 |
-| eval-t2 | 0,906 → 1,000 | 0,824 → 0,841 | 0,000 → 0,031 | 45/52 → 57/93 | 93,1 |
-| eval-t3 | 0,875 → 0,938 | 0,827 → 0,826 | 0,000 → 0,000 | 60/74 → 85/105 | 122,1 |
+| eval-t1 | 0,875 → 0,875 | 0,815 → 0,793 | 0,031 → 0,031 | 38/53 → 42/56 | 56,6 |
+| eval-t2 | 0,906 → 1,000 | 0,824 → 0,839 | 0,000 → 0,031 | 45/52 → 57/93 | 93,1 |
+| eval-t3 | 0,875 → 0,969 | 0,827 → 0,842 | 0,000 → 0,000 | 60/74 → 85/105 | 122,1 |
 | eval-t4 | 1,000 → 1,000 | 0,941 → 0,924 | 0,059 → 0,059 | 17/21 → 30/42 | 14,1 → 11,0 |
 
 - No-source accuracy 0 và leak 0 ở mọi tenant, cả trong probe chéo tenant.
@@ -95,8 +99,8 @@ riêng. Tính theo trang đầu cũng chọn 256, với cách biệt lớn hơn.
 Người dùng chọn chỉ ghi nhận điều này trong báo cáo:
 - Theo trang đầu, Phase 2 chỉ hơn Phase 1 một câu (0,896 so với 0,885). Phase 1 có một lần tìm
   kiếm HNSW trượt; tìm kiếm chính xác cho Phase 1 0,896, tức là hòa.
-- MRR theo trang đầu thấp hơn Phase 1: 0,778 so với 0,822 (riêng t2: 0,824 → 0,714).
-- Nguyên nhân: chunk trải nhiều trang (top 5 trung bình 1,23 trang), còn trích dẫn hiện trang đầu.
+- MRR theo trang đầu thấp hơn Phase 1: 0,773 so với 0,822 (riêng t2: 0,824 → 0,716).
+- Nguyên nhân: chunk trải nhiều trang (top 5 trung bình 1,21 trang), còn trích dẫn hiện trang đầu.
   5 câu t1–t3 chỉ trúng theo khoảng trang.
 - Hiển thị trích dẫn theo khoảng trang (ví dụ "tr. 78–79") để lại làm sau.
 
@@ -143,7 +147,7 @@ e5-small; dense top 12; ngưỡng 0,80; collection `docite_chunks_v2`.
 - **Trong lúc đổi loại** (khoảng 1–2 phút / 100 trang), tìm kiếm dense không thấy tài liệu vì vector
   bị xóa trước, còn chunk trong PostgreSQL (nguồn cho BM25) giữ bản cũ tới khi commit.
 - **Bảng dài:** `general` cắt bảng theo nhóm dòng và không lặp lại dòng tiêu đề. Ví dụ t3-a12 tụt hạng
-  5 → 7 khi bảng 4 cột bị chia thành 8 chunk.
+  5 → 7 khi bảng 4 cột bị chia thành 8 chunk (`phase2-g256`; sau khi bỏ markup: hạng 2).
 - **Hợp đồng ngắn** (1–3 trang) chưa được đo khi nhận diện `legal`. Nhận diện slide chỉ đo trên 3 bộ
   slide cùng một template.
 - Trích dẫn hiện trang đầu của chunk trải nhiều trang (xem trên).
