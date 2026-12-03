@@ -69,8 +69,11 @@ Theo tenant (khoảng trang; t4 so với chunker 1):
 - No-source accuracy 0 và leak 0 ở mọi tenant, cả trong probe chéo tenant.
 - Ingest toàn bộ 86,8 s / 100 trang (general 100,6; legal 45,5; slides 11,0). Phase 1: 66,2 (spike,
   chỉ embed). Phase 1 không có số theo tenant vì lần chạy eval dùng lại index.
-- Latency chỉ đo một lần mỗi cấu hình. Lần chạy 448 (03/12) đo t3 52/74 ms nhưng t1 62/112 ms, nên
-  mức chênh nằm trong nhiễu giữa các lần chạy; chưa kết luận là chậm hơn.
+- Latency cao hơn Phase 1 ở cả hai lần chạy Phase 2: p95 toàn bộ 95,7 ms (256) và 106,8 ms (448), so
+  với 67,7 ms. Mỗi cấu hình chỉ đo một lần và tenant chậm khác nhau giữa hai lần chạy, nên chưa xác
+  định được nguyên nhân; cần đo lại ở Phase 3.
+- Dòng t4 không so sánh trực tiếp được: baseline dùng index chỉ có t4, còn Phase 2 dùng index bốn
+  tenant. Lần chạy chỉ t4 với ngân sách slide 256 đo 15/19 ms.
 - D4 không kích hoạt trên t1–t3. t4 chỉ có 3 câu confusable, nên một câu sai (t4-c03) cho 0,333,
   giống hệt chunker 1.
 
@@ -155,8 +158,8 @@ e5-small; dense top 12; ngưỡng 0,80; collection `docite_chunks_v2`.
 
 ## Quyết định tiếp theo
 
-- Phase 3: BM25 + RRF + reranker; đo lại t4-c03 và MRR theo trang đầu; hiệu chỉnh ngưỡng từ chối
-  trên điểm reranker.
+- Phase 3: BM25 + RRF + reranker; đo lại t4-c03, MRR theo trang đầu và latency retrieval (nhiều lần
+  chạy); hiệu chỉnh ngưỡng từ chối trên điểm reranker.
 - Hiển thị trích dẫn theo khoảng trang ("tr. 78–79").
 - Nếu cửa sổ không tìm được khi đổi loại hoặc rủi ro restart thành vấn đề: cho startup recovery chọn
   cả tài liệu `ready` có `chunker_version` NULL, hoặc re-ingest thay thế tại chỗ.
