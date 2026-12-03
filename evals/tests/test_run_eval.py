@@ -321,14 +321,17 @@ def test_general_max_tokens_flag_reaches_config_and_report(tmp_path, monkeypatch
     import sys
 
     import pytest
+    from docite_ai.config import AIConfig
 
+    # The flag value must differ from the default, or the test passes without the flag.
+    assert AIConfig.model_fields["general_max_tokens"].default != 448
     pipeline = _Pipeline()
-    report = _run_one_document(tmp_path, monkeypatch, pipeline, general_max_tokens=256)
+    report = _run_one_document(tmp_path, monkeypatch, pipeline, general_max_tokens=448)
 
-    assert [size for _, size in pipeline.ingested] == [256]  # set before ingest
-    assert report["config"]["general_max_tokens"] == 256
+    assert [size for _, size in pipeline.ingested] == [448]  # set before ingest
+    assert report["config"]["general_max_tokens"] == 448
     markdown = (tmp_path / "reports" / "x.md").read_text("utf-8")
-    assert "| general_max_tokens | 256 |" in markdown
+    assert "| general_max_tokens | 448 |" in markdown
 
     # Above 448 a chunk plus prefix and header no longer fits e5's 512 tokens.
     monkeypatch.setattr(
