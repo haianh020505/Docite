@@ -14,7 +14,9 @@ from docite_ai.chunking.text import Piece, count_tokens, truncate_to_tokens
 # Coarsest first: line break, sentence end, any whitespace. Each cut falls just after the match.
 BOUNDARIES = [re.compile(r"\n"), re.compile(r"(?<=[.!?…])\s+"), re.compile(r"\s+")]
 HEADING = re.compile(r"(#+)\s+(.*)")
-EMPHASIS = re.compile(r"\*\*|__")
+# pymupdf4llm markup that is not text: bold/underline markers, picture-text comments and a
+# leading blockquote "> " (a bare ">5tr" is text). Table-cell <br> becomes a space.
+MARKUP = re.compile(r"\*\*|__|<!--.*?-->|^>(?: |$)")
 
 
 def split_text(text: str, max_tokens: int) -> list[str]:
@@ -88,7 +90,7 @@ def _blocks(markdown: str) -> Iterator[tuple[int, str]]:
     lines: list[str] = []
     for line in [*markdown.splitlines(), ""]:
         heading = HEADING.match(line)
-        text = EMPHASIS.sub("", heading[2] if heading else line).strip()
+        text = MARKUP.sub("", (heading[2] if heading else line).replace("<br>", " ")).strip()
         if heading or not text:
             if lines:
                 yield 0, "\n".join(lines)

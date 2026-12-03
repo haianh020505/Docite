@@ -49,6 +49,16 @@ def test_markdown_markers_are_stripped_from_stored_text():
     ]
 
 
+def test_pymupdf4llm_markup_is_stripped_from_stored_text():
+    markdown = (
+        "<!-- Start of picture text -->\nmột<br>hai\n<!-- End of picture text -->\n\n"
+        "> trích _dẫn_\n>\n>5tr"
+    )
+    pieces = chunk_general([(1, markdown)], 448)
+    # A bare ">" line is an empty quote line; ">5tr" and _italic_ are kept as text.
+    assert [p.text for p in pieces] == ["một hai\n\ntrích _dẫn_\n\n>5tr"]
+
+
 @pytest.mark.parametrize("max_tokens", [448, 256])
 def test_general_chunks_respect_budget_on_448_and_256(max_tokens):
     pages = [
