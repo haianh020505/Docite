@@ -9,7 +9,7 @@ dependencies = [
     "fastembed>=0.3",
     "rank-bm25>=0.2",
     "sentence-transformers>=3.0",
-    "pymupdf>=1.24",
+    "pymupdf>=2.0",
     "pymupdf4llm>=2.0",
     "groq>=0.11",
 ]
