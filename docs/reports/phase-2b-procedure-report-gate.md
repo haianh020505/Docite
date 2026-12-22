@@ -1,7 +1,7 @@
 # Báo cáo gate — loại tài liệu `procedure` và `report`
 
-Cập nhật: 2026-12-22. Trạng thái: gate đã chạy (Task 8, bước 1–4), chờ người dùng quyết trước khi
-sửa database, API và web (Task 9–10). Chưa commit.
+Cập nhật: 2026-12-22. Trạng thái: gate đã chạy (Task 8). Người dùng đã quyết: giữ `report` 448 token,
+bỏ `procedure`.
 
 Spec: `docs/superpowers/specs/2026-12-21-procedure-report-chunking-design.md`.
 Plan: `docs/superpowers/plans/2026-12-21-procedure-report-chunking.md`.
@@ -134,7 +134,7 @@ ngưỡng 0,80 gần như không từ chối câu nào, để Phase 3 xử lý.
 - **Chưa đo lại t1–t4** với code mới. Việc này thuộc Task 10, bắt buộc trước khi phát hành vì t3-d1 sẽ
   chuyển sang `report`.
 
-## Quyết định cần người dùng
+## Quyết định (người dùng đồng ý cả hai, 2026-12-22)
 
 1. **`report`: giữ, với bảng 448 token.** Đề xuất: đồng ý.
 2. **`procedure`: giữ hay bỏ?** Đề xuất: bỏ. Loại này đạt luật nhưng không hơn `report`, trong khi phải

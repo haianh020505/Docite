@@ -36,7 +36,7 @@ From `evals/`, with the `ai/` virtual environment:
 - `--general-max-tokens N` (at most 448) overrides `AI_CONFIG.general_max_tokens` for the run
   and is recorded in the report config; without it the config default (256) is used.
 - `--table-target-tokens N` (at most 448) does the same for `AI_CONFIG.table_target_tokens`, the size
-  table rows are packed to in `report` and `procedure` documents.
+  table rows are packed to in `report` documents.
 - `--doc-type TYPE` forces one document type for every document of the run; without it each
   document's type is detected.
 - The Chroma index for a label lives in `.work/chroma/<label>/` and is rebuilt unless

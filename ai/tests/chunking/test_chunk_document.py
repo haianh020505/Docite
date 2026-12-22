@@ -93,11 +93,6 @@ def test_forced_general_ignores_tables(parses):
     assert applied == "general" and pieces[0].text.startswith("Kết quả\n\n|Mã|Giá|")
 
 
-def test_auto_detects_procedure_even_with_tables(parses):
-    texts = [f"Bước {n}: Tiếp nhận" for n in range(1, 4)]
-    assert chunk_document(pdf(texts), "a.pdf", None)[2] == "procedure"
-
-
 def test_title_is_filename_stem():
     document = pymupdf.open(stream=pdf(["Nội dung"]), filetype="pdf")
     document.set_metadata({"title": "Presentation"})
@@ -132,40 +127,16 @@ def test_header_too_long_even_with_innermost_level_is_truncated():
     assert 0 < count_tokens(long_inner) <= 48 and long_inner.startswith("Quy chế › Điều 5.")
 
 
-LONG_TITLE = "Sổ tay nghiệp vụ chăm sóc khách hàng " * 5
-
-
-def test_header_keeps_procedure_name_and_step_range():
-    path = "Phần một › Quy trình hoàn tiền cho khách hàng › Bước 4–7"
-    header = build_header(LONG_TITLE, path)
-    assert header.endswith("Quy trình hoàn tiền cho khách hàng › Bước 4–7")
-    assert header.startswith("Sổ tay") and count_tokens(header) <= 48
-    assert build_header("Sổ tay", path) == f"Sổ tay › {path}"
-    assert build_header("Sổ tay", "Bước 4") == "Sổ tay › Bước 4"
-
-
-def test_header_never_loses_the_step_range():
-    header = build_header(LONG_TITLE, f"Quy trình {'hoàn tiền ' * 40}› Bước 4–7")
-    assert header.startswith("Quy trình hoàn tiền") and header.endswith(" › Bước 4–7")
-    assert count_tokens(header) <= 48
-    assert build_header(LONG_TITLE, "Bước 4").endswith(" › Bước 4")
-
-
-async def test_table_and_step_chunks_fit_512(monkeypatch, recorder):
-    words = truncate_to_tokens("Nhân viên kiểm tra hồ sơ. " * 200, 440)
+async def test_table_chunks_fit_512(monkeypatch, recorder):
     rows = "\n".join(f"|{n}|Nhân viên kiểm tra hồ sơ số {n}|" for n in range(80))
-    markdown = (
-        f"# Quy trình {'hoàn tiền ' * 40}\n\nBước 1: Nhận {words}\n\n"
-        f"Bước 2: Duyệt\n\n|Mã|Việc|\n|---|---|\n{rows}"
-    )
+    markdown = f"# Kết quả {'hoàn tiền ' * 40}\n\n|Mã|Việc|\n|---|---|\n{rows}"
     monkeypatch.setattr(chunking, "markdown_pages", lambda _: [(1, markdown)])
 
     chunks, _, _ = await pipeline.ingest_document(
-        "d1", "tenant-a", f"{LONG_TITLE}.pdf", pdf(["Nội dung"]), "procedure"
+        "d1", "tenant-a", "a.pdf", pdf(["Nội dung"]), "report"
     )
 
     assert max(count_tokens(c.text) for c in chunks if c.text.startswith("| Mã")) > 430
-    assert max(count_tokens(c.text) for c in chunks if "Bước 1" in c.section_path) > 430
     assert all(len(_tokenizer().encode(text).ids) <= 512 for text in recorder.texts)
 
 

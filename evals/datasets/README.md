@@ -16,8 +16,8 @@ They are `path` sources: `build_corpus.py` copies them from the git-ignored `dat
 SHA-256 check, so this tenant builds only where the decks exist. The slides profile needs at least
 two decks of 20+ pages, no stitched document, and 14 answerable / 3 confusable / 3 no-answer questions.
 
-Tenants `eval-t5` (procedures) and `eval-t6` (reports) are the gate for the `procedure` and `report`
-document types. `"profile": "small"` applies the same size and question-count rules as `slides`.
+Tenants `eval-t5` (procedures) and `eval-t6` (reports) were the gate for the `procedure` and `report`
+document types; `procedure` was dropped after it (`docs/reports/phase-2b-procedure-report-gate.md`). `"profile": "small"` applies the same size and question-count rules as `slides`.
 Their answerable and confusable questions carry `must_contain`: the strings one top-5 chunk must hold
 to be usable (a value and its row, or a step's key text and its procedure name). `eval-t6` questions
 also carry `column_name`, which must be in the chunk text; the section path does not count.

@@ -1,7 +1,7 @@
 import pytest
 
 from docite_ai.chunking.tables import chunk_table, read_elements, table_runs
-from docite_ai.chunking.text import Table, count_tokens
+from docite_ai.chunking.text import STEP_LINE, Table, count_tokens
 
 COLS = "|Mã|Xây dựng|\n|---|---|\n"
 FIRST = COLS + "|5|1.280,4|"
@@ -217,6 +217,21 @@ def test_step_lines_are_not_running_lines():
         "Bước 2:",
         "Bước 3:",
     ]
+
+
+@pytest.mark.parametrize(
+    "line", ["Bước 3 ở trên phải hoàn thành trước", "Bước 3.1: Kiểm tra", "Các bước 3: sau"]
+)
+def test_step_reference_is_not_a_step(line):
+    assert not STEP_LINE.search(f"mở đầu\n{line}")
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["Bước 3: Ký", "BƯỚC 3. KÝ", "- _Bước 3 Ký_", "Bước 3", "Step 3 – Sign", "Bƣớc 3) Ký"],
+)
+def test_step_line_forms(line):
+    assert STEP_LINE.search(f"mở đầu\n{line}\nsau")[1] == "3"
 
 
 def test_repeated_title_and_unit_lines_are_not_running_lines():

@@ -107,13 +107,6 @@ def blocks(markdown: str) -> Iterator[tuple[int, str]]:
             lines.append(text)
 
 
-def push_heading(headings: list[tuple[int, str]], level: int, text: str) -> None:
-    """Close the headings at this level or deeper, then open this one."""
-    while headings and headings[-1][0] >= level:
-        headings.pop()
-    headings.append((level, text))
-
-
 def join_path(headings: list[tuple[int, str]]) -> str:
     return " › ".join(heading for _, heading in headings)
 
@@ -122,15 +115,13 @@ def pack_elements(
     elements: Iterable[Element],
     max_tokens: int,
     on_table: Callable[[Element, str], list[Piece]] | None = None,
-    headings: list[tuple[int, str]] | None = None,
 ) -> list[Piece]:
     """Start a chunk at every heading and pack the blocks under it up to max_tokens.
 
-    on_table chunks a table under its section path. headings are the enclosing (level, text),
-    outer → inner; the list is updated in place.
+    on_table chunks a table under its section path.
     """
     pieces: list[Piece] = []
-    headings = [] if headings is None else headings
+    headings: list[tuple[int, str]] = []  # enclosing (level, text), outer → inner
     draft: list[tuple[int, str, bool]] = []  # (page, text, is body) of the chunk being built
 
     def flush() -> None:
@@ -154,7 +145,9 @@ def pack_elements(
             # A heading with no body yet stays in the draft and joins the next chunk.
             if has_body:
                 flush()
-            push_heading(headings, level, text)
+            while headings and headings[-1][0] >= level:
+                headings.pop()
+            headings.append((level, text))
         elif has_body:
             candidate = "\n\n".join([*(unit for _, unit, _ in draft), text])
             if count_tokens(candidate) > max_tokens:

@@ -3,6 +3,10 @@
 Date: 2026-12-21. Status: approved by the user on 2026-12-21, including P13 and P14 (both decided
 after the two grilling rounds). Amended with the user's approval on 2026-12-22, before the gate
 ran: P15 and `column_name`.
+
+**After the gate (2026-12-22) the user dropped `procedure`.** The shipped types are `legal`, `report`,
+`slides` and `general`. P7, P8 and every `procedure` part below describe what was tested, not what
+ships. Result: `docs/reports/phase-2b-procedure-report-gate.md`.
 Extends `2026-11-30-doc-type-chunking-design.md` ("Phase 2 spec"). Replaces its T1 (three types), T3
 (detection) and the non-goal on repeated table headers. Everything else there still holds.
 Vocabulary: `GLOSSARY.md`.

@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from typing import Literal
 
-DocType = Literal["legal", "procedure", "report", "slides", "general"]
+DocType = Literal["legal", "report", "slides", "general"]
 
 
 @dataclass
