@@ -10,9 +10,11 @@ from metrics.retrieval import ANSWERABLE, GroundTruth, Question
 ROOT = Path(__file__).parent
 MIN_PAGES = 100
 KIND_COUNTS = {"answerable": 24, "confusable": 8, "no_answer": 8}
-# A tenant with "profile": "slides" holds short slide decks and no stitched document.
-SLIDES_MIN_PAGES = 20
-SLIDES_KIND_COUNTS = {"answerable": 14, "confusable": 3, "no_answer": 3}
+# Profile "slides" (short decks) and "small" (procedures, reports) hold short single
+# documents and no stitched one; "small" questions also need must_contain.
+SMALL_PROFILES = ("slides", "small")
+SMALL_MIN_PAGES = 20
+SMALL_KIND_COUNTS = {"answerable": 14, "confusable": 3, "no_answer": 3}
 
 
 def load_manifest(path: Path) -> dict:
@@ -46,6 +48,8 @@ def load_questions(path: Path) -> list[Question]:
                     for a in item.get("answers", [])
                 ),
                 reference_answer=item.get("reference_answer"),
+                must_contain=tuple(item.get("must_contain", ())),
+                column_name=item.get("column_name", ""),
             )
         )
     return questions
@@ -60,8 +64,9 @@ def _validate_manifest(manifest: dict, page_counts: dict[str, int]) -> list[str]
     seen: set[str] = set()
     for tenant in manifest["tenants"]:
         tenant_id = tenant["tenant_id"]
-        slides = tenant.get("profile") == "slides"
-        min_single, min_pages = (2, SLIDES_MIN_PAGES) if slides else (3, MIN_PAGES)
+        profile = tenant.get("profile")
+        small = profile in SMALL_PROFILES
+        min_single, min_pages = (2, SMALL_MIN_PAGES) if small else (3, MIN_PAGES)
         documents = tenant["documents"]
         single = [d for d in documents if _source_keys(d) in (["url"], ["path"])]
         stitched = [d for d in documents if _source_keys(d) == ["parts"]]
@@ -74,9 +79,9 @@ def _validate_manifest(manifest: dict, page_counts: dict[str, int]) -> list[str]
                 f"{tenant_id}: needs at least {min_single} long documents, "
                 f"has {len(single)}"
             )
-        if slides and stitched:
-            problems.append(f"{tenant_id}: a slides tenant has no stitched document")
-        if not slides and not stitched:
+        if small and stitched:
+            problems.append(f"{tenant_id}: a {profile} tenant has no stitched document")
+        if not small and not stitched:
             problems.append(f"{tenant_id}: needs a stitched multi-topic document")
         for document in tenant["documents"]:
             document_id = document["document_id"]
@@ -133,11 +138,19 @@ def validate(
         for t in manifest["tenants"]
     }
     expected_mix = {
-        t["tenant_id"]: SLIDES_KIND_COUNTS
-        if t.get("profile") == "slides"
+        t["tenant_id"]: SMALL_KIND_COUNTS
+        if t.get("profile") in SMALL_PROFILES
         else KIND_COUNTS
         for t in manifest["tenants"]
     }
+    needs_strings = {
+        t["tenant_id"] for t in manifest["tenants"] if t.get("profile") == "small"
+    }
+    problems += [
+        f"{q.id}: {q.kind} without must_contain"
+        for q in questions
+        if q.tenant_id in needs_strings and q.kind in ANSWERABLE and not q.must_contain
+    ]
     ids = Counter(q.id for q in questions)
     problems += [f"{qid}: duplicate question id" for qid, n in ids.items() if n > 1]
     for question in questions:
