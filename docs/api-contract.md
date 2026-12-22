@@ -74,7 +74,7 @@ remains outside this minimal implementation.
   `{items, quota}`, where `quota` holds `document_count`, `max_documents`,
   `storage_used_bytes`, `storage_quota_bytes` and `max_file_bytes`.
 - `POST /v1/documents`: admin only. Multipart field `file` (PDF) and optional
-  field `doc_type` (`legal` | `slides` | `general`); absent means the type is
+  field `doc_type` (`legal` | `report` | `slides` | `general`); absent means the type is
   detected automatically. Any other `doc_type` returns 422
   `Loại tài liệu không hợp lệ.` before any file or quota work. Quota is
   reserved atomically before ingestion. Returns 201 with status `processing`.
@@ -85,7 +85,7 @@ remains outside this minimal implementation.
   new upload.
 - `GET /v1/documents/{document_id}`: any role. Current tenant only.
 - `PATCH /v1/documents/{document_id}`: admin only (403 otherwise). JSON body
-  `{"doc_type": "legal" | "slides" | "general" | null}`; `null` returns the
+  `{"doc_type": "legal" | "report" | "slides" | "general" | null}`; `null` returns the
   document to automatic detection. A missing key or any other value returns 422
   `Loại tài liệu không hợp lệ.`. Another tenant's or an unknown id returns 404.
   Only a `ready` document can change type; otherwise 409

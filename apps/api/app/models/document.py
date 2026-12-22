@@ -30,11 +30,11 @@ class Document(Base):
             name="ck_documents_status",
         ),
         CheckConstraint(
-            "doc_type IN ('legal', 'slides', 'general')",
+            "doc_type IN ('legal', 'report', 'slides', 'general')",
             name="ck_documents_doc_type",
         ),
         CheckConstraint(
-            "chunk_method IN ('legal', 'slides', 'general')",
+            "chunk_method IN ('legal', 'report', 'slides', 'general')",
             name="ck_documents_chunk_method",
         ),
         CheckConstraint("size_bytes > 0", name="ck_documents_size_positive"),
