@@ -1,5 +1,6 @@
 """answer_question searches only the documents the API marks as ready."""
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -118,3 +119,35 @@ async def test_ingest_embeds_passages_with_prefix_and_stores_plain_text(monkeypa
 
 def test_vector_store_uses_v2_collection() -> None:
     assert pipeline._vector_store.collection.name == "docite_chunks_v2"
+
+
+@pytest.mark.asyncio
+async def test_context_shows_section_path(monkeypatch) -> None:
+    import groq
+
+    sent: list[dict[str, str]] = []
+
+    class FakeGroq:
+        def __init__(self) -> None:
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
+
+        async def create(self, messages: list[dict[str, str]], **_: Any) -> Any:
+            sent.extend(messages)
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content="Trả lời"))]
+            )
+
+    path = "Quy trình hoàn tiền › Bước 4–7"
+    hits = [
+        RetrievedChunk(PageChunk("bốn", "d1", "a.pdf", 1, 0, 1, path), 0.9),
+        RetrievedChunk(PageChunk("hai", "d2", "b.pdf", 2, 0), 0.9),
+    ]
+    monkeypatch.setattr(groq, "AsyncGroq", FakeGroq)
+    monkeypatch.setattr(pipeline, "_embedder", RecordingEmbedder())
+    monkeypatch.setattr(pipeline, "_vector_store", RecordingStore(hits))
+
+    await pipeline.answer_question("Câu hỏi?", "tenant-a", ["d1", "d2"])
+
+    context = sent[-1]["content"]
+    assert f"[a.pdf, {path}, trang 1]\nbốn" in context
+    assert "[b.pdf, trang 2]\nhai" in context

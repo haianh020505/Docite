@@ -104,8 +104,9 @@ async def answer_question(question: str, tenant_id: str, document_ids: list[str]
         return _refusal()
 
     context = "\n\n".join(
-        f"[{item.chunk.filename}, trang {item.chunk.page_number}]\n{item.chunk.text}"
-        for item in retrieved[: AI_CONFIG.top_k_rerank]
+        f"[{', '.join(filter(None, [chunk.filename, chunk.section_path]))}, "
+        f"trang {chunk.page_number}]\n{chunk.text}"
+        for chunk in (item.chunk for item in retrieved[: AI_CONFIG.top_k_rerank])
     )
     client = AsyncGroq()
     response = await client.chat.completions.create(

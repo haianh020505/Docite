@@ -14,6 +14,8 @@ class AIConfig(BaseModel):
     # Budgets in e5-small tokens, read at call time so the eval can override them.
     legal_max_tokens: int = 448
     slides_max_tokens: int = 448
+    procedure_max_tokens: int = 448
+    table_target_tokens: int = 448  # table rows per chunk in report and procedure
     general_max_tokens: int = 256  # Phase 2 eval: t1–t3 Recall@5 0.948 at 256, 0.906 at 448
     # passage: + header + "\n" + a 448-token chunk + special tokens stays within e5's 512.
     header_max_tokens: int = 48

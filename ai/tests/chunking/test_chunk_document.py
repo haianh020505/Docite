@@ -2,7 +2,7 @@ import numpy as np
 import pymupdf
 import pytest
 
-from docite_ai import pipeline
+from docite_ai import chunking, pipeline
 from docite_ai.chunking import build_header, chunk_document
 from docite_ai.chunking.text import _tokenizer, count_tokens, truncate_to_tokens
 from docite_ai.config import AI_CONFIG
@@ -59,6 +59,45 @@ def test_auto_detects_when_no_override():
     ]
 
 
+@pytest.fixture
+def parses(monkeypatch) -> list[bytes]:
+    """Replace the slow markdown parser with a page that is a table; record its calls."""
+    calls = []
+
+    def markdown_pages(file_bytes: bytes) -> list[tuple[int, str]]:
+        calls.append(file_bytes)
+        return [(1, "# Kết quả\n\n|Mã|Giá|\n|---|---|\n|5|20|")]
+
+    monkeypatch.setattr(chunking, "markdown_pages", markdown_pages)
+    return calls
+
+
+def test_auto_detects_report_and_dispatches(parses):
+    pieces, _, applied, _ = chunk_document(pdf(["Nội dung"]), "a.pdf", None)
+    assert applied == "report"
+    assert [(p.text, p.section_path) for p in pieces] == [("| Mã | Giá |\n| 5 | 20 |", "Kết quả")]
+
+
+def test_markdown_is_parsed_at_most_once(parses):
+    chunk_document(pdf(["Nội dung"]), "a.pdf", None)
+    assert len(parses) == 1
+
+
+def test_legal_document_never_parses_markdown(parses):
+    chunk_document(LEGAL, "a.pdf", None)
+    assert parses == []
+
+
+def test_forced_general_ignores_tables(parses):
+    pieces, _, applied, _ = chunk_document(pdf(["Nội dung"]), "a.pdf", "general")
+    assert applied == "general" and pieces[0].text.startswith("Kết quả\n\n|Mã|Giá|")
+
+
+def test_auto_detects_procedure_even_with_tables(parses):
+    texts = [f"Bước {n}: Tiếp nhận" for n in range(1, 4)]
+    assert chunk_document(pdf(texts), "a.pdf", None)[2] == "procedure"
+
+
 def test_title_is_filename_stem():
     document = pymupdf.open(stream=pdf(["Nội dung"]), filetype="pdf")
     document.set_metadata({"title": "Presentation"})
@@ -91,6 +130,43 @@ def test_header_too_long_even_with_innermost_level_is_truncated():
     long_inner = build_header("Quy chế", "Chương I › " + "Điều 5. Đăng ký học phần " * 30)
     assert 0 < count_tokens(long_title) <= 48 and long_title.startswith("Quy chế đào tạo")
     assert 0 < count_tokens(long_inner) <= 48 and long_inner.startswith("Quy chế › Điều 5.")
+
+
+LONG_TITLE = "Sổ tay nghiệp vụ chăm sóc khách hàng " * 5
+
+
+def test_header_keeps_procedure_name_and_step_range():
+    path = "Phần một › Quy trình hoàn tiền cho khách hàng › Bước 4–7"
+    header = build_header(LONG_TITLE, path)
+    assert header.endswith("Quy trình hoàn tiền cho khách hàng › Bước 4–7")
+    assert header.startswith("Sổ tay") and count_tokens(header) <= 48
+    assert build_header("Sổ tay", path) == f"Sổ tay › {path}"
+    assert build_header("Sổ tay", "Bước 4") == "Sổ tay › Bước 4"
+
+
+def test_header_never_loses_the_step_range():
+    header = build_header(LONG_TITLE, f"Quy trình {'hoàn tiền ' * 40}› Bước 4–7")
+    assert header.startswith("Quy trình hoàn tiền") and header.endswith(" › Bước 4–7")
+    assert count_tokens(header) <= 48
+    assert build_header(LONG_TITLE, "Bước 4").endswith(" › Bước 4")
+
+
+async def test_table_and_step_chunks_fit_512(monkeypatch, recorder):
+    words = truncate_to_tokens("Nhân viên kiểm tra hồ sơ. " * 200, 440)
+    rows = "\n".join(f"|{n}|Nhân viên kiểm tra hồ sơ số {n}|" for n in range(80))
+    markdown = (
+        f"# Quy trình {'hoàn tiền ' * 40}\n\nBước 1: Nhận {words}\n\n"
+        f"Bước 2: Duyệt\n\n|Mã|Việc|\n|---|---|\n{rows}"
+    )
+    monkeypatch.setattr(chunking, "markdown_pages", lambda _: [(1, markdown)])
+
+    chunks, _, _ = await pipeline.ingest_document(
+        "d1", "tenant-a", f"{LONG_TITLE}.pdf", pdf(["Nội dung"]), "procedure"
+    )
+
+    assert max(count_tokens(c.text) for c in chunks if c.text.startswith("| Mã")) > 430
+    assert max(count_tokens(c.text) for c in chunks if "Bước 1" in c.section_path) > 430
+    assert all(len(_tokenizer().encode(text).ids) <= 512 for text in recorder.texts)
 
 
 async def test_embedded_input_fits_512_with_worst_case_header(monkeypatch, recorder):

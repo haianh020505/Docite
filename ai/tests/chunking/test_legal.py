@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 
+from docite_ai.chunking.detect import detect_doc_type
 from docite_ai.chunking.legal import chunk_legal
 from docite_ai.chunking.text import Page, count_tokens, read_pages
 
@@ -27,6 +28,19 @@ def test_each_article_is_one_chunk_with_chapter_path():
         "Chương I QUY ĐỊNH CHUNG › Điều 2. Đối tượng",
     ]
     assert pieces[1].text == "Điều 2. Đối tượng\nCơ quan."
+
+
+@pytest.mark.parametrize("line", ["Điều 1: Phạm vi", "ĐIỀU 1. PHẠM VI", "ĐIỀU 1: PHẠM VI"])
+def test_article_forms_are_boundaries(line):
+    law = pages(*[f"{line}\nNội dung {n}." for n in range(3)])
+    assert [p.section_path for p in chunk_legal(law, 448)] == [line] * 3
+    assert detect_doc_type(law) == "legal"
+
+
+def test_lowercase_dieu_is_text():
+    law = pages(*["Điều 1. Phạm vi\nTheo quy định tại\nđiều 5. Trường hợp khác"] * 3)
+    assert [p.section_path for p in chunk_legal(law, 448)] == ["Điều 1. Phạm vi"] * 3
+    assert detect_doc_type(pages(*["điều 5. Trường hợp khác"] * 3)) == "general"
 
 
 def test_long_article_splits_at_clauses_and_keeps_path():
