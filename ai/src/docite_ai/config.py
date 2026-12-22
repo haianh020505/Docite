@@ -29,7 +29,7 @@ class AIConfig(BaseModel):
     # for re-ingest, so a collection bump alone leaves old documents without vectors.
     chroma_collection: str = "docite_chunks_v2"
     # Stored on documents.chunker_version; outdated documents are re-ingested.
-    chunker_version: int = 2
+    chunker_version: int = 3
     generation_model: str = Field(
         default_factory=lambda: os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
     )
