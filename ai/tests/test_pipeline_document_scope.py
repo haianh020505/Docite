@@ -86,18 +86,18 @@ async def test_retrieve_without_documents_skips_embedding(monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
-async def test_retrieve_embeds_query_with_prefix(monkeypatch) -> None:
+async def test_retrieve_embeds_lowercase_query_with_prefix(monkeypatch) -> None:
     embedder = RecordingEmbedder()
     monkeypatch.setattr(pipeline, "_embedder", embedder)
     monkeypatch.setattr(pipeline, "_vector_store", RecordingStore())
 
-    await pipeline.retrieve("Câu hỏi?", "tenant-a", ["d1"])
+    await pipeline.retrieve("BÁO CÁO HACCP?", "tenant-a", ["d1"])
 
-    assert embedder.calls == [["query: Câu hỏi?"]]
+    assert embedder.calls == [["query: báo cáo haccp?"]]
 
 
 @pytest.mark.asyncio
-async def test_ingest_embeds_passages_with_prefix_and_stores_plain_text(monkeypatch) -> None:
+async def test_ingest_embeds_lowercase_passages_and_stores_plain_text(monkeypatch) -> None:
     class UpsertStore:
         def __init__(self) -> None:
             self.chunks: list[PageChunk] = []
@@ -106,15 +106,15 @@ async def test_ingest_embeds_passages_with_prefix_and_stores_plain_text(monkeypa
             self.chunks = list(chunks)
 
     embedder, store = RecordingEmbedder(), UpsertStore()
-    chunks = [PageChunk("a", "d1", "a.pdf", 1, 0), PageChunk("b", "d1", "a.pdf", 1, 1)]
+    chunks = [PageChunk("ĐƠN VỊ", "d1", "a.pdf", 1, 0), PageChunk("b", "d1", "a.pdf", 1, 1)]
     monkeypatch.setattr(pipeline, "_embedder", embedder)
     monkeypatch.setattr(pipeline, "_vector_store", store)
     monkeypatch.setattr(pipeline, "_extract_chunks", lambda *args: (chunks, 1, "general", "A"))
 
     await pipeline.ingest_document("d1", "tenant-a", "a.pdf", b"%PDF")
 
-    assert embedder.calls == [["passage: A\na", "passage: A\nb"]]
-    assert [c.text for c in store.chunks] == ["a", "b"]
+    assert embedder.calls == [["passage: a\nđơn vị", "passage: a\nb"]]
+    assert [c.text for c in store.chunks] == ["ĐƠN VỊ", "b"]
 
 
 def test_vector_store_uses_v2_collection() -> None:

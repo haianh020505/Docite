@@ -158,13 +158,13 @@ async def test_ingest_embeds_header_but_stores_plain_text(recorder):
     chunks, _, _ = await pipeline.ingest_document("d1", "tenant-a", "Quy_che.pdf", LEGAL)
 
     assert recorder.texts[0].startswith(
-        "passage: Quy che › Chương I QUY ĐỊNH CHUNG › Điều 1. Phạm vi điều chỉnh\n"
+        "passage: quy che › chương i quy định chung › điều 1. phạm vi điều chỉnh\n"
     )
     assert recorder.texts == [
-        f"passage: {build_header('Quy che', c.section_path)}\n{c.text}" for c in chunks
+        f"passage: {build_header('Quy che', c.section_path)}\n{c.text}".lower() for c in chunks
     ]
     assert chunks[0].text.startswith("Chương I")
-    assert all("passage:" not in c.text and "Quy che" not in c.text for c in chunks)
+    assert all("passage:" not in c.text and "quy che" not in c.text.lower() for c in chunks)
     assert [c.text for c in recorder.chunks] == [c.text for c in chunks]
     # FastEmbed's default batch of 256 long passages exhausts memory (~3 GB) on real PDFs.
     assert recorder.batch_sizes == [pipeline.EMBED_BATCH_SIZE] and pipeline.EMBED_BATCH_SIZE <= 16
