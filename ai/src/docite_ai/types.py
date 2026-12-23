@@ -38,7 +38,9 @@ class Citation:
     document_id: str
     filename: str
     page_number: int
-    excerpt: str
+    excerpt: str  # the whole chunk text
+    chunk_index: int
+    section_path: str = ""
 
 
 @dataclass

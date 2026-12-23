@@ -65,6 +65,25 @@ def test_generate_marks_api_error_as_failed_instead_of_raising():
     assert result == (None, None, True)
 
 
+def test_generate_scores_text_without_markers():
+    import asyncio
+    from types import SimpleNamespace
+
+    def generate(text):
+        class Pipeline:
+            async def answer_question(self, *args):
+                return SimpleNamespace(text=text, has_source=True)
+
+        question = SimpleNamespace(
+            text="?", tenant_id="t", reference_answer="Đáp án đúng"
+        )
+        return asyncio.run(run_eval._generate(Pipeline(), question, ["d"]))
+
+    text, score, failed = generate("Đáp án [[1]].")
+    assert (text, failed) == ("Đáp án [[1]].", False)
+    assert score == generate("Đáp án.")[1]
+
+
 def test_cross_tenant_probe_searches_every_corpus_document():
     import asyncio
     from types import SimpleNamespace

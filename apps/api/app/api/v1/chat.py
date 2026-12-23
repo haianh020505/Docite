@@ -170,6 +170,8 @@ async def send_message(
             "filename": citation.filename,
             "page_number": citation.page_number,
             "excerpt": citation.excerpt,
+            "chunk_index": citation.chunk_index,
+            "section_path": citation.section_path,
         }
         for citation in answer.citations
     ]
