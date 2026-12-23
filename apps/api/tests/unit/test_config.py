@@ -1,5 +1,10 @@
 """Smoke tests for runtime settings validation."""
 
+import os
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 from pydantic import ValidationError
 
@@ -45,3 +50,23 @@ def test_password_reset_token_model_is_registered() -> None:
     import_models()
 
     assert "password_reset_tokens" in Base.metadata.tables
+
+
+def test_env_file_reaches_the_ai_package(tmp_path) -> None:
+    # The Groq client and docite_ai read the process environment, not Settings.
+    (tmp_path / ".env").write_text(
+        "GROQ_API_KEY=from-file\nCHROMA_DIR=./from-file\nGROQ_MODEL=from-file\n"
+    )
+    env = {k: v for k, v in os.environ.items() if k not in ("GROQ_API_KEY", "CHROMA_DIR")}
+    env |= {"GROQ_MODEL": "from-process", "PYTHONPATH": str(Path(__file__).parents[2])}
+    code = (
+        "import os, app; from docite_ai.config import AI_CONFIG as c;"
+        "print(os.environ['GROQ_API_KEY'], c.chroma_dir, c.generation_model)"
+    )
+
+    result = subprocess.run(
+        [sys.executable, "-c", code], cwd=tmp_path, env=env, capture_output=True, text=True
+    )
+
+    # A variable set in the process wins over the file, as it does in Settings.
+    assert result.stdout.split() == ["from-file", "from-file", "from-process"], result.stderr

@@ -102,6 +102,9 @@ Do ba câu đổi hạng: a01 (2 → 1), a03 (1 → 2), c05 (1 → 5). Với c05
 - Database dev: `scripts/reingest_all.py` nạp lại 4/4 tài liệu trong 3 phút 55 giây; `--dry-run` sau đó báo 0. Số
   dòng đoạn bằng số vector ở cả bốn. Cả bốn vẫn giữ loại cũ (`general` hoặc `slides`); chưa tài liệu dev nào là
   `report`.
+- Sửa lỗi có từ trước, phát hiện khi hỏi thử: chạy API theo README thì `GROQ_API_KEY`, `GROQ_MODEL` và
+  `CHROMA_DIR` trong `.env` không tới được gói `ai/`, nên chat trả 503. `app/__init__.py` giờ nạp `.env` trước mọi
+  module khác. API: 111 passed.
 - Hỏi thử trên dữ liệu dev, một câu về bảng và một câu về các bước (viết hoa một phần): đoạn đúng đứng hạng
   1 và câu trả lời đúng ở cả hai. Gọi thẳng `pipeline.answer_question`, chưa qua đăng nhập và giao diện.
 
@@ -120,6 +123,4 @@ Do ba câu đổi hạng: a01 (2 → 1), a03 (1 → 2), c05 (1 → 5). Với c05
 
 ## Quyết định tiếp theo
 
-1. Sửa lỗi có từ trước: chạy API theo README thì `GROQ_API_KEY` trong `.env` không vào biến môi trường, nên
-   bước tạo câu trả lời lỗi `GroqError` và API trả 503.
-2. Phase 3: BM25, reranker, và hiệu chỉnh lại ngưỡng từ chối.
+1. Phase 3: BM25, reranker, và hiệu chỉnh lại ngưỡng từ chối.
