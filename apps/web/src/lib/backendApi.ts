@@ -1,5 +1,5 @@
 import { apiRequest } from "./auth";
-import type { ChatMessage, ChatSession, Citation, DocItem, DocType, Invite, Member, Role } from "./types";
+import type { ChatMessage, ChatSession, Citation, DocChunk, DocItem, DocType, Invite, Member, Role } from "./types";
 
 interface DocumentPayload {
   id: string;
@@ -59,10 +59,28 @@ export async function backendDeleteDocument(id: string): Promise<void> {
   await apiRequest<void>(`/v1/documents/${id}`, { method: "DELETE" });
 }
 
+export async function backendDocumentChunks(id: string): Promise<DocChunk[]> {
+  const payload = await apiRequest<{
+    items: Array<{ chunk_index: number; page_number: number | null; section_path: string | null; content: string }>;
+  }>(`/v1/documents/${id}/chunks`);
+  return payload.items.map((item) => ({
+    index: item.chunk_index,
+    page: item.page_number,
+    section: item.section_path,
+    content: item.content,
+  }));
+}
+
+export async function backendDocumentFile(id: string): Promise<Blob> {
+  // The type is fixed here: a blob URL runs with this app's origin, so it must never be HTML.
+  return apiRequest(`/v1/documents/${id}/file`, {}, async (response) =>
+    new Blob([await response.arrayBuffer()], { type: "application/pdf" }));
+}
+
 interface SessionPayload { id: string; title: string }
 interface SessionsPayload { items: SessionPayload[] }
 type ApiCitation =
-  | { document_id: string; filename: string; page_number: number; excerpt: string }
+  | { document_id: string; filename: string; page_number: number; excerpt: string; chunk_index?: number; section_path?: string }
   | { deleted: true };
 
 interface MessagesPayload {
@@ -76,8 +94,9 @@ function citation(value: ApiCitation): Citation {
   return {
     docName: value.filename,
     page: value.page_number,
-    section: "",
+    section: value.section_path ?? "",
     excerpt: value.excerpt,
+    chunkIndex: value.chunk_index,
     document_id: value.document_id,
   };
 }
@@ -90,14 +109,11 @@ function chatMessage(value: {
   has_source?: boolean;
   citations?: ApiCitation[];
 }): ChatMessage {
-  const all = value.citations ?? value.sources ?? [];
-  // The UI shows one citation: prefer a source that still exists over a deleted one.
-  const first = all.find((item) => !("deleted" in item)) ?? all[0];
   return {
     id: value.id,
     role: value.role,
     content: value.content,
-    citation: first ? citation(first) : null,
+    citations: (value.citations ?? value.sources ?? []).map(citation),
     noSource: value.has_source === false,
   };
 }

@@ -1,25 +1,50 @@
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Bot, Check, Copy, User } from "lucide-react";
 import CitationChip from "@/components/CitationChip";
-import type { ChatMessage } from "@/lib/types";
+import CitationPreview from "@/components/chat/CitationPreview";
+import { copyText, splitAnswer } from "@/lib/reader";
+import type { ChatMessage, Citation } from "@/lib/types";
 
 interface MessageBubbleProps {
   message: ChatMessage;
+  /** Set only by the landing demo: its chip expands in place instead of opening the reader. */
   citationOpen?: boolean;
-  onCitationClick?: () => void;
+  onCitationClick?: (citation: Citation) => void;
 }
 
 export default function MessageBubble({ message, citationOpen, onCitationClick }: MessageBubbleProps) {
   const [copied, setCopied] = useState(false);
+  const [preview, setPreview] = useState<{ citation: Citation; anchor: HTMLElement } | null>(null);
+  const leaveTimer = useRef<number>(undefined);
+  const citations = message.citations ?? [];
+  const parts = message.role === "assistant" ? splitAnswer(message.content) : [message.content];
+  const numbered = parts.some((part) => typeof part === "number");
+
+  const keepPreview = useCallback(() => window.clearTimeout(leaveTimer.current), []);
+  const closePreview = useCallback(() => {
+    window.clearTimeout(leaveTimer.current);
+    setPreview(null);
+  }, []);
+
+  function showPreview(citation: Citation, anchor: HTMLElement) {
+    keepPreview();
+    setPreview({ citation, anchor });
+  }
+
+  // The delay lets the pointer cross the gap between the number and its preview.
+  function leavePreview() {
+    keepPreview();
+    leaveTimer.current = window.setTimeout(() => setPreview(null), 150);
+  }
+
+  function openSource(citation: Citation) {
+    closePreview();
+    onCitationClick?.(citation);
+  }
 
   async function handleCopy() {
     try {
-      const text = message.citation?.deleted
-        ? `${message.content}\n\n(Nguồn: Tài liệu đã bị xoá)`
-        : message.citation
-        ? `${message.content}\n\n(Nguồn: ${message.citation.docName}, Trang ${message.citation.page})`
-        : message.content;
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(copyText(message.content, citations));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -35,10 +60,52 @@ export default function MessageBubble({ message, citationOpen, onCitationClick }
         </div>
       )}
       <div className={`docite-chat__bubble relative ${message.role === "user" ? "docite-chat__bubble--user" : ""}`}>
-        <p>{message.content}</p>
-        {message.citation && (
+        <p>
+          {parts.map((part, index) => {
+            if (typeof part === "string") return part;
+            const citation = citations[part - 1];
+            if (!citation) return null;
+            return (
+              <button
+                key={index}
+                type="button"
+                className={`docite-citation-number ${citation.deleted ? "is-deleted" : ""}`}
+                aria-label={`Nguồn ${part}: ${citation.docName}${citation.deleted ? "" : `, Trang ${citation.page}`}`}
+                onClick={(event) => citation.deleted ? showPreview(citation, event.currentTarget) : openSource(citation)}
+                onPointerEnter={(event) => { if (event.pointerType === "mouse") showPreview(citation, event.currentTarget); }}
+                onPointerLeave={leavePreview}
+                onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) showPreview(citation, event.currentTarget); }}
+                onBlur={leavePreview}
+              >
+                {part}
+              </button>
+            );
+          })}
+        </p>
+        {preview && (
+          <CitationPreview
+            citation={preview.citation}
+            anchor={preview.anchor}
+            onOpen={() => openSource(preview.citation)}
+            onKeep={keepPreview}
+            onLeave={leavePreview}
+            onClose={closePreview}
+          />
+        )}
+        {!numbered && citations.length > 0 && (
           <div className="docite-chat__citation">
-            <CitationChip citation={message.citation} open={citationOpen} onOpenChange={onCitationClick} />
+            {citationOpen === undefined && <p className="docite-chat__sources-label">Nguồn tham khảo</p>}
+            <div className="docite-chat__source-list">
+              {citations.map((citation, index) => (
+                <CitationChip
+                  key={index}
+                  citation={citation}
+                  open={citationOpen}
+                  onOpenChange={() => onCitationClick?.(citation)}
+                  onSelect={citationOpen === undefined ? () => openSource(citation) : undefined}
+                />
+              ))}
+            </div>
           </div>
         )}
         {message.noSource && (

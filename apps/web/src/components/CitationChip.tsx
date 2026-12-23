@@ -6,9 +6,11 @@ interface CitationChipProps {
   citation: Citation;
   open?: boolean;
   onOpenChange?: () => void;
+  /** When set, a click opens the source elsewhere instead of expanding the excerpt here. */
+  onSelect?: () => void;
 }
 
-export default function CitationChip({ citation, open, onOpenChange }: CitationChipProps) {
+export default function CitationChip({ citation, open, onOpenChange, onSelect }: CitationChipProps) {
   const [internalOpen, setInternalOpen] = useState(false);
   const isOpen = open ?? internalOpen;
 
@@ -30,17 +32,17 @@ export default function CitationChip({ citation, open, onOpenChange }: CitationC
     <div className="inline-block text-left">
       <button
         type="button"
-        onClick={toggle}
+        onClick={onSelect ?? toggle}
         className="inline-flex items-center gap-1.5 rounded-full border border-[#ccfbf1] bg-[var(--color-brand-cite-bg,#F0FDFA)] px-3 py-1 text-xs font-semibold text-[var(--color-brand-cite,#0D9488)] hover:bg-[#ccfbf1] transition-all duration-150 cursor-pointer shadow-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-cite,#0D9488)]"
-        aria-expanded={isOpen}
+        aria-expanded={onSelect ? undefined : isOpen}
       >
         <FileText size={13} className="shrink-0 text-[var(--color-brand-cite,#0D9488)]" aria-hidden="true" />
         <span>{citation.docName} · Trang {citation.page}</span>
-        <ChevronDown
+        {!onSelect && <ChevronDown
           size={13}
           className={`shrink-0 text-[var(--color-brand-cite,#0D9488)] transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`}
           aria-hidden="true"
-        />
+        />}
       </button>
 
       {isOpen && (

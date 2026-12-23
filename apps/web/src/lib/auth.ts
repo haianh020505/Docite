@@ -8,7 +8,7 @@ let accessToken: string | null = null;
 let session: Session | null = null;
 let refreshPromise: Promise<string | null> | null = null;
 
-class ApiError extends Error {
+export class ApiError extends Error {
   readonly status: number;
 
   constructor(status: number, message: string) {
@@ -34,7 +34,15 @@ function toSession(payload: AuthPayload): Session {
   };
 }
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function readJson<T>(response: Response): Promise<T> {
+  return response.status === 204 ? (undefined as T) : response.json();
+}
+
+async function request<T>(
+  path: string,
+  init: RequestInit = {},
+  read: (response: Response) => Promise<T> = readJson,
+): Promise<T> {
   const headers = new Headers(init.headers);
   if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
   const response = await fetch(`${BASE}${path}`, {
@@ -46,7 +54,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const body = (await response.json().catch(() => null)) as { detail?: string } | null;
     throw new ApiError(response.status, body?.detail ?? `HTTP ${response.status}`);
   }
-  return response.status === 204 ? (undefined as T) : response.json() as Promise<T>;
+  return read(response);
 }
 
 async function refresh(): Promise<string | null> {
@@ -84,13 +92,17 @@ async function refresh(): Promise<string | null> {
   }
 }
 
-export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
+export async function apiRequest<T>(
+  path: string,
+  init: RequestInit = {},
+  read?: (response: Response) => Promise<T>,
+): Promise<T> {
   try {
-    return await request<T>(path, init);
+    return await request<T>(path, init, read);
   } catch (error) {
     if (!(error instanceof ApiError) || error.status !== 401) throw error;
     if (!(await refresh())) throw error;
-    return request<T>(path, init);
+    return request<T>(path, init, read);
   }
 }
 

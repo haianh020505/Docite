@@ -10,6 +10,7 @@ import { getSession } from "@/lib/auth";
 import { LIMITS } from "@/config/limits";
 import type { DocItem, DocType, Session } from "@/lib/types";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
+import DocumentReader from "@/components/DocumentReader";
 import { Pagination } from "@/components/Pagination";
 
 const PAGE_SIZE = 5;
@@ -38,6 +39,11 @@ function DocTypeOptions({ autoLabel }: { autoLabel: string }) {
   );
 }
 
+function DocumentName({ doc, onOpen, className }: { doc: DocItem; onOpen: (doc: DocItem) => void; className?: string }) {
+  if (doc.status !== "Ready") return <span className={className}>{doc.name}</span>;
+  return <button type="button" onClick={() => onOpen(doc)} className={`docite-document-link ${className ?? ""}`}>{doc.name}</button>;
+}
+
 export default function DocumentsPage() {
   const [session, setSession] = useState<Session | null>(() => getSession());
   const [docs, setDocs] = useState<DocItem[]>([]);
@@ -50,6 +56,7 @@ export default function DocumentsPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [documentToDelete, setDocumentToDelete] = useState<DocItem | null>(null);
+  const [reading, setReading] = useState<DocItem | null>(null);
   const [uploadType, setUploadType] = useState<DocType | null>(null);
 
   function refresh() {
@@ -94,6 +101,7 @@ export default function DocumentsPage() {
     if (!documentToDelete) return;
     backendDeleteDocument(documentToDelete.id).then(() => {
       refresh();
+      setReading((open) => (open?.id === documentToDelete.id ? null : open));
       setNotice(`Đã xóa tài liệu "${documentToDelete.name}" và giải phóng ${documentToDelete.sizeMB} MB vào quota kho.`);
     }).catch((err) => setError(err instanceof Error ? err.message : "Xóa tài liệu thất bại."));
     setDocumentToDelete(null);
@@ -263,7 +271,8 @@ export default function DocumentsPage() {
         </label>
       </div>
 
-      <section ref={docsTableRef} className="docite-panel docite-table-shell scroll-mt-6" aria-labelledby="documents-table-title">
+      <div className={reading ? "grid items-start gap-5 lg:grid-cols-12" : undefined}>
+      <section ref={docsTableRef} className="docite-panel docite-table-shell scroll-mt-6 min-w-0 lg:col-span-7" aria-labelledby="documents-table-title">
         <h2 id="documents-table-title" className="sr-only">Danh sách tài liệu</h2>
 
         {/* Mobile card list (< 640px) */}
@@ -274,7 +283,7 @@ export default function DocumentsPage() {
                 <div className="flex items-start gap-2.5 min-w-0">
                   <FileText size={18} className="text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
                   <div className="min-w-0">
-                    <span className="font-semibold text-sm text-slate-800 break-all">{d.name}</span>
+                    <DocumentName doc={d} onOpen={setReading} className="font-semibold text-sm text-slate-800 break-all" />
                     <p className="mt-0.5 text-xs text-slate-500">{docTypeText(d)}</p>
                   </div>
                 </div>
@@ -326,7 +335,7 @@ export default function DocumentsPage() {
             <tbody>
               {paginatedDocs.map((d) => (
                 <tr key={d.id}>
-                  <td><div className="docite-table__name"><FileText size={16} aria-hidden="true" /><span>{d.name}</span></div></td>
+                  <td><div className="docite-table__name"><FileText size={16} aria-hidden="true" /><DocumentName doc={d} onOpen={setReading} /></div></td>
                   {session?.role === "admin" && <td className="docite-table__mono">{d.sizeMB} MB</td>}
                   {session?.role === "admin" && <td>{d.uploadDate}</td>}
                   <td>
@@ -376,6 +385,8 @@ export default function DocumentsPage() {
           scrollTargetRef={docsTableRef}
         />
       </section>
+      {reading && <DocumentReader documentId={reading.id} filename={reading.name} onClose={() => setReading(null)} className="lg:col-span-5" />}
+      </div>
 
       <ConfirmDialog
         open={documentToDelete !== null}

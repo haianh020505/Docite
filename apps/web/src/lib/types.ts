@@ -28,17 +28,26 @@ export interface Citation {
   page: number;
   section: string;
   excerpt: string;
+  chunkIndex?: number;
   document_id?: string | null;
   filename?: string;
   page_number?: number;
   deleted?: boolean;
 }
 
+export interface DocChunk {
+  index: number;
+  page: number | null;
+  section: string | null;
+  content: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   content: string;
-  citation?: Citation | null;
+  /** citations[n - 1] is the source of [[n]] in content. */
+  citations?: Citation[];
   noSource?: boolean;
 }
 

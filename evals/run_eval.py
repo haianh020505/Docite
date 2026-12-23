@@ -28,6 +28,7 @@ from pathlib import Path
 from typing import get_args
 
 import fitz
+from docite_ai.citations import MARKER
 from docite_ai.types import DocType
 
 from dataset import ROOT, load_manifest, load_questions, pdf_path, validate
@@ -151,7 +152,7 @@ async def _generate(pipeline, question, document_ids: list[str]):
             print(f"generation failed: {type(exc).__name__}")
             return None, None, True
         score = (
-            rouge_l_f1(answer.text, question.reference_answer)
+            rouge_l_f1(MARKER.sub("", answer.text), question.reference_answer)
             if answer.has_source
             else 0.0
         )

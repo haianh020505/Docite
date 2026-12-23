@@ -7,7 +7,7 @@ import pytest
 
 from docite_ai import pipeline
 from docite_ai.config import AI_CONFIG
-from docite_ai.types import PageChunk, RetrievedChunk
+from docite_ai.types import Answer, Citation, PageChunk, RetrievedChunk
 
 
 class RecordingEmbedder:
@@ -121,33 +121,73 @@ def test_vector_store_uses_v2_collection() -> None:
     assert pipeline._vector_store.collection.name == "docite_chunks_v2"
 
 
+PATH = "Quy trình hoàn tiền › Bước 4–7"
+HITS = [
+    RetrievedChunk(PageChunk("bốn", "d1", "a.pdf", 1, 0, 1, PATH), 0.9),
+    RetrievedChunk(PageChunk("hai", "d2", "b.pdf", 2, 0), 0.9),
+]
+
+
+@pytest.fixture
+def ask(monkeypatch):
+    """Answer one question from the given hits with a fixed LLM reply; also return its messages."""
+
+    async def run(reply: str, hits: list[RetrievedChunk] = HITS) -> tuple[Answer, list[dict]]:
+        import groq
+
+        sent: list[dict[str, str]] = []
+
+        class FakeGroq:
+            def __init__(self) -> None:
+                self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
+
+            async def create(self, messages: list[dict[str, str]], **_: Any) -> Any:
+                sent.extend(messages)
+                return SimpleNamespace(
+                    choices=[SimpleNamespace(message=SimpleNamespace(content=reply))]
+                )
+
+        monkeypatch.setattr(groq, "AsyncGroq", FakeGroq)
+        monkeypatch.setattr(pipeline, "_embedder", RecordingEmbedder())
+        monkeypatch.setattr(pipeline, "_vector_store", RecordingStore(hits))
+        return await pipeline.answer_question("Câu hỏi?", "tenant-a", ["d1", "d2"]), sent
+
+    return run
+
+
 @pytest.mark.asyncio
-async def test_context_shows_section_path(monkeypatch) -> None:
-    import groq
-
-    sent: list[dict[str, str]] = []
-
-    class FakeGroq:
-        def __init__(self) -> None:
-            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
-
-        async def create(self, messages: list[dict[str, str]], **_: Any) -> Any:
-            sent.extend(messages)
-            return SimpleNamespace(
-                choices=[SimpleNamespace(message=SimpleNamespace(content="Trả lời"))]
-            )
-
-    path = "Quy trình hoàn tiền › Bước 4–7"
-    hits = [
-        RetrievedChunk(PageChunk("bốn", "d1", "a.pdf", 1, 0, 1, path), 0.9),
-        RetrievedChunk(PageChunk("hai", "d2", "b.pdf", 2, 0), 0.9),
-    ]
-    monkeypatch.setattr(groq, "AsyncGroq", FakeGroq)
-    monkeypatch.setattr(pipeline, "_embedder", RecordingEmbedder())
-    monkeypatch.setattr(pipeline, "_vector_store", RecordingStore(hits))
-
-    await pipeline.answer_question("Câu hỏi?", "tenant-a", ["d1", "d2"])
+async def test_context_numbers_passages(ask) -> None:
+    _, sent = await ask("Trả lời")
 
     context = sent[-1]["content"]
-    assert f"[a.pdf, {path}, trang 1]\nbốn" in context
-    assert "[b.pdf, trang 2]\nhai" in context
+    assert f"[[1]] [a.pdf, {PATH}, trang 1]\nbốn" in context
+    assert "[[2]] [b.pdf, trang 2]\nhai" in context
+
+
+@pytest.mark.asyncio
+async def test_answer_returns_only_cited_passages(ask) -> None:
+    answer, _ = await ask("Hai [[2]].")
+
+    assert answer.text == "Hai [[1]]."
+    assert answer.citations == [Citation("d2", "b.pdf", 2, "hai", 0)]
+
+
+@pytest.mark.asyncio
+async def test_answer_without_numbers_returns_all_passages(ask) -> None:
+    answer, _ = await ask("Trả lời")
+
+    assert answer.text == "Trả lời"
+    assert answer.citations == [
+        Citation("d1", "a.pdf", 1, "bốn", 0, PATH),
+        Citation("d2", "b.pdf", 2, "hai", 0),
+    ]
+
+
+@pytest.mark.asyncio
+async def test_excerpt_is_the_whole_passage(ask) -> None:
+    text = "x" * 600
+    hits = [RetrievedChunk(PageChunk(text, "d1", "a.pdf", 1, 0), 0.9)]
+
+    answer, _ = await ask("Một [[1]].", hits)
+
+    assert answer.citations[0].excerpt == text

@@ -84,6 +84,15 @@ remains outside this minimal implementation.
   409, unless that document is `failed`: then the failed row is replaced by the
   new upload.
 - `GET /v1/documents/{document_id}`: any role. Current tenant only.
+- `GET /v1/documents/{document_id}/chunks`: any role. The document's stored text
+  in reading order: `{items: [{chunk_index, page_number, section_path, content}]}`,
+  where `page_number` and `section_path` may be `null`. Another tenant's or an
+  unknown id returns 404. A document that is not `ready` returns 409
+  `Tài liệu chưa sẵn sàng để đọc.`.
+- `GET /v1/documents/{document_id}/file`: any role. The original PDF as
+  `application/pdf`, `Content-Disposition: inline`, `Cache-Control: private,
+  no-store` and `X-Content-Type-Options: nosniff`. Another tenant's or an unknown
+  id returns 404, and so does a file missing on disk.
 - `PATCH /v1/documents/{document_id}`: admin only (403 otherwise). JSON body
   `{"doc_type": "legal" | "report" | "slides" | "general" | null}`; `null` returns the
   document to automatic detection. A missing key or any other value returns 422
@@ -133,7 +142,15 @@ session returns 404, even in the same tenant.
   with the mandatory tenant filter, searching only the tenant's `ready`
   documents, and returns the assistant message:
   `{id, role, content, has_source, citations}`. Each citation holds
-  `document_id`, `filename`, `page_number` and `excerpt`. If no source passes
+  `document_id`, `filename`, `page_number`, `excerpt` (the whole passage),
+  `chunk_index` and `section_path` (empty when there is none). `content` marks its
+  sources as `[[n]]`, numbered from 1 in order of first appearance:
+  `citations[n-1]` is the source of `[[n]]`, and only cited passages are returned.
+  Single brackets such as `[1]` are ordinary text. If the answer has no valid
+  number, every passage sent to the LLM is returned. Messages saved before this
+  format have no `[[n]]`, no `chunk_index` or `section_path`, and an `excerpt` of at
+  most 240 characters. A document deleted while the answer was being written is
+  `{"deleted": true}` in `citations`. If no source passes
   the relevance check, `has_source` is false, `citations` is empty, and no LLM
   call is made. If retrieval or generation fails, returns 503 with a retryable
   Vietnamese message and stores nothing.

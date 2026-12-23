@@ -7,6 +7,7 @@ fallback tenant, preventing accidental cross-tenant access.
 import asyncio
 
 from docite_ai.chunking import build_header, chunk_document
+from docite_ai.citations import number_citations
 from docite_ai.config import AI_CONFIG
 from docite_ai.embeddings import embedder
 from docite_ai.types import Answer, Citation, DocType, PageChunk, RetrievedChunk
@@ -108,10 +109,11 @@ async def answer_question(question: str, tenant_id: str, document_ids: list[str]
     if not retrieved:
         return _refusal()
 
+    passages = [item.chunk for item in retrieved[: AI_CONFIG.top_k_rerank]]
     context = "\n\n".join(
-        f"[{', '.join(filter(None, [chunk.filename, chunk.section_path]))}, "
+        f"[[{number}]] [{', '.join(filter(None, [chunk.filename, chunk.section_path]))}, "
         f"trang {chunk.page_number}]\n{chunk.text}"
-        for chunk in (item.chunk for item in retrieved[: AI_CONFIG.top_k_rerank])
+        for number, chunk in enumerate(passages, start=1)
     )
     client = AsyncGroq()
     response = await client.chat.completions.create(
@@ -123,23 +125,27 @@ async def answer_question(question: str, tenant_id: str, document_ids: list[str]
                 "role": "system",
                 "content": (
                     "Chỉ trả lời từ context. Nếu context không đủ, "
-                    "nói không tìm thấy thông tin."
+                    "nói không tìm thấy thông tin. "
+                    "Mỗi đoạn trong context bắt đầu bằng số của nó, dạng [[n]]. "
+                    "Ngay sau mỗi câu trong câu trả lời, ghi số của các đoạn chứng minh câu đó, "
+                    "ví dụ [[1]] hoặc [[1]][[3]]. Chỉ dùng các số có trong context."
                 ),
             },
             {"role": "user", "content": f"Context:\n{context}\n\nCâu hỏi: {question}"},
         ],
     )
+    text, used = number_citations(response.choices[0].message.content or "", len(passages))
+    # Without a valid number the source is unknown, so every passage sent is returned.
+    cited = [passages[index] for index in used] or passages
     citations = [
         Citation(
-            item.chunk.document_id,
-            item.chunk.filename,
-            item.chunk.page_number,
-            item.chunk.text[:240],
+            chunk.document_id,
+            chunk.filename,
+            chunk.page_number,
+            chunk.text,
+            chunk.chunk_index,
+            chunk.section_path,
         )
-        for item in retrieved[: AI_CONFIG.top_k_rerank]
+        for chunk in cited
     ]
-    return Answer(
-        text=response.choices[0].message.content or "",
-        citations=citations,
-        has_source=True,
-    )
+    return Answer(text=text, citations=citations, has_source=True)

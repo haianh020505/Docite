@@ -4717,6 +4717,248 @@ label {
   text-underline-offset: 3px;
 }
 
+/* Document reader: covers the screen, then a sticky column from 1024px. */
+.docite-reader {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+  border-radius: 0;
+  padding: 16px;
+  background: var(--docite-surface);
+  outline: none;
+}
+
+@media (min-width: 1024px) {
+  .docite-reader {
+    position: sticky;
+    inset: 16px auto auto;
+    z-index: auto;
+    height: calc(100svh - 32px);
+    border-radius: var(--radius-lg);
+  }
+}
+
+.docite-reader__header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--docite-rule);
+  padding-bottom: 12px;
+}
+
+.docite-reader__header h2 {
+  min-width: 0;
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  color: var(--docite-ink);
+  font-size: 0.875rem;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.docite-reader__header .docite-btn {
+  flex: none;
+  gap: 6px;
+}
+
+.docite-reader__close {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: 9px;
+  color: var(--docite-ink-soft);
+  background: transparent;
+  cursor: pointer;
+}
+
+.docite-reader__close:hover {
+  background: var(--docite-surface-tinted);
+}
+
+.docite-reader__state {
+  margin: auto;
+  color: var(--docite-ink-soft);
+  font-size: 0.875rem;
+}
+
+.docite-reader__body {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.docite-reader__chunk {
+  padding: 6px 4px;
+}
+
+.docite-reader__page {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+  color: var(--docite-ink-muted);
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.docite-reader__page::before,
+.docite-reader__page::after {
+  height: 1px;
+  flex: 1;
+  background: var(--docite-rule);
+  content: "";
+}
+
+.docite-reader__section {
+  margin: 0 0 4px;
+  color: var(--docite-ink-muted);
+  font-size: 0.6875rem;
+}
+
+.docite-passage {
+  color: var(--docite-ink);
+  font-size: 0.8125rem;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+
+.docite-passage p {
+  margin: 0;
+  white-space: pre-line;
+}
+
+.docite-passage.is-highlighted {
+  border-radius: var(--radius-sm);
+  padding: 8px 10px;
+  background: var(--primitive-amber-100);
+}
+
+.docite-passage mark {
+  color: inherit;
+  background: transparent;
+}
+
+.docite-passage__table {
+  margin: 8px 0;
+  overflow-x: auto;
+}
+
+.docite-passage__table table {
+  border-collapse: collapse;
+  font-size: 0.75rem;
+  overflow-wrap: normal;
+}
+
+.docite-passage__table th,
+.docite-passage__table td {
+  min-width: 72px;
+  border: 1px solid var(--docite-border-strong);
+  padding: 5px 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.docite-document-link {
+  text-align: left;
+  cursor: pointer;
+}
+
+.docite-document-link:hover {
+  color: var(--docite-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.docite-chat__sources-label {
+  margin: 0 0 7px;
+  color: var(--docite-ink-muted);
+  font-size: 0.6875rem;
+  font-weight: 700;
+}
+
+.docite-chat__source-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.docite-citation-number {
+  display: inline-grid;
+  min-width: 20px;
+  height: 20px;
+  margin-inline: 2px;
+  place-items: center;
+  border-radius: var(--radius-pill);
+  padding-inline: 5px;
+  color: var(--docite-accent);
+  background: var(--docite-accent-soft);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: text-bottom;
+  cursor: pointer;
+}
+
+.docite-citation-number:hover,
+.docite-citation-number:focus-visible {
+  color: #fff;
+  background: var(--docite-accent);
+}
+
+.docite-citation-number.is-deleted {
+  color: var(--docite-ink-muted);
+  background: var(--primitive-slate-200);
+}
+
+.docite-citation-preview {
+  position: fixed;
+  inset: auto;
+  width: min(360px, calc(100vw - 16px));
+  margin: 0;
+  border: 1px solid var(--docite-rule);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  color: var(--docite-ink-soft);
+  background: var(--docite-surface);
+  box-shadow: var(--shadow-md);
+  font-size: 0.75rem;
+}
+
+.docite-citation-preview__title {
+  margin: 0 0 4px;
+  color: var(--docite-ink);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.docite-citation-preview__text {
+  max-height: 132px;
+  overflow: hidden;
+  mask-image: linear-gradient(#000 70%, transparent);
+}
+
+.docite-citation-preview button {
+  margin-top: 8px;
+  color: var(--docite-accent);
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.docite-citation-preview button:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* Documents and quota surfaces. */
 .docite-quota {
   padding: 20px;
