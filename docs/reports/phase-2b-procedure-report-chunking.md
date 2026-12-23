@@ -1,6 +1,6 @@
 # Báo cáo Phase 2b — Loại tài liệu `report` và chữ thường khi embed
 
-Cập nhật: 2026-12-23. Trạng thái: code xong, **chưa nạp lại database dev**.
+Cập nhật: 2026-12-23. Trạng thái: code xong, đã nạp lại database dev.
 
 Spec: `docs/superpowers/specs/2026-12-21-procedure-report-chunking-design.md`.
 Kết quả gate (chọn `report` 448, bỏ `procedure`): `docs/reports/phase-2b-procedure-report-gate.md`.
@@ -99,6 +99,11 @@ Do ba câu đổi hạng: a01 (2 → 1), a03 (1 → 2), c05 (1 → 5). Với c05
 - Số "chữ thường" lấy từ script tạm trên các đoạn của lượt đo đầy đủ. Code đã commit được chạy lại trên
   t4 và t6: mọi chỉ số trùng, danh sách kết quả giống 39/40 câu (câu còn lại do tìm gần đúng, xem dưới).
 - Kết quả thô: `evals/reports/p3-*.json` (git-ignored).
+- Database dev: `scripts/reingest_all.py` nạp lại 4/4 tài liệu trong 3 phút 55 giây; `--dry-run` sau đó báo 0. Số
+  dòng đoạn bằng số vector ở cả bốn. Cả bốn vẫn giữ loại cũ (`general` hoặc `slides`); chưa tài liệu dev nào là
+  `report`.
+- Hỏi thử trên dữ liệu dev, một câu về bảng và một câu về các bước (viết hoa một phần): đoạn đúng đứng hạng
+  1 và câu trả lời đúng ở cả hai. Gọi thẳng `pipeline.answer_question`, chưa qua đăng nhập và giao diện.
 
 ## Rủi ro chưa giải quyết
 
@@ -115,6 +120,6 @@ Do ba câu đổi hạng: a01 (2 → 1), a03 (1 → 2), c05 (1 → 5). Với c05
 
 ## Quyết định tiếp theo
 
-1. Nạp lại database dev bằng `apps/api/scripts/reingest_all.py`. **Cần người dùng đồng ý trước.** Tới khi
-   đó, tài liệu cũ vẫn là vector chữ gốc trong khi câu hỏi đã viết thường.
+1. Sửa lỗi có từ trước: chạy API theo README thì `GROQ_API_KEY` trong `.env` không vào biến môi trường, nên
+   bước tạo câu trả lời lỗi `GroqError` và API trả 503.
 2. Phase 3: BM25, reranker, và hiệu chỉnh lại ngưỡng từ chối.
