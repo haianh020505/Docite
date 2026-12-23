@@ -9,7 +9,8 @@ import { backendChatMessages, backendChatSessions, backendCreateChatSession, bac
 import { apiErrorMessage, getSession } from "@/lib/auth";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import RenameChatDialog from "@/components/chat/RenameChatDialog";
-import type { ChatMessage, ChatSession, Session } from "@/lib/types";
+import DocumentReader from "@/components/DocumentReader";
+import type { ChatMessage, ChatSession, Citation, Session } from "@/lib/types";
 
 export default function ChatPage() {
   const [session] = useState<Session | null>(() => getSession());
@@ -21,6 +22,7 @@ export default function ChatPage() {
   const [renameTarget, setRenameTarget] = useState<ChatSession | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ChatSession | null>(null);
   const [mutationLoading, setMutationLoading] = useState(false);
+  const [source, setSource] = useState<Citation | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -40,8 +42,13 @@ export default function ChatPage() {
 
   const selected = sessions.find((item) => item.id === selectedId) ?? null;
 
+  function selectChat(id: string | null) {
+    setSelectedId(id);
+    setSource(null);
+  }
+
   function onNewChat() {
-    setSelectedId(null);
+    selectChat(null);
     setInput("");
     setError(null);
   }
@@ -70,6 +77,7 @@ export default function ChatPage() {
         setSelectedId((currentSelected) => currentSelected === deleteTarget.id ? remaining[0]?.id ?? null : currentSelected);
         return remaining;
       });
+      if (deleteTarget.id === selectedId) setSource(null);
       setDeleteTarget(null);
     } catch (err) {
       setError(apiErrorMessage(err));
@@ -127,8 +135,8 @@ export default function ChatPage() {
 
   return (
     <div className="docite-page">
-      <div className="docite-page__header"><div className="docite-page__header-copy"><p className="docite-page__eyebrow">Không gian hỏi đáp</p><div className="docite-page__title-row"><h1 className="docite-page__title">Hỏi đáp tài liệu nội bộ</h1><span className="docite-badge text-xs">RAG có dẫn nguồn</span></div><p className="docite-page__description">Tra cứu trong kho PDF của tổ chức. Câu trả lời luôn kèm chip trích dẫn tên tệp và số trang.</p></div><NewConversationButton onClick={() => onNewChat()} /></div>
-      <div className="docite-chat__layout grid gap-5 lg:grid-cols-12"><ConversationHistory sessions={sessions} selectedId={selectedId} onSelect={setSelectedId} onRename={setRenameTarget} onDelete={setDeleteTarget} className="lg:col-span-4 xl:col-span-3" /><section className="docite-panel docite-chat__window lg:col-span-8 xl:col-span-9" aria-label="Cửa sổ hỏi đáp">
+      <div className="docite-page__header"><div className="docite-page__header-copy"><p className="docite-page__eyebrow">Không gian hỏi đáp</p><div className="docite-page__title-row"><h1 className="docite-page__title">Hỏi đáp tài liệu nội bộ</h1><span className="docite-badge text-xs">RAG có dẫn nguồn</span></div><p className="docite-page__description">Tra cứu trong kho PDF của tổ chức. Bấm số trong câu trả lời để xem đúng đoạn nguồn.</p></div><NewConversationButton onClick={() => onNewChat()} /></div>
+      <div className="docite-chat__layout grid grid-cols-1 gap-5 lg:grid-cols-12"><ConversationHistory sessions={sessions} selectedId={selectedId} onSelect={selectChat} onRename={setRenameTarget} onDelete={setDeleteTarget} className={source ? "lg:!hidden" : "lg:col-span-4 xl:col-span-3"} /><section className={`docite-panel docite-chat__window min-w-0 ${source ? "lg:col-span-7" : "lg:col-span-8 xl:col-span-9"}`} aria-label="Cửa sổ hỏi đáp">
         {error && <div className="docite-notice docite-notice--error" role="alert">{error}</div>}
         <div className="docite-chat__messages space-y-4 overflow-y-auto pr-1">
           {!selected || selected.messages.length === 0 ? (
@@ -138,14 +146,17 @@ export default function ChatPage() {
               <span>Đặt câu hỏi về tài liệu của {session?.tenantName ?? "tổ chức"} để tra cứu có dẫn nguồn.</span>
             </div>
           ) : (
-            selected.messages.map((m: ChatMessage) => <MessageBubble key={m.id} message={m} />)
+            selected.messages.map((m: ChatMessage) => // A new object each time, so choosing the same source again scrolls back to it.
+              <MessageBubble key={m.id} message={m} onCitationClick={(citation) => setSource({ ...citation })} />)
           )}
           {loading && <div className="docite-chat__loading" role="status" aria-live="polite"><span className="docite-chat__loading-dot" aria-hidden="true" /><span>Đang tìm kiếm trong tài liệu PDF và tổng hợp trích dẫn…</span></div>}
           <div ref={messagesEndRef} />
         </div>
         <ChatInput value={input} onChange={setInput} onSubmit={() => void handleSendQuestion(input)} placeholder={`Đặt câu hỏi về tài liệu của ${session?.tenantName ?? "tổ chức"}…`} disabled={loading} />
         <div className="docite-chat__footer"><span className="flex items-start gap-1.5"><Sparkles size={13} aria-hidden="true" /><span>Câu trả lời được lấy từ tài liệu nội bộ của tổ chức.</span></span><Link to="/app/documents">Quản lý kho tài liệu →</Link></div>
-      </section></div>
+      </section>
+        {source?.document_id && <DocumentReader documentId={source.document_id} filename={source.docName} citation={source} onClose={() => setSource(null)} className="lg:col-span-5" />}
+      </div>
       <RenameChatDialog key={renameTarget?.id ?? "rename-chat-dialog"} session={renameTarget} saving={mutationLoading} onSubmit={(title) => void onRename(title)} onCancel={() => setRenameTarget(null)} />
       <ConfirmDialog open={deleteTarget !== null} titleId="delete-chat-title" title="Xóa cuộc trò chuyện này?" confirmLabel="Xóa cuộc trò chuyện" onConfirm={() => void onDelete()} onCancel={() => setDeleteTarget(null)}>
         {deleteTarget && <p>Cuộc trò chuyện <strong>"{deleteTarget.title}"</strong> và toàn bộ tin nhắn sẽ bị xóa. Hành động này không thể hoàn tác.</p>}
