@@ -91,6 +91,8 @@ async def tenant_with_member(client, tenant_ids):
         ("GET", "/v1/documents"),
         ("POST", "/v1/documents"),
         ("GET", f"/v1/documents/{uuid.uuid4()}"),
+        ("GET", f"/v1/documents/{uuid.uuid4()}/chunks"),
+        ("GET", f"/v1/documents/{uuid.uuid4()}/file"),
         ("PATCH", f"/v1/documents/{uuid.uuid4()}"),
         ("DELETE", f"/v1/documents/{uuid.uuid4()}"),
         ("GET", "/v1/chat/sessions"),

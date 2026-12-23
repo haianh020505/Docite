@@ -7,10 +7,13 @@ from typing import Annotated, get_args
 
 from docite_ai.types import DocType
 from fastapi import APIRouter, BackgroundTasks, Form, HTTPException, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import CurrentUser, DbSession, TenantId
 from app.core.config import settings
+from app.models.chunk import Chunk
 from app.models.document import Document
 from app.models.organization import Tenant
 from app.repositories.documents import (
@@ -60,6 +63,17 @@ def _quota(tenant: Tenant) -> dict[str, int]:
         "storage_quota_bytes": tenant.storage_quota_bytes,
         "max_file_bytes": MAX_FILE_BYTES,
     }
+
+
+async def _get_document(
+    session: AsyncSession, tenant_id: uuid.UUID, document_id: uuid.UUID
+) -> Document:
+    document = await session.scalar(
+        select(Document).where(Document.id == document_id, Document.tenant_id == tenant_id)
+    )
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+    return document
 
 
 @router.get("")
@@ -146,12 +160,48 @@ async def upload_document(
 async def get_document(
     document_id: uuid.UUID, tenant_id: TenantId, session: DbSession
 ) -> dict[str, object]:
-    document = await session.scalar(
-        select(Document).where(Document.id == document_id, Document.tenant_id == tenant_id)
+    return _payload(await _get_document(session, tenant_id, document_id))
+
+
+@router.get("/{document_id}/chunks")
+async def list_document_chunks(
+    document_id: uuid.UUID, tenant_id: TenantId, session: DbSession
+) -> dict[str, object]:
+    document = await _get_document(session, tenant_id, document_id)
+    if document.status != "ready":
+        raise HTTPException(status_code=409, detail="Tài liệu chưa sẵn sàng để đọc.")
+    chunks = await session.scalars(
+        select(Chunk)
+        .where(Chunk.tenant_id == tenant_id, Chunk.document_id == document_id)
+        .order_by(Chunk.chunk_index)
     )
-    if document is None:
-        raise HTTPException(status_code=404, detail="Document not found")
-    return _payload(document)
+    return {
+        "items": [
+            {
+                "chunk_index": chunk.chunk_index,
+                "page_number": chunk.page_number,
+                "section_path": chunk.section_path,
+                "content": chunk.content,
+            }
+            for chunk in chunks
+        ]
+    }
+
+
+@router.get("/{document_id}/file")
+async def get_document_file(
+    document_id: uuid.UUID, tenant_id: TenantId, session: DbSession
+) -> FileResponse:
+    document = await _get_document(session, tenant_id, document_id)
+    if not Path(document.storage_path).is_file():
+        raise HTTPException(status_code=404, detail="Document file not found")
+    return FileResponse(
+        document.storage_path,
+        media_type="application/pdf",
+        filename=document.filename,
+        content_disposition_type="inline",
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )
 
 
 @router.patch("/{document_id}")
