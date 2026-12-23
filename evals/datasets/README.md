@@ -16,6 +16,12 @@ They are `path` sources: `build_corpus.py` copies them from the git-ignored `dat
 SHA-256 check, so this tenant builds only where the decks exist. The slides profile needs at least
 two decks of 20+ pages, no stitched document, and 14 answerable / 3 confusable / 3 no-answer questions.
 
+Tenants `eval-t5` (procedures) and `eval-t6` (reports) were the gate for the `procedure` and `report`
+document types; `procedure` was dropped after it (`docs/reports/phase-2b-procedure-report-gate.md`). `"profile": "small"` applies the same size and question-count rules as `slides`.
+Their answerable and confusable questions carry `must_contain`: the strings one top-5 chunk must hold
+to be usable (a value and its row, or a step's key text and its procedure name). `eval-t6` questions
+also carry `column_name`, which must be in the chunk text; the section path does not count.
+
 ## Sources
 
 | document_id | Title | Source | License | Pages | Lang |
@@ -35,6 +41,12 @@ two decks of 20+ pages, no stitched document, and 14 answerable / 3 confusable /
 | t4-d1 | Slides: Unit 1 – First App | local `data/raw/`, not redistributed | Licensed to the project owner | 64 | vi |
 | t4-d2 | Slides: Unit 2 – Xây dựng giao diện ứng dụng | local `data/raw/`, not redistributed | Licensed to the project owner | 48 | vi |
 | t4-d3 | Slides: Unit 3 – Display lists and use Material Design | local `data/raw/`, not redistributed | Licensed to the project owner | 69 | vi |
+| t5-d1 | Quy trình giải quyết TTHC, dự thảo Phụ lục II (Hải Phòng, 2026), `Bước N` steps | [haiphong.gov.vn](https://cdn.haiphong.gov.vn/gov-hpg/6796/tintuc/2026/4/446.-du-thao-phu-luc-ii639126374539719883.pdf) | Administrative document, IP Law Art. 15 | 69 | vi |
+| t5-d2 | Quy trình nội bộ, liên thông lĩnh vực tài chính (Đắk Lắk, 2025), steps in tables | [daklak.gov.vn](https://vpubnd.daklak.gov.vn/CMS/Content/VanBan/2025/THANG%2012/02441_QD-UBND%20PL2.pdf) | Administrative document, IP Law Art. 15 | 58 | vi |
+| t5-d3 | Quy trình kỹ thuật phẫu thuật tiêu hóa (Bộ Y tế), `1. 2. 3.` steps | [kcb.vn](https://kcb.vn/upload/2005611/20210723//Ph%E1%BA%ABu-thu%E1%BA%ADt-ti%C3%AAu-h%C3%B3a-v%C3%A0-Ph%E1%BA%ABu-thu%E1%BA%ADt-n%E1%BB%99i-soi.pdf) | Administrative document, IP Law Art. 15 | 191 | vi |
+| t6-d1 | Biểu quyết toán ngân sách 2025 (Ninh Bình), multi-row column names | [vnportal.vnpt.vn](https://storage-vnportal.vnpt.vn/nbh-ubnd/2449/2026/Vanban/Bi%E1%BB%83u%2048%2050%2051%2052%2053%2058%2059%2061.pdf) | Administrative document, IP Law Art. 15 | 22 | vi |
+| t6-d2 | Rà soát chỉ tiêu KT-XH 2025 (Quảng Ngãi), multi-row column names | [quangngai.gov.vn](https://vanban.quangngai.gov.vn/upload/2007099/20260622/1-1-PL-ra-soat-cac-chi-tieu-KTXH-2025.pdf) | Administrative document, IP Law Art. 15 | 25 | vi |
+| t6-d3 | Báo cáo thường niên 2025 of a listed company, statements without vertical rules | [fireant.vn](https://mobiv2.fireant.vn/News/NewsAttachedFile/1887264) | Public disclosure, copyright its publisher: local eval use only, never redistributed | 83 | vi |
 
 Attribution: World Bank documents © International Bank for Reconstruction and Development / The
 World Bank, licensed under CC BY 3.0 IGO; used unmodified except for page-range stitching.

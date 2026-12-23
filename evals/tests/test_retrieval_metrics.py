@@ -1,5 +1,7 @@
 """Retrieval metric definitions pinned to the spec (section 8)."""
 
+import unicodedata
+
 import pytest
 
 from metrics.retrieval import (
@@ -7,6 +9,7 @@ from metrics.retrieval import (
     Hit,
     Question,
     QuestionResult,
+    contains_all,
     first_relevant_rank,
     summarize,
 )
@@ -82,3 +85,20 @@ def test_summarize_rouge_l():
     ]
     assert summarize(results)["rouge_l_f1"] == pytest.approx(0.75)
     assert summarize(results[2:3])["rouge_l_f1"] is None
+
+
+def test_contains_all_needs_one_text_with_every_string():
+    texts = ["| Mã | Xây dựng |\n| 5 | 1.280,4 |", "xây  dựng khác"]
+    assert contains_all(texts, ("1.280,4", "XÂY DỰNG"))
+    assert contains_all(["xây  \n dựng"], (unicodedata.normalize("NFD", "Xây dựng"),))
+    assert not contains_all(["Xây dựng", "1.280,4"], ("1.280,4", "Xây dựng"))
+
+
+def test_context_completeness_ignores_questions_without_must_contain():
+    truth = (GroundTruth("d1", (1,)),)
+    results = [
+        QuestionResult(question("answerable", truth), (), 1.0, 0, complete=complete)
+        for complete in (True, False, None)
+    ]
+    assert summarize(results)["context_completeness"] == 0.5
+    assert summarize(results[2:])["context_completeness"] is None

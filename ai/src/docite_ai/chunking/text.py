@@ -11,6 +11,14 @@ import pymupdf
 
 from docite_ai.embeddings import embedder
 
+_UPPER = "".join(char for char in map(chr, range(0x1F00)) if char.isupper())
+# "Bước 3: …", "BƯỚC 3.", "Step 3 Sign" or a bare "Bước 3", but not "Bước 3 ở trên …" or
+# "Bước 3.1". Group 1 is the number. Some old PDFs map ư to ƣ (U+01A3).
+STEP_LINE = re.compile(
+    r"(?m)^(?:[^\w\n]|_){0,6}(?i:b[ưƣ]ớc|step)[^\S\n]+(\d+)_*"
+    rf"(?:[^\S\n]*(?:[:)\-–—]|\.(?!\d)|$)|[^\S\n]+[{_UPPER}])"
+)
+
 
 @dataclass(frozen=True)
 class Page:
@@ -25,6 +33,22 @@ class Piece:
     page_number: int
     page_end: int
     section_path: str
+
+
+@dataclass(frozen=True)
+class Table:
+    title: str  # "" if absent
+    unit: str  # unit and period lines, joined with "; "; "" if absent
+    columns: list[str]
+    rows: list[list[str]]
+
+
+@dataclass(frozen=True)
+class Element:
+    page: int
+    level: int  # heading level; 0 for text and tables
+    text: str  # "" for a table
+    table: Table | None = None
 
 
 @cache

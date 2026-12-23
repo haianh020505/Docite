@@ -91,6 +91,7 @@ def test_document_type_columns_accept_only_known_types() -> None:
         # Only these literals pass, so any other value such as "topic" is rejected.
         assert re.findall(r"'(\w+)'", checks[f"ck_documents_{column}"]) == [
             "legal",
+            "report",
             "slides",
             "general",
         ]

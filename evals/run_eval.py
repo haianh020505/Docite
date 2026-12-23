@@ -3,13 +3,18 @@
 Usage (from evals/):
   python run_eval.py --label <label> [--reuse-index] [--limit N] [--with-generation]
                      [--threshold FLOAT] [--tenant TENANT_ID ...] [--general-max-tokens N]
+                     [--table-target-tokens N]
+                     [--doc-type TYPE]
 
 --tenant (repeatable) ingests and scores only those tenants; the default is all of them.
 --general-max-tokens overrides AI_CONFIG.general_max_tokens (at most 448) before ingest.
+--table-target-tokens overrides AI_CONFIG.table_target_tokens (at most 448) before ingest.
+--doc-type forces one document type for every document; the default detects it per document.
 
 Writes reports/<label>.json (config, per-question records, summaries) and reports/<label>.md.
 The Chroma index lives in .work/chroma/<label>/ and is rebuilt unless --reuse-index;
---reuse-index refuses to run unless reports/<label>.json used the same general_max_tokens.
+--reuse-index refuses to run unless reports/<label>.json used the same general_max_tokens,
+table_target_tokens and doc_type.
 """
 
 import argparse
@@ -20,14 +25,17 @@ import shutil
 import sys
 import time
 from pathlib import Path
+from typing import get_args
 
 import fitz
+from docite_ai.types import DocType
 
 from dataset import ROOT, load_manifest, load_questions, pdf_path, validate
 from metrics.retrieval import (
     ANSWERABLE,
     Hit,
     QuestionResult,
+    contains_all,
     first_relevant_rank,
     summarize,
 )
@@ -45,6 +53,7 @@ MAX_CHUNK_TOKENS = 448
 METRICS = [
     ("n_questions", "Questions"),
     ("recall_at_5", "Recall@5"),
+    ("context_completeness", "Context completeness"),
     ("mrr", "MRR"),
     ("wrong_document_rate", "Wrong-document rate"),
     ("wrong_document_rate_confusable", "Wrong-document rate (confusable)"),
@@ -171,23 +180,29 @@ async def _run(
     if args.threshold is not None:
         # retrieve() reads the threshold on every call; recorded in config below.
         AI_CONFIG.no_source_threshold = args.threshold
+    # chunk_document() reads the budgets per call; recorded in config below.
     if args.general_max_tokens is not None:
-        # chunk_document() reads the budget per call; recorded in config below.
         AI_CONFIG.general_max_tokens = args.general_max_tokens
+    if args.table_target_tokens is not None:
+        AI_CONFIG.table_target_tokens = args.table_target_tokens
     if args.reuse_index:
-        # The index keeps chunks of the size it was built with; mixing sizes skews results.
+        # The index keeps the chunks it was built with; mixing chunkings skews results.
         previous = REPORTS_DIR / f"{args.label}.json"
         stored = (
             json.loads(previous.read_text(encoding="utf-8"))["config"]
             if previous.exists()
             else {}
         )
-        if stored.get("general_max_tokens") != AI_CONFIG.general_max_tokens:
-            sys.exit(
-                f"--reuse-index: {previous.name} has general_max_tokens="
-                f"{stored.get('general_max_tokens')}, this run uses "
-                f"{AI_CONFIG.general_max_tokens}; rerun without --reuse-index"
-            )
+        for key, value in {
+            "general_max_tokens": AI_CONFIG.general_max_tokens,
+            "table_target_tokens": AI_CONFIG.table_target_tokens,
+            "doc_type": args.doc_type,
+        }.items():
+            if stored.get(key) != value:
+                sys.exit(
+                    f"--reuse-index: {previous.name} has {key}={stored.get(key)}, "
+                    f"this run uses {value}; rerun without --reuse-index"
+                )
     filenames = {
         d["document_id"]: d["filename"]
         for t in manifest["tenants"]
@@ -217,6 +232,7 @@ async def _run(
                 tenant_id,
                 filenames[document_id],
                 pdf_path(document_id).read_bytes(),
+                doc_type=args.doc_type,
             )
             seconds = time.perf_counter() - started
             ingest_seconds += seconds
@@ -259,13 +275,23 @@ async def _run(
         leaked += await cross_tenant_probe(
             pipeline, question.text, question.tenant_id, document_ids, all_ids
         )
+        complete = None
+        if question.must_contain:
+            truth_ids = {truth.document_id for truth in question.answers}
+            shown = [
+                f"{c.chunk.section_path}\n{c.chunk.text}"
+                for c in chunks[:5]
+                if c.chunk.document_id in truth_ids
+                and contains_all([c.chunk.text], (question.column_name,))
+            ]
+            complete = contains_all(shown, question.must_contain)
         answer_text, rouge, failed = None, None, False
         if args.with_generation and question.kind in ANSWERABLE:
             answer_text, rouge, failed = await _generate(
                 pipeline, question, document_ids
             )
             generation_failed += failed
-        result = QuestionResult(question, hits, latency_ms, leaked, rouge)
+        result = QuestionResult(question, hits, latency_ms, leaked, rouge, complete)
         results.append(result)
         records.append(
             {
@@ -282,6 +308,7 @@ async def _run(
                     for c in chunks
                 ],
                 "first_relevant_rank": first_relevant_rank(hits, question.answers),
+                "complete": complete,
                 "latency_ms": latency_ms,
                 "leaked": leaked,
                 "rouge_l": rouge,
@@ -308,6 +335,7 @@ async def _run(
         "label": args.label,
         "limit": args.limit,
         "with_generation": args.with_generation,
+        "doc_type": args.doc_type,
         **AI_CONFIG.model_dump(mode="json"),
     }
 
@@ -347,14 +375,26 @@ def main() -> None:
         type=int,
         help=f"override AI_CONFIG.general_max_tokens (1..{MAX_CHUNK_TOKENS})",
     )
+    parser.add_argument(
+        "--table-target-tokens",
+        type=int,
+        help=f"override AI_CONFIG.table_target_tokens (1..{MAX_CHUNK_TOKENS})",
+    )
+    parser.add_argument(
+        "--doc-type",
+        choices=get_args(DocType),
+        help="force this type for every document; default auto-detects",
+    )
     args = parser.parse_args()
-    if args.general_max_tokens is not None and not (
-        0 < args.general_max_tokens <= MAX_CHUNK_TOKENS
+    for flag, size in (
+        ("--general-max-tokens", args.general_max_tokens),
+        ("--table-target-tokens", args.table_target_tokens),
     ):
-        sys.exit(
-            f"--general-max-tokens must be 1..{MAX_CHUNK_TOKENS}: a larger chunk plus "
-            "the passage prefix and header overflows e5-small's 512-token input"
-        )
+        if size is not None and not 0 < size <= MAX_CHUNK_TOKENS:
+            sys.exit(
+                f"{flag} must be 1..{MAX_CHUNK_TOKENS}: a larger chunk plus "
+                "the passage prefix and header overflows e5-small's 512-token input"
+            )
 
     manifest = load_manifest(ROOT / "datasets" / "manifest.json")
     unknown = set(args.tenant or ()) - {t["tenant_id"] for t in manifest["tenants"]}

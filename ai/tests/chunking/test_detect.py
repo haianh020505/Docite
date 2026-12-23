@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from docite_ai.chunking.detect import detect_doc_type
+from docite_ai.chunking.detect import detect_doc_type, is_report
 from docite_ai.chunking.text import read_pages
 from tests.chunking.conftest import pdf
 
@@ -32,6 +32,22 @@ def test_landscape_sparse_pages_are_slides():
 
 def test_landscape_dense_pages_are_general():
     assert detect_doc_type(read_pages(pdf(["từ " * 400] * 10, landscape=True))) == "general"
+
+
+def test_numbered_lists_alone_are_general():
+    texts = ["<p>1. Mục đích</p><p>2. Phạm vi</p><p>3. Trách nhiệm</p>"] * 10
+    assert detect_doc_type(read_pages(pdf(texts))) == "general"
+
+
+def test_is_report_at_40_percent():
+    table = "chữ\n\n|a|b|\n|---|---|\n|1|2|"
+
+    def pages(with_table: int) -> list[tuple[int, str]]:
+        return [(n, table if n <= with_table else "") for n in range(1, 11)]
+
+    assert is_report(pages(4))
+    assert not is_report(pages(3))
+    assert not is_report([])
 
 
 def test_empty_document_is_general():

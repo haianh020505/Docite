@@ -242,3 +242,60 @@ def test_document_needs_exactly_one_of_url_path_or_parts(document):
     broken["tenants"][0]["documents"][0] = document
     problems = validate(broken, questions(), PAGES)
     assert any("exactly one of url, path or parts" in p for p in problems)
+
+
+def small_tenant():
+    """A small-profile tenant of three local 25-page PDFs with 14/3/3 questions."""
+    small = {
+        "tenants": [
+            {
+                "tenant_id": "eval-t5",
+                "profile": "small",
+                "documents": [
+                    {
+                        "document_id": f"t5-d{m}",
+                        "path": f"data/raw/p{m}.pdf",
+                        "sha256": "d" * 64,
+                    }
+                    for m in (1, 2, 3)
+                ],
+            }
+        ]
+    }
+    items = [
+        Question(f"t5-{kind}-{i}", "eval-t5", "?", kind, truth, reference, needles)
+        for kind, count, truth, reference, needles in [
+            ("answerable", 14, (GroundTruth("t5-d1", (5,)),), "Đáp.", ("Bước 2",)),
+            ("confusable", 3, (GroundTruth("t5-d2", (5,)),), "Đáp.", ("Bước 3",)),
+            ("no_answer", 3, (), None, ()),
+        ]
+        for i in range(count)
+    ]
+    return small, items, {f"t5-d{m}": 25 for m in (1, 2, 3)}
+
+
+def test_small_profile_uses_slides_rules():
+    assert validate(*small_tenant()) == []
+
+
+def test_small_profile_requires_must_contain():
+    small, items, counts = small_tenant()
+    [problem] = validate(small, replace(items, 0, must_contain=()), counts)
+    assert "t5-answerable-0" in problem and "must_contain" in problem
+
+
+def test_load_questions_reads_must_contain_and_column_name(tmp_path):
+    path = tmp_path / "q.jsonl"
+    line = {
+        "id": "q1",
+        "tenant_id": "eval-t5",
+        "question": "Hỏi?",
+        "kind": "answerable",
+        "answers": [{"document_id": "t5-d1", "pages": [3]}],
+        "reference_answer": "Đáp.",
+        "must_contain": ["1.280,4"],
+        "column_name": "Xây dựng",
+    }
+    path.write_text(json.dumps(line, ensure_ascii=False), encoding="utf-8")
+    [question] = load_questions(path)
+    assert (question.must_contain, question.column_name) == (("1.280,4",), "Xây dựng")

@@ -160,6 +160,8 @@ def test_tenant_flag_limits_ingest_and_questions(tmp_path, monkeypatch):
         threshold=None,
         tenant=["eval-t4"],
         general_max_tokens=None,
+        table_target_tokens=None,
+        doc_type=None,
     )
 
     asyncio.run(run_eval._run(args, manifest, questions, {"t1-d1": 3, "t4-d1": 2}))
@@ -228,6 +230,7 @@ class _Pipeline:  # stands in for docite_ai.pipeline: no model, no Chroma
     def __init__(self, hits=()):
         self.hits = list(hits)
         self.ingested = []  # (filename, general_max_tokens at ingest time)
+        self.doc_types = []
 
     async def ingest_document(
         self, document_id, tenant_id, filename, data, doc_type=None
@@ -235,6 +238,7 @@ class _Pipeline:  # stands in for docite_ai.pipeline: no model, no Chroma
         from docite_ai.config import AI_CONFIG
 
         self.ingested.append((filename, AI_CONFIG.general_max_tokens))
+        self.doc_types.append(doc_type)
         return ["chunk"] * 3, 9, "legal"
 
     async def retrieve(self, text, tenant_id, document_ids):
@@ -242,6 +246,12 @@ class _Pipeline:  # stands in for docite_ai.pipeline: no model, no Chroma
 
     async def list_document_vector_ids(self, tenant_id):
         return set()
+
+
+def _chunk(document_id="t1-d1", text="", section_path="", page_number=1, page_end=1):
+    from docite_ai.types import PageChunk
+
+    return PageChunk(text, document_id, "a.pdf", page_number, 0, page_end, section_path)
 
 
 def _question():
@@ -252,7 +262,7 @@ def _question():
     )
 
 
-def _run_one_document(tmp_path, monkeypatch, pipeline, **overrides):
+def _run_one_document(tmp_path, monkeypatch, pipeline, question=None, **overrides):
     """Run _run on one eval-t1 document with a fake pipeline; return the JSON report."""
     import asyncio
     import json
@@ -262,7 +272,8 @@ def _run_one_document(tmp_path, monkeypatch, pipeline, **overrides):
     from docite_ai.config import AI_CONFIG
 
     # _run sets these on the shared config; monkeypatch restores them after the test.
-    monkeypatch.setattr(AI_CONFIG, "general_max_tokens", AI_CONFIG.general_max_tokens)
+    for key in ("general_max_tokens", "table_target_tokens"):
+        monkeypatch.setattr(AI_CONFIG, key, getattr(AI_CONFIG, key))
     monkeypatch.setattr(docite_ai, "pipeline", pipeline, raising=False)
     monkeypatch.setattr(run_eval, "pdf_path", lambda d: tmp_path / f"{d}.pdf")
     monkeypatch.setattr(run_eval, "REPORTS_DIR", tmp_path / "reports")
@@ -285,10 +296,17 @@ def _run_one_document(tmp_path, monkeypatch, pipeline, **overrides):
         "threshold": None,
         "tenant": None,
         "general_max_tokens": None,
+        "table_target_tokens": None,
+        "doc_type": None,
         **overrides,
     }
     asyncio.run(
-        run_eval._run(SimpleNamespace(**args), manifest, [_question()], {"t1-d1": 9})
+        run_eval._run(
+            SimpleNamespace(**args),
+            manifest,
+            [question or _question()],
+            {"t1-d1": 9},
+        )
     )
     return json.loads((tmp_path / "reports" / "x.json").read_text("utf-8"))
 
@@ -296,10 +314,7 @@ def _run_one_document(tmp_path, monkeypatch, pipeline, **overrides):
 def test_hits_use_page_end(tmp_path, monkeypatch):
     from types import SimpleNamespace
 
-    spanning = SimpleNamespace(
-        chunk=SimpleNamespace(document_id="t1-d1", page_number=3, page_end=5),
-        score=0.9,
-    )
+    spanning = SimpleNamespace(chunk=_chunk(page_number=3, page_end=5), score=0.9)
     report = _run_one_document(tmp_path, monkeypatch, _Pipeline([spanning]))
 
     [record] = report["records"]
@@ -365,3 +380,86 @@ def test_ingest_records_chunk_method(tmp_path, monkeypatch):
     report = _run_one_document(tmp_path, monkeypatch, _Pipeline())
     [record] = report["ingest"]["documents"]
     assert (record["chunk_method"], record["chunks"]) == ("legal", 3)
+
+
+def test_doc_type_flag_reaches_ingest_and_config(tmp_path, monkeypatch):
+    pipeline = _Pipeline()
+    report = _run_one_document(tmp_path, monkeypatch, pipeline, doc_type="general")
+    assert pipeline.doc_types == ["general"]
+    assert report["config"]["doc_type"] == "general"
+
+
+def test_complete_uses_section_path_and_top_5_of_the_right_document(
+    tmp_path, monkeypatch
+):
+    import dataclasses
+    from types import SimpleNamespace
+
+    question = dataclasses.replace(_question(), must_contain=("Hoàn tiền", "gọi khách"))
+    whole = _chunk(text="Bước 4: Gọi khách", section_path="Hoàn tiền › Bước 4")
+    other = _chunk("t2-d1", "Gọi khách", "Hoàn tiền")
+    filler = _chunk(text="Gọi khách")  # the text alone lacks the procedure name
+
+    def complete(*chunks, **overrides):
+        hits = [SimpleNamespace(chunk=chunk, score=0.9) for chunk in chunks]
+        report = _run_one_document(
+            tmp_path, monkeypatch, _Pipeline(hits), **{"question": question} | overrides
+        )
+        [record] = report["records"]
+        return record["complete"], report["summary"]["overall"]["context_completeness"]
+
+    assert complete(*[filler] * 4, whole) == (True, 1.0)
+    assert complete(*[filler] * 5, whole) == (False, 0.0)  # sixth hit
+    assert complete(other) == (False, 0.0)  # another document
+    assert complete(whole, question=None) == (None, None)  # no must_contain
+
+    # A heading that says "Quyết toán" does not name the column of a value.
+    column = dataclasses.replace(
+        _question(), must_contain=("3.876", "Quyết toán"), column_name="Quyết toán"
+    )
+    unnamed = _chunk(text="| Thu | 3.876 |", section_path="Quyết toán 2025")
+    named = _chunk(text="| Mục | Quyết toán |\n| Thu | 3.876 |")
+    assert complete(unnamed, question=column) == (False, 0.0)
+    assert complete(unnamed, named, question=column) == (True, 1.0)
+
+
+def test_reuse_index_refuses_another_doc_type(tmp_path, monkeypatch):
+    import pytest
+
+    _run_one_document(tmp_path, monkeypatch, _Pipeline(), doc_type="general")
+    with pytest.raises(SystemExit, match="doc_type"):
+        _run_one_document(tmp_path, monkeypatch, _Pipeline(), reuse_index=True)
+    pipeline = _Pipeline()
+    _run_one_document(
+        tmp_path, monkeypatch, pipeline, reuse_index=True, doc_type="general"
+    )
+    assert pipeline.doc_types == ["general"]
+
+
+def test_table_target_flag_reaches_config_and_guards_reuse(tmp_path, monkeypatch):
+    import sys
+
+    import pytest
+
+    report = _run_one_document(
+        tmp_path, monkeypatch, _Pipeline(), table_target_tokens=128
+    )
+    assert report["config"]["table_target_tokens"] == 128
+    with pytest.raises(SystemExit, match="table_target_tokens"):
+        _run_one_document(
+            tmp_path,
+            monkeypatch,
+            _Pipeline(),
+            reuse_index=True,
+            table_target_tokens=448,
+        )
+
+    monkeypatch.setattr(
+        sys, "argv", ["run_eval.py", "--label", "x", "--table-target-tokens", "512"]
+    )
+    # Without the check main() would go on to a real run; stop it before that.
+    monkeypatch.setattr(
+        run_eval, "load_manifest", lambda path: pytest.fail("512 was accepted")
+    )
+    with pytest.raises(SystemExit, match="--table-target-tokens must be 1..448"):
+        run_eval.main()

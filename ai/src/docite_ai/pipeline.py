@@ -13,6 +13,10 @@ from docite_ai.types import Answer, Citation, DocType, PageChunk, RetrievedChunk
 from docite_ai.vectorstore import ChromaVectorStore
 
 # e5 models are trained with these prefixes; stored chunk text stays unprefixed.
+# Both sides are embedded in lowercase, because e5-small scores ALL-CAPS headings and table
+# labels lower against a normal-case question (docs/reports/phase-2b-procedure-report-chunking.md).
+# shortcut: chunk budgets count original-case tokens, so a rare chunk passes 512 in lowercase and
+# its tail is not embedded (2 of 9,067 in the eval); count lowercase if that share grows.
 QUERY_PREFIX = "query: "
 PASSAGE_PREFIX = "passage: "
 # FastEmbed's default batch (256) of ~500-token passages asks ONNX for a ~3 GB attention
@@ -57,7 +61,8 @@ async def ingest_document(
 
     def embed() -> list:
         passages = [
-            PASSAGE_PREFIX + build_header(title, c.section_path) + "\n" + c.text for c in chunks
+            PASSAGE_PREFIX + f"{build_header(title, c.section_path)}\n{c.text}".lower()
+            for c in chunks
         ]
         return list(_embedder.embed(passages, batch_size=EMBED_BATCH_SIZE))
 
@@ -88,7 +93,7 @@ async def retrieve(question: str, tenant_id: str, document_ids: list[str]) -> li
     """Return the tenant's chunks above the relevance threshold, best first."""
     if not document_ids:
         return []
-    query_embedding = next(_embedder.embed([QUERY_PREFIX + question])).tolist()
+    query_embedding = next(_embedder.embed([QUERY_PREFIX + question.lower()])).tolist()
     retrieved = await _vector_store.search(
         query_embedding, tenant_id, AI_CONFIG.top_k_dense, document_ids
     )
@@ -104,8 +109,9 @@ async def answer_question(question: str, tenant_id: str, document_ids: list[str]
         return _refusal()
 
     context = "\n\n".join(
-        f"[{item.chunk.filename}, trang {item.chunk.page_number}]\n{item.chunk.text}"
-        for item in retrieved[: AI_CONFIG.top_k_rerank]
+        f"[{', '.join(filter(None, [chunk.filename, chunk.section_path]))}, "
+        f"trang {chunk.page_number}]\n{chunk.text}"
+        for chunk in (item.chunk for item in retrieved[: AI_CONFIG.top_k_rerank])
     )
     client = AsyncGroq()
     response = await client.chat.completions.create(

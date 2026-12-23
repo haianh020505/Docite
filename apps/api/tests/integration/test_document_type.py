@@ -127,6 +127,36 @@ async def test_upload_passes_override_to_worker(context, monkeypatch):  # noqa: 
     assert (await load(factory, document_id)).chunk_method == "legal"
 
 
+async def test_upload_and_patch_accept_report(context, monkeypatch, scheduled):  # noqa: F811
+    client, factory, headers, tenant_id, _ = context
+
+    async def skip(*args):
+        pass
+
+    monkeypatch.setattr(documents_api, "ingest_document", skip)
+
+    response = await client.post(
+        "/v1/documents", headers=headers, data={"doc_type": "report"}, files=pdf()
+    )
+    assert response.status_code == 201, response.text
+    assert (await load(factory, uuid.UUID(response.json()["id"]))).doc_type == "report"
+
+    document_id = await ready_document(client, factory, headers, tenant_id)
+    response = await client.patch(
+        f"/v1/documents/{document_id}", headers=headers, json={"doc_type": "report"}
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["doc_type"] == "report"
+    assert len(scheduled) == 1
+
+    # Automatic detection stores its result in chunk_method, under the same constraint.
+    async with factory() as session:
+        await session.execute(
+            update(Document).where(Document.id == document_id).values(chunk_method="report")
+        )
+        await session.commit()
+
+
 async def test_patch_requires_admin(context, scheduled):  # noqa: F811
     client, factory, headers, tenant_id, _ = context
     document_id = await ready_document(client, factory, headers, tenant_id)

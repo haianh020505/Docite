@@ -1,6 +1,6 @@
 export type Role = "admin" | "member";
 export type DocStatus = "Processing" | "Ready" | "Failed";
-export type DocType = "legal" | "slides" | "general";
+export type DocType = "legal" | "report" | "slides" | "general";
 
 export interface Session {
   user_id: string;

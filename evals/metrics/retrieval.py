@@ -5,6 +5,7 @@ have no ground truth and should be refused.
 """
 
 import math
+import unicodedata
 from dataclasses import dataclass
 
 ANSWERABLE = ("answerable", "confusable")
@@ -31,6 +32,11 @@ class Question:
     kind: str
     answers: tuple[GroundTruth, ...]
     reference_answer: str | None = None
+    # Strings one retrieved chunk must show together to be usable on its own.
+    must_contain: tuple[str, ...] = ()
+    # Name of the value's table column: must stand in the chunk text, since a section
+    # path often holds the same word ("Quyết toán ngân sách 2025").
+    column_name: str = ""
 
 
 @dataclass(frozen=True)
@@ -40,6 +46,7 @@ class QuestionResult:
     latency_ms: float
     leaked: int
     rouge_l: float | None = None
+    complete: bool | None = None  # None: the question has no must_contain
 
 
 def first_relevant_rank(hits, answers) -> int | None:
@@ -51,6 +58,16 @@ def first_relevant_rank(hits, answers) -> int | None:
             ):
                 return rank
     return None
+
+
+def _folded(text: str) -> str:
+    return " ".join(unicodedata.normalize("NFC", text).casefold().split())
+
+
+def contains_all(texts: list[str], needles: tuple[str, ...]) -> bool:
+    """True if one text holds every needle, ignoring case and repeated whitespace."""
+    folded = [_folded(needle) for needle in needles]
+    return any(all(n in text for n in folded) for text in map(_folded, texts))
 
 
 def _share(flags: list[bool]) -> float | None:
@@ -86,6 +103,9 @@ def summarize(results: list[QuestionResult]) -> dict[str, float | int | None]:
     return {
         "n_questions": len(results),
         "recall_at_5": _share([rank is not None and rank <= 5 for rank in ranks]),
+        "context_completeness": _share(
+            [r.complete for r in answerable if r.complete is not None]
+        ),
         "mrr": _mean([1 / rank if rank else 0.0 for rank in ranks]),
         "wrong_document_rate": _share([_wrong_top1(r) for r in answerable]),
         "wrong_document_rate_confusable": _share([_wrong_top1(r) for r in confusable]),

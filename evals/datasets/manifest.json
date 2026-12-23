@@ -170,6 +170,66 @@
           "language": "vi"
         }
       ]
+    },
+    {
+      "tenant_id": "eval-t5",
+      "profile": "small",
+      "documents": [
+        {
+          "document_id": "t5-d1",
+          "filename": "quy-trinh-giai-quyet-tthc.pdf",
+          "url": "https://cdn.haiphong.gov.vn/gov-hpg/6796/tintuc/2026/4/446.-du-thao-phu-luc-ii639126374539719883.pdf",
+          "license": "Vietnamese administrative document (not protected, IP Law Art. 15)",
+          "sha256": "91949db2cdf07a0243d1e1e4e7186a4f05d0707d3c05d8eb26bd1ee47c9f5ae0",
+          "language": "vi"
+        },
+        {
+          "document_id": "t5-d2",
+          "filename": "quy-trinh-noi-bo-lien-thong-tai-chinh.pdf",
+          "url": "https://vpubnd.daklak.gov.vn/CMS/Content/VanBan/2025/THANG%2012/02441_QD-UBND%20PL2.pdf",
+          "license": "Vietnamese administrative document (not protected, IP Law Art. 15)",
+          "sha256": "6a149f0a1e54f8dd6a2b05a4d2723d6ddd31e25179652a1dc3b6551f22348ad9",
+          "language": "vi"
+        },
+        {
+          "document_id": "t5-d3",
+          "filename": "quy-trinh-ky-thuat-phau-thuat-tieu-hoa.pdf",
+          "url": "https://kcb.vn/upload/2005611/20210723//Ph%E1%BA%ABu-thu%E1%BA%ADt-ti%C3%AAu-h%C3%B3a-v%C3%A0-Ph%E1%BA%ABu-thu%E1%BA%ADt-n%E1%BB%99i-soi.pdf",
+          "license": "Vietnamese administrative document (not protected, IP Law Art. 15)",
+          "sha256": "b36baf6dd0aec90bbf64e100eb5605c5e2fcb986f8141099bb08cd6c5172d2c9",
+          "language": "vi"
+        }
+      ]
+    },
+    {
+      "tenant_id": "eval-t6",
+      "profile": "small",
+      "documents": [
+        {
+          "document_id": "t6-d1",
+          "filename": "quyet-toan-ngan-sach-2025.pdf",
+          "url": "https://storage-vnportal.vnpt.vn/nbh-ubnd/2449/2026/Vanban/Bi%E1%BB%83u%2048%2050%2051%2052%2053%2058%2059%2061.pdf",
+          "license": "Vietnamese administrative document (not protected, IP Law Art. 15)",
+          "sha256": "6fcdc090253ee1100f7bb5657ed0f7db5dfcbce41a6161ec14f332140c82e353",
+          "language": "vi"
+        },
+        {
+          "document_id": "t6-d2",
+          "filename": "chi-tieu-kinh-te-xa-hoi-2025.pdf",
+          "url": "https://vanban.quangngai.gov.vn/upload/2007099/20260622/1-1-PL-ra-soat-cac-chi-tieu-KTXH-2025.pdf",
+          "license": "Vietnamese administrative document (not protected, IP Law Art. 15)",
+          "sha256": "5b57e2a5e97958aff2995ba15a38be013e32a96aa5bae84ee5369a57a1a1935e",
+          "language": "vi"
+        },
+        {
+          "document_id": "t6-d3",
+          "filename": "bao-cao-thuong-nien-2025.pdf",
+          "url": "https://mobiv2.fireant.vn/News/NewsAttachedFile/1887264",
+          "license": "public disclosure by a listed company; copyright its publisher; local eval use, not redistributed",
+          "sha256": "d1b0d972c83df12274dcbda9d8fd6ae1b1dfb4008894c2fc99d40d049a0528e9",
+          "language": "vi"
+        }
+      ]
     }
   ]
 }

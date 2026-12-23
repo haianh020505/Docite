@@ -3,13 +3,13 @@
 import re
 import unicodedata
 from bisect import bisect_right
-from collections.abc import Iterator
+from collections.abc import Callable, Iterable, Iterator
 from itertools import accumulate, pairwise
 
 import pymupdf
 import pymupdf4llm
 
-from docite_ai.chunking.text import Piece, count_tokens, truncate_to_tokens
+from docite_ai.chunking.text import Element, Piece, count_tokens, truncate_to_tokens
 
 # Coarsest first: line break, sentence end, any whitespace. Each cut falls just after the match.
 BOUNDARIES = [re.compile(r"\n"), re.compile(r"(?<=[.!?…])\s+"), re.compile(r"\s+")]
@@ -85,12 +85,18 @@ def markdown_pages(file_bytes: bytes) -> list[tuple[int, str]]:
     ]
 
 
-def _blocks(markdown: str) -> Iterator[tuple[int, str]]:
+def plain(line: str) -> str:
+    """Return a markdown line without heading marks and pymupdf4llm markup."""
+    heading = HEADING.match(line)
+    return MARKUP.sub("", (heading[2] if heading else line).replace("<br>", " ")).strip()
+
+
+def blocks(markdown: str) -> Iterator[tuple[int, str]]:
     """Yield (heading level, or 0 for a body block, text without markdown markers)."""
     lines: list[str] = []
     for line in [*markdown.splitlines(), ""]:
         heading = HEADING.match(line)
-        text = MARKUP.sub("", (heading[2] if heading else line).replace("<br>", " ")).strip()
+        text = plain(line)
         if heading or not text:
             if lines:
                 yield 0, "\n".join(lines)
@@ -101,34 +107,62 @@ def _blocks(markdown: str) -> Iterator[tuple[int, str]]:
             lines.append(text)
 
 
-def chunk_general(md_pages: list[tuple[int, str]], max_tokens: int) -> list[Piece]:
-    """Start a chunk at every heading and pack the blocks under it up to max_tokens."""
+def join_path(headings: list[tuple[int, str]]) -> str:
+    return " › ".join(heading for _, heading in headings)
+
+
+def pack_elements(
+    elements: Iterable[Element],
+    max_tokens: int,
+    on_table: Callable[[Element, str], list[Piece]] | None = None,
+) -> list[Piece]:
+    """Start a chunk at every heading and pack the blocks under it up to max_tokens.
+
+    on_table chunks a table under its section path.
+    """
     pieces: list[Piece] = []
     headings: list[tuple[int, str]] = []  # enclosing (level, text), outer → inner
     draft: list[tuple[int, str, bool]] = []  # (page, text, is body) of the chunk being built
 
     def flush() -> None:
-        path = " › ".join(heading for _, heading in headings)
         units = [(page, unit) for page, unit, _ in draft]
         for part, first, last in split_units(units, "\n\n", max_tokens):
-            pieces.append(Piece(part, first, last, path))
+            pieces.append(Piece(part, first, last, join_path(headings)))
         draft.clear()
 
-    for page, markdown in md_pages:
-        for level, text in _blocks(markdown):
-            has_body = any(is_body for *_, is_body in draft)
-            if level:
-                # A heading with no body yet stays in the draft and joins the next chunk.
-                if has_body:
-                    flush()
-                while headings and headings[-1][0] >= level:
-                    headings.pop()
-                headings.append((level, text))
-            elif has_body:
-                candidate = "\n\n".join([*(unit for _, unit, _ in draft), text])
-                if count_tokens(candidate) > max_tokens:
-                    flush()
-            draft.append((page, text, not level))
+    for element in elements:
+        page, level, text = element.page, element.level, element.text
+        has_body = any(is_body for *_, is_body in draft)
+        if element.table:
+            if has_body:
+                flush()
+            # Headings directly above a table live on in its section path; one that a later
+            # heading of the same level pushed out joins the next chunk instead.
+            draft[:] = [unit for unit in draft if unit[1] not in (text for _, text in headings)]
+            pieces += on_table(element, join_path(headings))
+            continue
+        if level:
+            # A heading with no body yet stays in the draft and joins the next chunk.
+            if has_body:
+                flush()
+            while headings and headings[-1][0] >= level:
+                headings.pop()
+            headings.append((level, text))
+        elif has_body:
+            candidate = "\n\n".join([*(unit for _, unit, _ in draft), text])
+            if count_tokens(candidate) > max_tokens:
+                flush()
+        draft.append((page, text, not level))
     if draft:
         flush()
     return pieces
+
+
+def chunk_general(md_pages: list[tuple[int, str]], max_tokens: int) -> list[Piece]:
+    """Start a chunk at every heading; a table is a text block like any other."""
+    elements = (
+        Element(page, level, text)
+        for page, markdown in md_pages
+        for level, text in blocks(markdown)
+    )
+    return pack_elements(elements, max_tokens)

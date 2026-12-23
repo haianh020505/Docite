@@ -2,9 +2,10 @@
 
 from pathlib import Path
 
-from docite_ai.chunking.detect import detect_doc_type
+from docite_ai.chunking.detect import detect_doc_type, is_report
 from docite_ai.chunking.general import chunk_general, markdown_pages
 from docite_ai.chunking.legal import chunk_legal
+from docite_ai.chunking.report import chunk_report
 from docite_ai.chunking.slides import chunk_slides
 from docite_ai.chunking.text import Piece, count_tokens, read_pages, truncate_to_tokens
 from docite_ai.config import AI_CONFIG
@@ -25,7 +26,15 @@ def chunk_document(
     elif applied == "slides":
         pieces = chunk_slides(pages, AI_CONFIG.slides_max_tokens)
     else:
-        pieces = chunk_general(markdown_pages(file_bytes), AI_CONFIG.general_max_tokens)
+        md_pages = markdown_pages(file_bytes)
+        if doc_type is None and is_report(md_pages):
+            applied = "report"
+        if applied == "report":
+            pieces = chunk_report(
+                md_pages, AI_CONFIG.general_max_tokens, AI_CONFIG.table_target_tokens
+            )
+        else:
+            pieces = chunk_general(md_pages, AI_CONFIG.general_max_tokens)
     # PDF metadata titles are unreliable (decks often say "Presentation"); the filename is not.
     title = Path(filename).stem.replace("_", " ").replace("-", " ")
     return pieces, len(pages), applied, title

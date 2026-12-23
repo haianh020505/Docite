@@ -2,7 +2,7 @@ import numpy as np
 import pymupdf
 import pytest
 
-from docite_ai import pipeline
+from docite_ai import chunking, pipeline
 from docite_ai.chunking import build_header, chunk_document
 from docite_ai.chunking.text import _tokenizer, count_tokens, truncate_to_tokens
 from docite_ai.config import AI_CONFIG
@@ -59,6 +59,40 @@ def test_auto_detects_when_no_override():
     ]
 
 
+@pytest.fixture
+def parses(monkeypatch) -> list[bytes]:
+    """Replace the slow markdown parser with a page that is a table; record its calls."""
+    calls = []
+
+    def markdown_pages(file_bytes: bytes) -> list[tuple[int, str]]:
+        calls.append(file_bytes)
+        return [(1, "# Kết quả\n\n|Mã|Giá|\n|---|---|\n|5|20|")]
+
+    monkeypatch.setattr(chunking, "markdown_pages", markdown_pages)
+    return calls
+
+
+def test_auto_detects_report_and_dispatches(parses):
+    pieces, _, applied, _ = chunk_document(pdf(["Nội dung"]), "a.pdf", None)
+    assert applied == "report"
+    assert [(p.text, p.section_path) for p in pieces] == [("| Mã | Giá |\n| 5 | 20 |", "Kết quả")]
+
+
+def test_markdown_is_parsed_at_most_once(parses):
+    chunk_document(pdf(["Nội dung"]), "a.pdf", None)
+    assert len(parses) == 1
+
+
+def test_legal_document_never_parses_markdown(parses):
+    chunk_document(LEGAL, "a.pdf", None)
+    assert parses == []
+
+
+def test_forced_general_ignores_tables(parses):
+    pieces, _, applied, _ = chunk_document(pdf(["Nội dung"]), "a.pdf", "general")
+    assert applied == "general" and pieces[0].text.startswith("Kết quả\n\n|Mã|Giá|")
+
+
 def test_title_is_filename_stem():
     document = pymupdf.open(stream=pdf(["Nội dung"]), filetype="pdf")
     document.set_metadata({"title": "Presentation"})
@@ -93,6 +127,19 @@ def test_header_too_long_even_with_innermost_level_is_truncated():
     assert 0 < count_tokens(long_inner) <= 48 and long_inner.startswith("Quy chế › Điều 5.")
 
 
+async def test_table_chunks_fit_512(monkeypatch, recorder):
+    rows = "\n".join(f"|{n}|Nhân viên kiểm tra hồ sơ số {n}|" for n in range(80))
+    markdown = f"# Kết quả {'hoàn tiền ' * 40}\n\n|Mã|Việc|\n|---|---|\n{rows}"
+    monkeypatch.setattr(chunking, "markdown_pages", lambda _: [(1, markdown)])
+
+    chunks, _, _ = await pipeline.ingest_document(
+        "d1", "tenant-a", "a.pdf", pdf(["Nội dung"]), "report"
+    )
+
+    assert max(count_tokens(c.text) for c in chunks if c.text.startswith("| Mã")) > 430
+    assert all(len(_tokenizer().encode(text).ids) <= 512 for text in recorder.texts)
+
+
 async def test_embedded_input_fits_512_with_worst_case_header(monkeypatch, recorder):
     title = "Quy chế đào tạo " * 75
     path = " › ".join(["Chương II TỔ CHỨC ĐÀO TẠO " * 16, "Điều 5. Đăng ký học phần " * 16])
@@ -111,13 +158,13 @@ async def test_ingest_embeds_header_but_stores_plain_text(recorder):
     chunks, _, _ = await pipeline.ingest_document("d1", "tenant-a", "Quy_che.pdf", LEGAL)
 
     assert recorder.texts[0].startswith(
-        "passage: Quy che › Chương I QUY ĐỊNH CHUNG › Điều 1. Phạm vi điều chỉnh\n"
+        "passage: quy che › chương i quy định chung › điều 1. phạm vi điều chỉnh\n"
     )
     assert recorder.texts == [
-        f"passage: {build_header('Quy che', c.section_path)}\n{c.text}" for c in chunks
+        f"passage: {build_header('Quy che', c.section_path)}\n{c.text}".lower() for c in chunks
     ]
     assert chunks[0].text.startswith("Chương I")
-    assert all("passage:" not in c.text and "Quy che" not in c.text for c in chunks)
+    assert all("passage:" not in c.text and "quy che" not in c.text.lower() for c in chunks)
     assert [c.text for c in recorder.chunks] == [c.text for c in chunks]
     # FastEmbed's default batch of 256 long passages exhausts memory (~3 GB) on real PDFs.
     assert recorder.batch_sizes == [pipeline.EMBED_BATCH_SIZE] and pipeline.EMBED_BATCH_SIZE <= 16

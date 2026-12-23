@@ -9,7 +9,7 @@ from docite_ai.chunking.text import Page, Piece
 # Unquoted only: a quoted “Điều N. inside an amendment item is content, not a boundary.
 # A bare "Điều N." line is a cross-reference wrapped onto its own line, so a title must follow.
 ARTICLE = re.compile(
-    r"\s*(?:Điều\s+\d+[a-zđ]?\s*\.\s*\S|\d+\.\s+(?:Sửa đổi|Bổ sung|Bãi bỏ|Thay thế))"
+    r"\s*(?:(?:Điều|ĐIỀU)\s+\d+[a-zđ]?\s*[.:]\s*\S|\d+\.\s+(?:Sửa đổi|Bổ sung|Bãi bỏ|Thay thế))"
 )
 HEADING = re.compile(
     r"\s*(?:(?P<chapter>Chương|CHƯƠNG)\s+[IVXLC\d]+|(?:Mục|MỤC)\s+\d+)(?P<rest>.*)"

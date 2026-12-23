@@ -1,5 +1,6 @@
 """answer_question searches only the documents the API marks as ready."""
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -85,18 +86,18 @@ async def test_retrieve_without_documents_skips_embedding(monkeypatch) -> None:
 
 
 @pytest.mark.asyncio
-async def test_retrieve_embeds_query_with_prefix(monkeypatch) -> None:
+async def test_retrieve_embeds_lowercase_query_with_prefix(monkeypatch) -> None:
     embedder = RecordingEmbedder()
     monkeypatch.setattr(pipeline, "_embedder", embedder)
     monkeypatch.setattr(pipeline, "_vector_store", RecordingStore())
 
-    await pipeline.retrieve("Câu hỏi?", "tenant-a", ["d1"])
+    await pipeline.retrieve("BÁO CÁO HACCP?", "tenant-a", ["d1"])
 
-    assert embedder.calls == [["query: Câu hỏi?"]]
+    assert embedder.calls == [["query: báo cáo haccp?"]]
 
 
 @pytest.mark.asyncio
-async def test_ingest_embeds_passages_with_prefix_and_stores_plain_text(monkeypatch) -> None:
+async def test_ingest_embeds_lowercase_passages_and_stores_plain_text(monkeypatch) -> None:
     class UpsertStore:
         def __init__(self) -> None:
             self.chunks: list[PageChunk] = []
@@ -105,16 +106,48 @@ async def test_ingest_embeds_passages_with_prefix_and_stores_plain_text(monkeypa
             self.chunks = list(chunks)
 
     embedder, store = RecordingEmbedder(), UpsertStore()
-    chunks = [PageChunk("a", "d1", "a.pdf", 1, 0), PageChunk("b", "d1", "a.pdf", 1, 1)]
+    chunks = [PageChunk("ĐƠN VỊ", "d1", "a.pdf", 1, 0), PageChunk("b", "d1", "a.pdf", 1, 1)]
     monkeypatch.setattr(pipeline, "_embedder", embedder)
     monkeypatch.setattr(pipeline, "_vector_store", store)
     monkeypatch.setattr(pipeline, "_extract_chunks", lambda *args: (chunks, 1, "general", "A"))
 
     await pipeline.ingest_document("d1", "tenant-a", "a.pdf", b"%PDF")
 
-    assert embedder.calls == [["passage: A\na", "passage: A\nb"]]
-    assert [c.text for c in store.chunks] == ["a", "b"]
+    assert embedder.calls == [["passage: a\nđơn vị", "passage: a\nb"]]
+    assert [c.text for c in store.chunks] == ["ĐƠN VỊ", "b"]
 
 
 def test_vector_store_uses_v2_collection() -> None:
     assert pipeline._vector_store.collection.name == "docite_chunks_v2"
+
+
+@pytest.mark.asyncio
+async def test_context_shows_section_path(monkeypatch) -> None:
+    import groq
+
+    sent: list[dict[str, str]] = []
+
+    class FakeGroq:
+        def __init__(self) -> None:
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.create))
+
+        async def create(self, messages: list[dict[str, str]], **_: Any) -> Any:
+            sent.extend(messages)
+            return SimpleNamespace(
+                choices=[SimpleNamespace(message=SimpleNamespace(content="Trả lời"))]
+            )
+
+    path = "Quy trình hoàn tiền › Bước 4–7"
+    hits = [
+        RetrievedChunk(PageChunk("bốn", "d1", "a.pdf", 1, 0, 1, path), 0.9),
+        RetrievedChunk(PageChunk("hai", "d2", "b.pdf", 2, 0), 0.9),
+    ]
+    monkeypatch.setattr(groq, "AsyncGroq", FakeGroq)
+    monkeypatch.setattr(pipeline, "_embedder", RecordingEmbedder())
+    monkeypatch.setattr(pipeline, "_vector_store", RecordingStore(hits))
+
+    await pipeline.answer_question("Câu hỏi?", "tenant-a", ["d1", "d2"])
+
+    context = sent[-1]["content"]
+    assert f"[a.pdf, {path}, trang 1]\nbốn" in context
+    assert "[b.pdf, trang 2]\nhai" in context

@@ -16,6 +16,7 @@ const PAGE_SIZE = 5;
 
 const DOC_TYPE_LABELS: Record<DocType, string> = {
   legal: "Văn bản pháp quy / quy chế / hợp đồng",
+  report: "Báo cáo / tài liệu nhiều bảng",
   slides: "Slide trình chiếu",
   general: "Khác",
 };

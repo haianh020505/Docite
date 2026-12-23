@@ -14,6 +14,7 @@ class AIConfig(BaseModel):
     # Budgets in e5-small tokens, read at call time so the eval can override them.
     legal_max_tokens: int = 448
     slides_max_tokens: int = 448
+    table_target_tokens: int = 448  # table rows per chunk in report
     general_max_tokens: int = 256  # Phase 2 eval: t1–t3 Recall@5 0.948 at 256, 0.906 at 448
     # passage: + header + "\n" + a 448-token chunk + special tokens stays within e5's 512.
     header_max_tokens: int = 48
@@ -28,7 +29,7 @@ class AIConfig(BaseModel):
     # for re-ingest, so a collection bump alone leaves old documents without vectors.
     chroma_collection: str = "docite_chunks_v2"
     # Stored on documents.chunker_version; outdated documents are re-ingested.
-    chunker_version: int = 2
+    chunker_version: int = 3
     generation_model: str = Field(
         default_factory=lambda: os.getenv("GROQ_MODEL", "openai/gpt-oss-120b")
     )
