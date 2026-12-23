@@ -36,7 +36,8 @@ export default function DocumentReader({ documentId, filename, citation, onClose
       .then((items) => { if (active) setLoaded({ id: documentId, chunks: items, error: null }); })
       .catch((error) => { if (active) setLoaded({ id: documentId, chunks: [], error: errorText(error, "Tài liệu đã bị xoá") }); });
     return () => { active = false; };
-  }, [documentId]);
+    // Every click on a source reloads: the document may have been re-chunked, deleted or failed to load.
+  }, [documentId, citation]);
 
   useEffect(() => {
     let lastOutside = document.activeElement;

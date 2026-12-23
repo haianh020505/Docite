@@ -31,6 +31,21 @@ async def list_ready_document_ids(session: AsyncSession, tenant_id: uuid.UUID) -
     return [str(document_id) for document_id in result]
 
 
+async def lock_existing_document_ids(
+    session: AsyncSession, tenant_id: uuid.UUID, document_ids: list[str]
+) -> set[str]:
+    """Those of document_ids that still exist, locked against deletion until the caller commits."""
+    result = await session.scalars(
+        select(Document.id)
+        .where(
+            Document.tenant_id == tenant_id,
+            Document.id.in_([uuid.UUID(document_id) for document_id in document_ids]),
+        )
+        .with_for_update(read=True)
+    )
+    return {str(document_id) for document_id in result}
+
+
 async def redact_document_citations(
     session: AsyncSession, tenant_id: uuid.UUID, document_id: uuid.UUID
 ) -> int:

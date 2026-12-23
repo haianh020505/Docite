@@ -14,6 +14,7 @@ from docite_ai.citations import number_citations
         ("A [[2,2]].", "A [[1]].", [1]),
         ("A [[0]] B [[6]].", "A B.", []),
         ("A [[9, 2]].", "A [[1]].", [1]),
+        ("A 【[2]】. B 【3】.", "A [[1]]. B [[2]].", [1, 2]),
         ("Không có số.", "Không có số.", []),
     ],
 )

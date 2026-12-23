@@ -1,11 +1,14 @@
 """Reading a document: stored text, original PDF and the citations that point into them."""
 
+import asyncio
 import uuid
 from pathlib import Path
 
 import pytest
 from docite_ai import pipeline
 from docite_ai.types import Answer, Citation
+
+from app.repositories.documents import lock_existing_document_ids
 
 from .test_document_type import member_headers, outsider, ready_document  # noqa: F401
 from .test_ingestion_lifecycle import context, load, upload  # noqa: F401
@@ -78,10 +81,11 @@ async def test_other_tenant_gets_404(context, outsider, path):  # noqa: F811
 
 
 async def test_chat_citation_payload(context, monkeypatch):  # noqa: F811
-    client, _, headers, _, _ = context
+    client, factory, headers, tenant_id, _ = context
+    document_id = str(await ready_document(client, factory, headers, tenant_id))
 
     async def answer_question(*_args):
-        return Answer("Có [[1]].", [Citation("d", "a.pdf", 3, "đoạn", 7, "Mục 1")])
+        return Answer("Có [[1]].", [Citation(document_id, "a.pdf", 3, "đoạn", 7, "Mục 1")])
 
     monkeypatch.setattr(pipeline, "answer_question", answer_question)
     session_id = (await client.post("/v1/chat/sessions", headers=headers)).json()["id"]
@@ -91,7 +95,7 @@ async def test_chat_citation_payload(context, monkeypatch):  # noqa: F811
     listed = await client.get(url, headers=headers)
 
     citation = {
-        "document_id": "d",
+        "document_id": document_id,
         "filename": "a.pdf",
         "page_number": 3,
         "excerpt": "đoạn",
@@ -101,3 +105,44 @@ async def test_chat_citation_payload(context, monkeypatch):  # noqa: F811
     assert sent.status_code == 200, sent.text
     assert sent.json()["citations"] == [citation]
     assert listed.json()["items"][-1]["sources"] == [citation]
+
+
+async def test_document_deleted_while_answering_is_not_saved(context, monkeypatch):  # noqa: F811
+    client, factory, headers, tenant_id, _ = context
+    kept, deleted = [
+        str(await ready_document(client, factory, headers, tenant_id)) for _ in range(2)
+    ]
+
+    async def answer_question(*_args):
+        response = await client.delete(f"/v1/documents/{deleted}", headers=headers)
+        assert response.status_code == 204
+        return Answer(
+            "A [[1]]. B [[2]].",
+            [Citation(deleted, "a.pdf", 1, "secret", 0), Citation(kept, "a.pdf", 1, "old 0", 0)],
+        )
+
+    monkeypatch.setattr(pipeline, "answer_question", answer_question)
+    session_id = (await client.post("/v1/chat/sessions", headers=headers)).json()["id"]
+    url = f"/v1/chat/sessions/{session_id}/messages"
+
+    sent = await client.post(url, headers=headers, json={"content": "Hỏi?"})
+    listed = await client.get(url, headers=headers)
+
+    assert sent.status_code == 200, sent.text
+    for citations in (sent.json()["citations"], listed.json()["items"][-1]["sources"]):
+        assert citations[0] == {"deleted": True}
+        assert citations[1]["document_id"] == kept
+
+
+async def test_delete_waits_for_an_answer_being_saved(context):  # noqa: F811
+    client, factory, headers, tenant_id, _ = context
+    document_id = str(await ready_document(client, factory, headers, tenant_id))
+
+    async with factory() as session:
+        assert await lock_existing_document_ids(session, tenant_id, [document_id]) == {document_id}
+        delete = asyncio.create_task(client.delete(f"/v1/documents/{document_id}", headers=headers))
+        await asyncio.sleep(0.5)
+        assert not delete.done()
+        await session.commit()
+
+    assert (await delete).status_code == 204

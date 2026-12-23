@@ -25,7 +25,9 @@ export function findPassage(chunks: DocChunk[], citation: Citation): { index: nu
     const distance = (index: number) => Math.abs((chunks[index].page ?? 0) - page);
     const matches = [...chunks.keys()].filter((index) => chunks[index].content.startsWith(excerpt));
     if (matches.length) {
-      return { index: matches.reduce((best, index) => (distance(index) < distance(best) ? index : best)), exact: true };
+      const nearest = matches.reduce((best, index) => (distance(index) < distance(best) ? index : best));
+      // Old chats kept 240 characters, which the chunks of one table share: do not guess between them.
+      return { index: nearest, exact: matches.filter((index) => distance(index) === distance(nearest)).length === 1 };
     }
   }
   const onPage = chunks.findLastIndex((chunk) => chunk.page !== null && chunk.page <= page);

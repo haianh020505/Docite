@@ -41,8 +41,8 @@ Plan: `docs/superpowers/plans/2026-12-21-document-reader-citations.md`.
 - Kết quả truy xuất giống hệt ở 35/36 câu, nên thay đổi đến từ prompt. Câu trả lời ngắn đi 41–55%, mà
   đáp án mẫu cũng ngắn, nên ROUGE-L tăng phần lớn nhờ ngắn gọn (suy luận, chưa tách riêng để đo).
 - 2 câu ở t6 trả lời "không tìm thấy", không tính vào tỷ lệ có số.
-- Câu thiếu số (t6-a11) dùng `【[2]】` thay vì `[[2]]`. Người dùng thấy các ký tự đó trong câu và danh
-  sách "Nguồn tham khảo" bên dưới.
+- Câu thiếu số (t6-a11) dùng `【[2]】` thay vì `[[2]]`. Sau lần đo này server nhận cả `【n】` và `【[n]】`
+  làm số trích dẫn; bảng trên chưa đo lại.
 - Ở t6-a02, đoạn nguồn có đúng con số nhưng không ghi đơn vị "triệu đồng" mà câu trả lời nêu.
 
 ### Kiểm tra trên trình duyệt
@@ -69,14 +69,21 @@ Lỗi tìm thấy và đã sửa trong lúc kiểm tra:
 - Trang chat tràn ngang ở 390 px (có từ trước), đẩy số trích dẫn ra ngoài màn hình.
 - Dòng tiêu đề bảng bị cắt, thiếu `|` ở cuối, từng hiện ngoài bảng.
 
+Sửa sau khi review PR:
+
+- Chat cũ chỉ lưu 240 ký tự đầu, mà các đoạn của cùng một bảng thường bắt đầu giống nhau (116/167 đoạn ở
+  báo cáo thử). Khi có nhiều đoạn khớp trên cùng trang, khung báo "Không xác định được đoạn trích".
+- Mỗi lần bấm nguồn, khung tải lại tài liệu, nên không giữ lỗi cũ hoặc nội dung đã bị cắt lại.
+- Tài liệu bị xoá trong lúc LLM đang trả lời không còn để lại đoạn trích trong chat.
+
 ### Kiểm thử tự động
 
 | Phần | Kết quả |
 |---|---|
-| `ai/` pytest, Ruff | 151 đạt; sạch |
+| `ai/` pytest, Ruff | 152 đạt; sạch |
 | `evals/` pytest, Ruff | 54 đạt; sạch |
-| `apps/api/` pytest, Ruff, `alembic check` | 120 đạt; sạch; không lệch schema |
-| `apps/web/` test, lint, kiểm tra kiểu, build | 15 đạt; sạch; sạch; đạt |
+| `apps/api/` pytest, Ruff, `alembic check` | 122 đạt; sạch; không lệch schema |
+| `apps/web/` test, lint, kiểm tra kiểu, build | 16 đạt; sạch; sạch; đạt |
 
 Bỏ bộ lọc `tenant_id` trong code thì hai test 404 của tổ chức khác thất bại, nên chúng thật sự canh ranh
 giới này.
@@ -92,6 +99,6 @@ giới này.
 
 ## Quyết định tiếp theo
 
-- Có chấp nhận thêm dạng `【[n]】` làm số trích dẫn không (1/34 câu)?
+- Câu trả lời "không tìm thấy" vẫn kèm danh sách "Nguồn tham khảo" (spec C3). Có nên ẩn không?
 - Có hiển thị chữ đậm và danh sách trong câu trả lời không? LLM vẫn viết `**…**` và nó hiện nguyên ký tự.
 - Có thêm `npm test` vào CI không? CI hiện chỉ chạy lint, kiểm tra kiểu và build cho web.

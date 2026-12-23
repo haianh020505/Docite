@@ -18,7 +18,8 @@ request body, query parameter or path parameter.
 - Answers search only the tenant's `ready` documents (`document_id $in`
   together with the `tenant_id` filter).
 - Deleting a document removes its excerpts and filenames from every member's
-  chat history in that tenant: stored citations become `{"deleted": true}`.
+  chat history in that tenant: stored citations become `{"deleted": true}`,
+  including those of an answer being written during the delete.
   Answer text is kept as written.
 
 ## Required security tests

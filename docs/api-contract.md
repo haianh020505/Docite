@@ -149,7 +149,8 @@ session returns 404, even in the same tenant.
   Single brackets such as `[1]` are ordinary text. If the answer has no valid
   number, every passage sent to the LLM is returned. Messages saved before this
   format have no `[[n]]`, no `chunk_index` or `section_path`, and an `excerpt` of at
-  most 240 characters. If no source passes
+  most 240 characters. A document deleted while the answer was being written is
+  `{"deleted": true}` in `citations`. If no source passes
   the relevance check, `has_source` is false, `citations` is empty, and no LLM
   call is made. If retrieval or generation fails, returns 503 with a retryable
   Vietnamese message and stores nothing.

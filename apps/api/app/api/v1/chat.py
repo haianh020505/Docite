@@ -9,7 +9,7 @@ from sqlalchemy import select
 from app.api.deps import CurrentUser, DbSession, TenantId
 from app.models.chat_session import ChatSession
 from app.models.message import Message
-from app.repositories.documents import list_ready_document_ids
+from app.repositories.documents import list_ready_document_ids, lock_existing_document_ids
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -164,6 +164,11 @@ async def send_message(
         raise HTTPException(
             status_code=503, detail="Hệ thống trả lời đang bận, vui lòng thử lại sau."
         ) from exc
+    # A document deleted during the LLM call has already been redacted from the saved messages, so
+    # its text must not be saved now. A delete that starts later waits, then redacts this message.
+    existing = await lock_existing_document_ids(
+        session, tenant_id, [citation.document_id for citation in answer.citations]
+    )
     citations = [
         {
             "document_id": citation.document_id,
@@ -173,6 +178,8 @@ async def send_message(
             "chunk_index": citation.chunk_index,
             "section_path": citation.section_path,
         }
+        if citation.document_id in existing
+        else {"deleted": True}
         for citation in answer.citations
     ]
     assistant = Message(

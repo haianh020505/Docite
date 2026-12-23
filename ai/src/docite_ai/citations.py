@@ -6,7 +6,8 @@ uploaded papers contain their own [n] references, which must stay text.
 
 import re
 
-MARKER = re.compile(r"\[\[(\d+(?:\s*,\s*\d+)*)\]\]")
+# gpt-oss sometimes writes its own 【n】 or 【[n]】 instead.
+MARKER = re.compile(r"(?:\[\[|【\[?)(\d+(?:\s*,\s*\d+)*)(?:\]\]|\]?】)")
 _MARKER_AND_SPACE = re.compile(r"([^\S\n]*)" + MARKER.pattern)
 
 

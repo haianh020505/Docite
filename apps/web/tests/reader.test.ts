@@ -52,6 +52,15 @@ test("findPassage picks the repeated passage nearest to the cited page", () => {
   assert.deepEqual(findPassage(repeated, cite({ page: 9, excerpt: "Ghi chú:" })), { index: 1, exact: true });
 });
 
+test("findPassage does not guess between passages that start alike on the cited page", () => {
+  const table: DocChunk[] = [
+    { index: 0, page: 1, section: null, content: "Mở đầu" },
+    { index: 1, page: 9, section: null, content: "|Tên|Số|\n|A|1|" },
+    { index: 2, page: 9, section: null, content: "|Tên|Số|\n|B|2|" },
+  ];
+  assert.deepEqual(findPassage(table, cite({ page: 9, excerpt: "|Tên|Số|" })), { index: 1, exact: false });
+});
+
 test("textBlocks separates a table from the text around it", () => {
   assert.deepEqual(textBlocks("Tiêu đề\n|A|B|\n|---|---|\n|1||\nHết"), [
     { kind: "text", text: "Tiêu đề" },
