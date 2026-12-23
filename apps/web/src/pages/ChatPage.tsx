@@ -94,7 +94,7 @@ export default function ChatPage() {
       const answer = await backendSendMessage(targetSessionId, question);
       const messages = await backendChatMessages(targetSessionId);
       const finalMessages = messages.length ? messages : [
-        { id: `temp-u-${Date.now()}`, role: "user" as const, content: question, citation: null, noSource: false },
+        { id: `temp-u-${Date.now()}`, role: "user" as const, content: question, citations: [], noSource: false },
         answer,
       ];
       if (isNew) {

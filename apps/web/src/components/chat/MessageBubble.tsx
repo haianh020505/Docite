@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Bot, Check, Copy, User } from "lucide-react";
 import CitationChip from "@/components/CitationChip";
+import { copyText } from "@/lib/reader";
 import type { ChatMessage } from "@/lib/types";
 
 interface MessageBubbleProps {
@@ -11,15 +12,11 @@ interface MessageBubbleProps {
 
 export default function MessageBubble({ message, citationOpen, onCitationClick }: MessageBubbleProps) {
   const [copied, setCopied] = useState(false);
+  const citations = message.citations ?? [];
 
   async function handleCopy() {
     try {
-      const text = message.citation?.deleted
-        ? `${message.content}\n\n(Nguồn: Tài liệu đã bị xoá)`
-        : message.citation
-        ? `${message.content}\n\n(Nguồn: ${message.citation.docName}, Trang ${message.citation.page})`
-        : message.content;
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(copyText(message.content, citations));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -36,9 +33,11 @@ export default function MessageBubble({ message, citationOpen, onCitationClick }
       )}
       <div className={`docite-chat__bubble relative ${message.role === "user" ? "docite-chat__bubble--user" : ""}`}>
         <p>{message.content}</p>
-        {message.citation && (
+        {citations.length > 0 && (
           <div className="docite-chat__citation">
-            <CitationChip citation={message.citation} open={citationOpen} onOpenChange={onCitationClick} />
+            {citations.map((citation, index) => (
+              <CitationChip key={index} citation={citation} open={citationOpen} onOpenChange={onCitationClick} />
+            ))}
           </div>
         )}
         {message.noSource && (
