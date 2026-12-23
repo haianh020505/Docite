@@ -12,7 +12,9 @@ request body, query parameter or path parameter.
 - Every Chroma query MUST include `where={"tenant_id": tenant_id}`.
 - File paths are generated from UUIDs below `<UPLOAD_DIR>/<tenant_id>/`; the
   original filename is display metadata only.
-- File downloads require authentication and tenant ownership checks.
+- File downloads require authentication and tenant ownership checks. Any member
+  of the tenant, not only an admin, may read a document's text and open its
+  original PDF.
 - Answers search only the tenant's `ready` documents (`document_id $in`
   together with the `tenant_id` filter).
 - Deleting a document removes its excerpts and filenames from every member's
@@ -24,4 +26,6 @@ request body, query parameter or path parameter.
 - `test_cross_tenant_documents`: tenant A cannot list tenant B documents.
 - `test_forbidden_role_invite`: member receives 403 for invite.
 - `test_forbidden_role_remove`: member receives 403 for member removal.
+- `test_other_tenant_gets_404` (`chunks`, `file`): tenant A gets 404 for the text
+  and the original PDF of tenant B's document.
 - `test_no_auth_rejected`: protected endpoints return 401 without JWT.
