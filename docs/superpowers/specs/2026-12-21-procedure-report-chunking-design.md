@@ -180,6 +180,8 @@ headings, and is one extra eval run: lowercase both `passage:` and `query:` text
 unchanged. Adopt it only if Recall@5 drops on no tenant and overall MRR rises; otherwise keep the
 original case.
 
+**Result (2026-12-22): adopted.** Recall@5 0.898 → 0.932 with no tenant lower, MRR 0.750 → 0.799.
+
 ### Storage, API, web
 
 - `DocType` gains `procedure` and `report`. API validation follows it (`get_args`).
