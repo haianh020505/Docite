@@ -33,7 +33,8 @@ jobs:
         run: npm run lint
 
       - name: Typecheck
-        run: npx tsc --noEmit
+        # The root tsconfig.json lists no files, so a bare `tsc --noEmit` checks nothing.
+        run: npx tsc --noEmit -p tsconfig.app.json
 
       - name: Build
         run: npm run build
@@ -44,6 +45,21 @@ jobs:
   api:
     name: API (ruff · pytest)
     runs-on: ubuntu-latest
+    # User, password and database match the default DATABASE_URL in app/core/config.py.
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: docite
+          POSTGRES_PASSWORD: docite
+          POSTGRES_DB: docite
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U docite"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: apps/api
@@ -66,8 +82,17 @@ jobs:
       - name: Ruff lint
         run: ruff check .
 
+      - name: Apply migrations
+        run: alembic upgrade head
+
+      - name: Check models match migrations
+        run: alembic check
+
       - name: Pytest
-        run: pytest tests/ -v
+        # Creating invites needs a key; a throwaway one keeps secrets out of the repository.
+        run: |
+          export INVITE_ENCRYPTION_KEY=$(python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())")
+          pytest tests/ -v
 
   # ────────────────────────────────────────────────────────────
   # Job 3: AI — ruff, pytest
