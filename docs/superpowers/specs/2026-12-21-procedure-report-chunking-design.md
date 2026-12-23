@@ -104,8 +104,8 @@ three `|` lines.
   parser presents the first row of such a table as column names. If it repeats the earlier names it
   is dropped; otherwise it is restored as a data row. `t2-d2` pages 63–64 are a real case.
 - **Oversized row (P6):** used when the repeated part plus one row exceeds 448 tokens. Each part
-  has the title, the row's first cell (at most 32 tokens), then `Tên cột: nội dung` for the cells
-  that fit. A single cell that is still too long is split by `split_text`, with its column name on
+  has the title, unit and period, the row's first cell (at most 32 tokens), then `Tên cột: nội dung`
+  for the cells that fit. A single cell that is still too long is split by `split_text`, with its column name on
   every part.
 - **Pages:** a table chunk never spans pages, so its citation is exact.
 - Prose and tables never share a chunk.

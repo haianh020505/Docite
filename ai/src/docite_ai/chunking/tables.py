@@ -216,7 +216,7 @@ def chunk_table(table: Table, page: int, section_path: str, target: int) -> list
             texts.append(text(group))
             group = []
         if oversized:
-            texts += _split_row(title, table.columns, row)
+            texts += _split_row(title, unit, table.columns, row)
         else:
             group.append(line)
     if group or not texts:
@@ -224,10 +224,10 @@ def chunk_table(table: Table, page: int, section_path: str, target: int) -> list
     return [Piece(part, page, page, section_path) for part in texts]
 
 
-def _split_row(title: str, columns: list[str], row: list[str]) -> list[str]:
+def _split_row(title: str, unit: str, columns: list[str], row: list[str]) -> list[str]:
     """Write one oversized row as "column: cell" lines, each part opening with its first cell."""
     first = truncate_to_tokens(row[0], NAME_MAX_TOKENS)
-    prefix = "\n".join(filter(None, [title, first]))
+    prefix = "\n".join(filter(None, [title, unit, first]))
     names = [truncate_to_tokens(name, NAME_MAX_TOKENS) for name in columns]
     names += [""] * (len(row) - len(names))
     lines = []

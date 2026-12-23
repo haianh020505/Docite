@@ -124,10 +124,10 @@ def test_continuation_needs_consecutive_pages():
 def test_oversized_row_is_split_by_cell_with_column_names():
     first = "Kho hàng " + words(17)
     row = [first, words(300), words(700)]
-    table = Table("Bảng 1. A", "", ["Khu vực", "Hành động", "Hồ sơ"], [row])
+    table = Table("Bảng 1. A", "Đơn vị: m2", ["Khu vực", "Hành động", "Hồ sơ"], [row])
     pieces = chunk_table(table, 1, "", 448)
     assert all(count_tokens(p.text) <= 448 for p in pieces)
-    assert all(p.text.startswith("Bảng 1. A\nKho hàng") for p in pieces)
+    assert all(p.text.startswith("Bảng 1. A\nĐơn vị: m2\nKho hàng") for p in pieces)
     assert all(any(f"{c}: " in p.text for c in ("Hành động", "Hồ sơ")) for p in pieces)
     assert sum(p.text.split().count("đất") for p in pieces) == 1000 + 17 * len(pieces)
 
