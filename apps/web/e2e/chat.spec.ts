@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { held, message, mockApi, type Handler, type Reply } from "./mock.ts";
+import { ACCOUNT, held, message, mockApi, type Handler, type Reply } from "./mock.ts";
 
 const QUESTION = "Phụ cấp công tác là bao nhiêu?";
 const ANSWER = "Ba trăm nghìn đồng mỗi ngày.";
@@ -174,4 +174,54 @@ test("late conversation list does not replace a new question", async ({ page }) 
   list.release();
   await expect(chat(page, "Chat cũ")).toBeVisible();
   await expect(question(page)).toBeVisible();
+});
+
+const SOURCE = { document_id: "d1", filename: "quy-che.pdf", page_number: 4, excerpt: "Đoạn nguồn.", chunk_index: 2, section_path: "" };
+const NO_SOURCE = "Không có nguồn nào phù hợp. Hãy thử hỏi cụ thể hơn hoặc kiểm tra kho tài liệu.";
+
+test("answer keeps its lines", async ({ page }) => {
+  await openChats(page, SENT, {
+    "GET /v1/chat/sessions/:id/messages": { json: { items: [ask("a1", "Câu cũ của A"), message({ content: "- Miền Bắc\n- Miền Trung\n- Miền Nam" })] } },
+  });
+  const lines = await page.getByText("Miền Trung").evaluate((el) => el.clientHeight / parseFloat(getComputedStyle(el).lineHeight));
+  expect(Math.round(lines)).toBe(3);
+});
+
+test("answer without sources says so", async ({ page }) => {
+  await openChats(page, SENT, {
+    "GET /v1/chat/sessions/:id/messages": { json: { items: [ask("a1", "Câu cũ của A"), message({ id: "with", content: "Có nguồn.", sources: [SOURCE] }), message({ id: "without", content: "Không rõ." })] } },
+  });
+  const bubble = (text: string) => page.locator(".docite-chat__bubble", { hasText: text });
+  await expect(bubble("Không rõ.")).toContainText(NO_SOURCE);
+  await expect(bubble("Có nguồn.")).not.toContainText(NO_SOURCE);
+  await expect(bubble("Câu cũ của A")).not.toContainText(NO_SOURCE);
+});
+
+test("history is behind a button on a tablet", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await openChats(page, SENT);
+  const history = page.getByRole("button", { name: "Lịch sử (2)" });
+  await expect(history).toHaveAttribute("aria-expanded", "false");
+  await expect(chat(page, "Chat B")).toBeHidden();
+  await expect(input(page)).toBeInViewport();
+  await history.click();
+  await expect(history).toHaveAttribute("aria-expanded", "true");
+  await chat(page, "Chat B").click();
+  await expect(page.getByText("Câu cũ của B")).toBeVisible();
+  await expect(chat(page, "Chat B")).toBeHidden();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(chat(page, "Chat B")).toBeVisible();
+  await expect(history).toBeHidden();
+});
+
+test("header does not overlap", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await openChats(page, SENT, {
+    "GET /v1/auth/me": { json: { ...ACCOUNT, tenant: { id: "tenant-1", name: "Tổng công ty Cổ phần Kiểm thử Phần mềm Việt Nam" } } },
+  });
+  const title = (await page.locator(".docite-app__header-left").boundingBox())!;
+  const inner = await page.locator(".docite-app__header-left").evaluate((el) => el.scrollWidth);
+  const account = (await page.getByRole("button", { name: "Mở menu tài khoản" }).boundingBox())!;
+  expect(title.x + inner).toBeLessThanOrEqual(account.x);
 });

@@ -110,7 +110,7 @@ export default function MessageBubble({ message, citationOpen, onCitationClick }
         )}
         {message.noSource && (
           <div className="docite-chat__no-source">
-            <span>Không tìm thấy nguồn liên quan trong tài liệu của tổ chức.</span>
+            <span>Không có nguồn nào phù hợp. Hãy thử hỏi cụ thể hơn hoặc kiểm tra kho tài liệu.</span>
           </div>
         )}
         {message.role === "assistant" && (

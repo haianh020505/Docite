@@ -28,6 +28,7 @@ export default function ChatPage() {
   const [deleteTarget, setDeleteTarget] = useState<ChatSession | null>(null);
   const [mutationLoading, setMutationLoading] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false); // below 1024px only
   const [source, setSource] = useState<Citation | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const startedRef = useRef(false); // the user typed or chose a conversation before the list arrived
@@ -65,6 +66,7 @@ export default function ChatPage() {
     startedRef.current = true;
     setSelectedId(id);
     setSource(null);
+    setHistoryOpen(false);
   }
 
   function closeDialog() {
@@ -147,8 +149,8 @@ export default function ChatPage() {
 
   return (
     <div className="docite-page">
-      <div className="docite-page__header"><div className="docite-page__header-copy"><p className="docite-page__eyebrow">Không gian hỏi đáp</p><div className="docite-page__title-row"><h1 className="docite-page__title">Hỏi đáp tài liệu nội bộ</h1><span className="docite-badge text-xs">RAG có dẫn nguồn</span></div><p className="docite-page__description">Tra cứu trong kho PDF của tổ chức. Bấm số trong câu trả lời để xem đúng đoạn nguồn.</p></div><NewConversationButton onClick={() => selectChat(null)} /></div>
-      <div className="docite-chat__layout grid grid-cols-1 gap-5 lg:grid-cols-12"><ConversationHistory sessions={sessions} selectedId={selectedId} onSelect={selectChat} onRename={setRenameTarget} onDelete={setDeleteTarget} className={source ? "lg:!hidden" : "lg:col-span-4 xl:col-span-3"} /><section className={`docite-panel docite-chat__window min-w-0 ${source ? "lg:col-span-7" : "lg:col-span-8 xl:col-span-9"}`} aria-label="Cửa sổ hỏi đáp">
+      <div className="docite-page__header"><div className="docite-page__header-copy"><p className="docite-page__eyebrow">Không gian hỏi đáp</p><div className="docite-page__title-row"><h1 className="docite-page__title">Hỏi đáp tài liệu nội bộ</h1><span className="docite-badge text-xs">RAG có dẫn nguồn</span></div><p className="docite-page__description">Tra cứu trong kho PDF của tổ chức. Bấm số trong câu trả lời để xem đúng đoạn nguồn.</p></div><div className="flex flex-wrap gap-2"><button type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen((open) => !open)} className="docite-btn docite-btn--secondary docite-btn--sm lg:!hidden">Lịch sử ({sessions.length})</button><NewConversationButton onClick={() => selectChat(null)} /></div></div>
+      <div className="docite-chat__layout grid grid-cols-1 gap-5 lg:grid-cols-12"><ConversationHistory sessions={sessions} selectedId={selectedId} onSelect={selectChat} onRename={setRenameTarget} onDelete={setDeleteTarget} className={`${historyOpen ? "" : "max-lg:!hidden"} ${source ? "lg:!hidden" : "lg:col-span-4 xl:col-span-3"}`} /><section className={`docite-panel docite-chat__window min-w-0 ${source ? "lg:col-span-7" : "lg:col-span-8 xl:col-span-9"}`} aria-label="Cửa sổ hỏi đáp">
         <div className="docite-chat__messages space-y-4 overflow-y-auto pr-1">
           {messages.length === 0 && !waitingHere ? (
             <div className="docite-empty flex-1 justify-center my-auto">
