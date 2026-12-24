@@ -24,4 +24,3 @@ def downgrade() -> None:
         "password_reset_tokens",
         ["otp_hash"],
     )
-
