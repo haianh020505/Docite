@@ -53,7 +53,7 @@ export default function MessageBubble({ message, citationOpen, onCitationClick }
   }
 
   return (
-    <div className={`docite-chat__message group ${message.role === "user" ? "justify-end" : "justify-start"}`}>
+    <div className={`docite-chat__message ${message.role === "user" ? "justify-end" : "justify-start"}`}>
       {message.role === "assistant" && (
         <div className="docite-chat__message-icon">
           <Bot size={17} aria-hidden="true" />
@@ -114,11 +114,11 @@ export default function MessageBubble({ message, citationOpen, onCitationClick }
           </div>
         )}
         {message.role === "assistant" && (
-          <div className="mt-1 flex items-center justify-end opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+          <div className="mt-1 flex items-center justify-end">
             <button
               type="button"
               onClick={() => void handleCopy()}
-              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-slate-600 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
               aria-label={copied ? "Đã sao chép vào bộ nhớ tạm" : "Sao chép câu trả lời"}
               title={copied ? "Đã sao chép" : "Sao chép câu trả lời"}
             >

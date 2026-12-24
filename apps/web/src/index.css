@@ -4810,6 +4810,12 @@ label {
   transform: translateY(-2px);
 }
 
+/* The file input itself is visually hidden. */
+.docite-upload:has(:focus-visible) {
+  outline: 2px solid var(--docite-accent);
+  outline-offset: 2px;
+}
+
 .docite-upload__icon {
   display: grid;
   width: 48px;

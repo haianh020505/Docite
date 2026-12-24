@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { MessageSquare, MoreHorizontal, Pencil, Search, Trash2 } from "lucide-react";
+import { focusFirstItem, onMenuKeyDown } from "@/lib/menu";
 import type { ChatSession } from "@/lib/types";
 
 interface ConversationHistoryProps {
@@ -28,13 +29,18 @@ export default function ConversationHistory({
     session.title.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()),
   );
 
+  const closeMenu = useCallback(() => {
+    menuRef.current?.querySelector<HTMLElement>("[aria-haspopup]")?.focus();
+    setOpenMenuId(null);
+  }, []);
+
   useEffect(() => {
     if (!openMenuId) return;
     function closeOnOutside(event: MouseEvent) {
       if (!menuRef.current?.contains(event.target as Node)) setOpenMenuId(null);
     }
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") setOpenMenuId(null);
+      if (event.key === "Escape") closeMenu();
     }
     document.addEventListener("mousedown", closeOnOutside);
     document.addEventListener("keydown", closeOnEscape);
@@ -42,7 +48,7 @@ export default function ConversationHistory({
       document.removeEventListener("mousedown", closeOnOutside);
       document.removeEventListener("keydown", closeOnEscape);
     };
-  }, [openMenuId]);
+  }, [closeMenu, openMenuId]);
 
   return (
     <aside className={`${compact ? "docite-showcase__history-shared" : "docite-panel docite-chat__history"} ${className}`.trim()} aria-label="Lịch sử trò chuyện">
@@ -78,6 +84,7 @@ export default function ConversationHistory({
             {!compact && <button
               type="button"
               aria-label={`Tùy chọn cho ${session.title}`}
+              aria-haspopup="menu"
               aria-expanded={openMenuId === session.id}
               className="docite-chat__session-menu-trigger"
               onClick={(event) => {
@@ -85,9 +92,9 @@ export default function ConversationHistory({
                 setOpenMenuId((current) => current === session.id ? null : session.id);
               }}
             ><MoreHorizontal size={16} aria-hidden="true" /></button>}
-            {!compact && openMenuId === session.id && <div className="docite-chat__session-menu" role="menu">
-              <button type="button" role="menuitem" onClick={() => { setOpenMenuId(null); onRename?.(session); }}><Pencil size={15} aria-hidden="true" /><span>Đổi tên</span></button>
-              <button type="button" role="menuitem" className="is-danger" onClick={() => { setOpenMenuId(null); onDelete?.(session); }}><Trash2 size={15} aria-hidden="true" /><span>Xóa</span></button>
+            {!compact && openMenuId === session.id && <div ref={focusFirstItem} className="docite-chat__session-menu" role="menu" onKeyDown={(event) => onMenuKeyDown(event, closeMenu)}>
+              <button type="button" role="menuitem" onClick={() => { closeMenu(); onRename?.(session); }}><Pencil size={15} aria-hidden="true" /><span>Đổi tên</span></button>
+              <button type="button" role="menuitem" className="is-danger" onClick={() => { closeMenu(); onDelete?.(session); }}><Trash2 size={15} aria-hidden="true" /><span>Xóa</span></button>
             </div>}
           </div>
         ))}
