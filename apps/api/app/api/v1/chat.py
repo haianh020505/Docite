@@ -4,10 +4,10 @@ import logging
 import uuid
 
 from fastapi import APIRouter, HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.api.deps import CurrentUser, DbSession, TenantId
-from app.models.chat_session import ChatSession
+from app.models.chat_session import DEFAULT_TITLE, ChatSession
 from app.models.message import Message
 from app.repositories.documents import list_ready_document_ids, lock_existing_document_ids
 
@@ -95,6 +95,7 @@ async def rename_session(
     chat_session.title = title
     chat_session.title_manually_set = True
     await session.commit()
+    await session.refresh(chat_session)  # the database sets updated_at
     return _session_payload(chat_session)
 
 
@@ -190,8 +191,9 @@ async def send_message(
         sources=citations,
     )
     session.add(assistant)
-    if not chat_session.title_manually_set:
+    if not chat_session.title_manually_set and chat_session.title == DEFAULT_TITLE:
         chat_session.title = content[:200]
+    chat_session.updated_at = func.now()  # the list puts the last used chat first
     await session.commit()
     return {
         "id": str(assistant.id),
