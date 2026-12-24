@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pencil } from "lucide-react";
 import type { ChatSession } from "@/lib/types";
 
@@ -20,7 +20,14 @@ export default function RenameChatDialog({ session, saving = false, error, onSub
     if (!dialog) return;
     if (session && !dialog.open) dialog.showModal();
     if (!session && dialog.open) dialog.close();
-  }, [session]);
+    // saving: a second Escape closes the dialog natively during a request, and it must return with the result.
+  }, [session, saving]);
+
+  // The page replaces this component to close it; only close() gives the focus back.
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    return () => dialog?.close();
+  }, []);
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

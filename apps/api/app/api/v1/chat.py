@@ -191,6 +191,8 @@ async def send_message(
         sources=citations,
     )
     session.add(assistant)
+    # The owner may have renamed the chat while the answer was being written.
+    await session.refresh(chat_session, ["title", "title_manually_set"])
     if not chat_session.title_manually_set and chat_session.title == DEFAULT_TITLE:
         chat_session.title = content[:200]
     chat_session.updated_at = func.now()  # the list puts the last used chat first

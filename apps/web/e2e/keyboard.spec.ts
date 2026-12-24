@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ACCOUNT, member, message, mockApi } from "./mock.ts";
+import { ACCOUNT, document, documentList, held, member, message, mockApi } from "./mock.ts";
 
 const MEMBERS = { "GET /v1/members": { json: { items: [member({ role: "admin" }), member({ id: "user-2", email: "b@example.com", role: "member" })] } } };
 const CHATS = {
@@ -60,6 +60,49 @@ test("focus returns after a dialog", async ({ page }) => {
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(trigger).toBeFocused();
 });
+
+test("focus returns after renaming a chat", async ({ page }) => {
+  await openPage(page, "/app/chat");
+  const trigger = page.getByRole("button", { name: "Tùy chọn cho Chat A" });
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await page.getByRole("menuitem", { name: "Đổi tên" }).press("Enter");
+  await page.getByRole("dialog").getByRole("button", { name: "Hủy" }).press("Enter");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
+test("focus returns after reading a document", async ({ page }) => {
+  await mockApi(page, {
+    "GET /v1/documents": { json: documentList(document()) },
+    "GET /v1/documents/:id/chunks": { json: { items: [{ chunk_index: 0, page_number: 1, section_path: null, content: "Nội dung" }] } },
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/app/documents");
+  const name = page.getByRole("button", { name: "quy-che.pdf", exact: true });
+  await name.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".docite-reader")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".docite-reader")).toHaveCount(0);
+  await expect(name).toBeFocused();
+});
+
+for (const action of ["Đổi tên", "Xóa"]) {
+  test(`Escape during a request does not lose the dialog, ${action}`, async ({ page }) => {
+    const reply = held({ status: 500, json: {} });
+    await mockApi(page, { ...CHATS, "PATCH /v1/chat/sessions/:id": reply.handler, "DELETE /v1/chat/sessions/:id": reply.handler });
+    await page.goto("/app/chat");
+    await page.getByRole("button", { name: "Tùy chọn cho Chat A" }).click();
+    await page.getByRole("menuitem", { name: action }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: /^(Lưu tên|Xóa cuộc trò chuyện)$/ }).click();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape"); // Chrome lets a page refuse only the first
+    reply.release();
+    await expect(dialog.getByRole("alert")).toBeVisible();
+  });
+}
 
 test("upload shows focus", async ({ page }) => {
   await openPage(page, "/app/documents");

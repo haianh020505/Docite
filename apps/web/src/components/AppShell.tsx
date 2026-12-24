@@ -92,14 +92,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   async function signOut() {
-    try {
-      await logout();
-    } catch (error) {
-      console.warn("Logout error:", error);
-    } finally {
-      setSession(null);
-      navigate("/auth", { replace: true, state: { signedOut: true } satisfies AuthState });
+    const state: AuthState = { signedOut: true };
+    if (!(await logout())) {
+      state.message = "Chưa đăng xuất được hoàn toàn. Phiên vẫn còn mở trên thiết bị này. Khi có mạng, hãy vào lại và đăng xuất lần nữa.";
     }
+    setSession(null);
+    navigate("/auth", { replace: true, state });
   }
 
   if (loading) {

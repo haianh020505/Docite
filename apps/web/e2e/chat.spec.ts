@@ -77,6 +77,21 @@ test("retry clears the error", async ({ page }) => {
   await expect(question(page)).toHaveCount(1);
 });
 
+test("failed conversation list does not look like a failed question", async ({ page }) => {
+  await mockApi(page, {
+    "GET /v1/chat/sessions": { status: 500, json: {} },
+    "GET /v1/chat/sessions/:id/messages": { json: { items: [ask("q", QUESTION), message({ content: ANSWER })] } },
+    "POST /v1/chat/sessions": { status: 201, json: { id: "new", title: "Cuộc trò chuyện mới" } },
+    "POST /v1/chat/sessions/:id/messages": SENT,
+  });
+  await page.goto("/app/chat");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await input(page).fill(QUESTION);
+  await input(page).press("Enter");
+  await expect(page.getByText(ANSWER)).toBeVisible();
+  await expect(page.getByRole("alert")).toBeHidden();
+});
+
 test("retry reuses the new conversation", async ({ page }) => {
   let created = 0;
   await mockApi(page, {

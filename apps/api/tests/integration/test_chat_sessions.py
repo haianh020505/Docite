@@ -63,6 +63,22 @@ async def test_renamed_chat_keeps_its_name(context):  # noqa: F811
     assert await titles(client, headers) == ["Tên mới"]
 
 
+async def test_rename_during_the_first_answer_wins(context, monkeypatch):  # noqa: F811
+    client, _, headers, _, _ = context
+    chat = await new_chat(client, headers)
+
+    async def answer(*_args):
+        renamed = await client.patch(chat, headers=headers, json={"title": "Tên mới"})
+        assert renamed.status_code == 200, renamed.text
+        return Answer("ok", [], False)
+
+    monkeypatch.setattr(pipeline, "answer_question", answer)
+
+    await ask(client, headers, chat, "Câu một")
+
+    assert await titles(client, headers) == ["Tên mới"]
+
+
 async def test_last_used_chat_is_listed_first(context):  # noqa: F811
     client, _, headers, _, _ = context
     first, second = await new_chat(client, headers), await new_chat(client, headers)

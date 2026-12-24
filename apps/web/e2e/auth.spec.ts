@@ -79,6 +79,18 @@ test("failed logout stays signed out", async ({ page }) => {
   await expect(submit(page)).toBeEnabled();
   await expect(page).toHaveURL("/auth");
   expect(restored).toBe(0);
+  await expect(page.getByText(/^Chưa đăng xuất được hoàn toàn/)).toBeVisible();
+});
+
+test("session returns once the server is back", async ({ page }) => {
+  let up = false;
+  await mockApi(page, { "POST /v1/auth/refresh": () => (up ? { json: { access_token: "token" } } : { status: 500, json: {} }) });
+  await page.goto("/app/documents");
+  await expect(page).toHaveURL("/auth");
+  await expect(submit(page)).toBeEnabled();
+  up = true;
+  await page.reload();
+  await expect(page).toHaveURL("/app/documents");
 });
 
 for (const tab of ["register", "invite"]) {

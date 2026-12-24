@@ -48,9 +48,9 @@ export default function AuthPage() {
   const [resendAt, setResendAt] = useState(0);
   const [cooldown, setCooldown] = useState(0);
   const [recoveryNotice, setRecoveryNotice] = useState<string | null>(state?.message ?? null);
-  // State means the app sent the user here: after a sign-out that failed, the old session must not come back.
+  // After a sign-out that failed, the old session must not come back by itself.
   // Decided once, on arrival: signing in here must not count as already signed in.
-  const [skippable] = useState(() => !searchParams.get("tab") && !searchParams.get("recovery") && (!state || getSession() !== null));
+  const [skippable] = useState(() => !searchParams.get("tab") && !searchParams.get("recovery") && (!state?.signedOut || getSession() !== null));
   // Nothing can be sent until the old session is known to be gone, or it could replace the new one.
   const [restoring, setRestoring] = useState(skippable);
 
@@ -59,13 +59,13 @@ export default function AuthPage() {
     let active = true;
     void restoreSession().then((restored) => {
       if (!active) return;
-      if (restored) navigate("/app/chat", { replace: true });
+      if (restored) navigate(state?.from ?? "/app/chat", { replace: true });
       else setRestoring(false);
     });
     return () => {
       active = false;
     };
-  }, [navigate, skippable]);
+  }, [navigate, skippable, state?.from]);
 
   const passwordTooShort = password.length > 0 && password.length < LIMITS.minPasswordLength;
   const passwordMessageId = "auth-password-message";
