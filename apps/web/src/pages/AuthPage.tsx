@@ -11,6 +11,7 @@ import {
   registerWithInvite,
   requestPasswordReset,
   resetPassword,
+  restoreSession,
   verifyPasswordResetOtp,
   type AuthState,
 } from "@/lib/auth";
@@ -46,18 +47,40 @@ export default function AuthPage() {
   const [confirmation, setConfirmation] = useState("");
   const [resendAt, setResendAt] = useState(0);
   const [cooldown, setCooldown] = useState(0);
-  const [recoveryNotice, setRecoveryNotice] = useState<string | null>(null);
+  const [recoveryNotice, setRecoveryNotice] = useState<string | null>(state?.message ?? null);
+  // State means the app sent the user here: after a sign-out that failed, the old session must not come back.
+  // Decided once, on arrival: signing in here must not count as already signed in.
+  const [skippable] = useState(() => !searchParams.get("tab") && !searchParams.get("recovery") && (!state || getSession() !== null));
+  // Nothing can be sent until the old session is known to be gone, or it could replace the new one.
+  const [restoring, setRestoring] = useState(skippable);
 
   useEffect(() => {
-    const s = getSession();
-    if (s && !searchParams.get("tab") && !searchParams.get("recovery")) {
-      navigate("/app/chat", { replace: true });
-    }
-  }, [navigate, searchParams]);
+    if (!skippable) return;
+    let active = true;
+    void restoreSession().then((restored) => {
+      if (!active) return;
+      if (restored) navigate("/app/chat", { replace: true });
+      else setRestoring(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [navigate, skippable]);
 
   const passwordTooShort = password.length > 0 && password.length < LIMITS.minPasswordLength;
   const passwordMessageId = "auth-password-message";
   const passwordTooShortMessage = `Mật khẩu cần tối thiểu ${LIMITS.minPasswordLength} ký tự.`;
+  const passwordHint = passwordTooShort && (
+    <small id={passwordMessageId} className="auth-field-hint auth-field-hint--error">
+      {passwordTooShortMessage}
+    </small>
+  );
+  const notice = recoveryNotice && (
+    <div className="docite-auth__notice" role="status">
+      {recoveryStep ? <Mail size={17} aria-hidden="true" /> : <LockKeyhole size={17} aria-hidden="true" />}
+      <span>{recoveryNotice}</span>
+    </div>
+  );
   const activeTab = tabs.find((item) => item.id === tab) ?? tabs[0];
   const fieldClass = (field: string, base = "auth-field") => invalidFields.includes(field) ? `${base} auth-field--error` : base;
 
@@ -296,7 +319,6 @@ export default function AuthPage() {
               onClick={() => setShowPassword((prev) => !prev)}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus-visible:outline-2 focus-visible:outline-[var(--docite-accent)] rounded p-1 transition-colors cursor-pointer"
               aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-              tabIndex={-1}
             >
               {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
@@ -321,7 +343,6 @@ export default function AuthPage() {
               onClick={() => setShowConfirmPassword((prev) => !prev)}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus-visible:outline-2 focus-visible:outline-[var(--docite-accent)] rounded p-1 transition-colors cursor-pointer"
               aria-label={showConfirmPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-              tabIndex={-1}
             >
               {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
@@ -399,12 +420,7 @@ export default function AuthPage() {
                   <span>{error}</span>
                 </div>
               )}
-              {recoveryNotice && (
-                <div className="docite-auth__notice" role="status">
-                  <Mail size={17} aria-hidden="true" />
-                  <span>{recoveryNotice}</span>
-                </div>
-              )}
+              {notice}
               {recoveryContent()}
             </>
           ) : (
@@ -432,12 +448,7 @@ export default function AuthPage() {
                 </div>
               )}
 
-              {tab === "login" && state?.message && (
-                <div className="docite-auth__notice" role="status">
-                  <LockKeyhole size={17} aria-hidden="true" />
-                  <span>{state.message}</span>
-                </div>
-              )}
+              {notice}
 
               {tab === "login" && (
                 <form onSubmit={onLogin} className="docite-auth__form">
@@ -473,7 +484,6 @@ export default function AuthPage() {
                         onClick={() => setShowPassword((prev) => !prev)}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus-visible:outline-2 focus-visible:outline-[var(--docite-accent)] rounded p-1 transition-colors cursor-pointer"
                         aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                        tabIndex={-1}
                       >
                         {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
@@ -485,7 +495,7 @@ export default function AuthPage() {
 
                   <button
                     type="submit"
-                    disabled={submitting}
+                    disabled={submitting || restoring}
                     className="docite-btn docite-btn--primary docite-btn--full docite-btn--md"
                   >
                     {submitting ? "Đang xử lý…" : "Đăng nhập vào không gian làm việc"} {!submitting && <span aria-hidden="true">→</span>}
@@ -501,6 +511,7 @@ export default function AuthPage() {
                       id="register-tenant"
                       className={fieldClass("tenant")}
                       required
+                      autoComplete="organization"
                       value={tenantName}
                       onChange={(event) => setTenantName(event.target.value)}
                       placeholder="Ví dụ: Tập đoàn Alpha"
@@ -514,6 +525,7 @@ export default function AuthPage() {
                       className={fieldClass("email")}
                       type="email"
                       required
+                      autoComplete="email"
                       value={email}
                       onChange={(event) => setEmail(event.target.value)}
                       placeholder="admin@tochuc.vn"
@@ -529,6 +541,9 @@ export default function AuthPage() {
                         type={showPassword ? "text" : "password"}
                         required
                         minLength={LIMITS.minPasswordLength}
+                        autoComplete="new-password"
+                        aria-invalid={passwordTooShort || undefined}
+                        aria-describedby={passwordTooShort ? passwordMessageId : undefined}
                         value={password}
                         onChange={(event) => setPassword(event.target.value)}
                         placeholder={`Tối thiểu ${LIMITS.minPasswordLength} ký tự`}
@@ -538,21 +553,16 @@ export default function AuthPage() {
                         onClick={() => setShowPassword((prev) => !prev)}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus-visible:outline-2 focus-visible:outline-[var(--docite-accent)] rounded p-1 transition-colors cursor-pointer"
                         aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                        tabIndex={-1}
                       >
                         {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
                     </div>
-                    {passwordTooShort && (
-                      <small id={passwordMessageId} className="auth-field-hint auth-field-hint--error">
-                        {passwordTooShortMessage}
-                      </small>
-                    )}
+                    {passwordHint}
                   </div>
 
                   <button
                     type="submit"
-                    disabled={submitting}
+                    disabled={submitting || restoring}
                     className="docite-btn docite-btn--primary docite-btn--full docite-btn--md"
                   >
                     {submitting ? "Đang tạo tổ chức…" : "Tạo tổ chức và bắt đầu"}
@@ -568,6 +578,7 @@ export default function AuthPage() {
                       id="invite-code"
                       className={fieldClass("code")}
                       required
+                      autoComplete="off"
                       value={inviteCode}
                       onChange={(event) => setInviteCode(event.target.value)}
                       placeholder="Dán mã mời của bạn"
@@ -581,6 +592,7 @@ export default function AuthPage() {
                       className={fieldClass("email")}
                       type="email"
                       required
+                      autoComplete="email"
                       value={email}
                       onChange={(event) => setEmail(event.target.value)}
                       placeholder="ten.ban@tochuc.vn"
@@ -596,6 +608,9 @@ export default function AuthPage() {
                         type={showPassword ? "text" : "password"}
                         required
                         minLength={LIMITS.minPasswordLength}
+                        autoComplete="new-password"
+                        aria-invalid={passwordTooShort || undefined}
+                        aria-describedby={passwordTooShort ? passwordMessageId : undefined}
                         value={password}
                         onChange={(event) => setPassword(event.target.value)}
                         placeholder={`Tối thiểu ${LIMITS.minPasswordLength} ký tự`}
@@ -605,16 +620,16 @@ export default function AuthPage() {
                         onClick={() => setShowPassword((prev) => !prev)}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus-visible:outline-2 focus-visible:outline-[var(--docite-accent)] rounded p-1 transition-colors cursor-pointer"
                         aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                        tabIndex={-1}
                       >
                         {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                       </button>
                     </div>
+                    {passwordHint}
                   </div>
 
                   <button
                     type="submit"
-                    disabled={submitting}
+                    disabled={submitting || restoring}
                     className="docite-btn docite-btn--primary docite-btn--full docite-btn--md"
                   >
                     {submitting ? "Đang xử lý…" : "Gia nhập bằng mã mời"}

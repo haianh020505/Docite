@@ -70,7 +70,8 @@ export default function OtpInput({
           }}
           className="auth-otp__input"
           inputMode="numeric"
-          maxLength={1}
+          autoComplete={index === 0 ? "one-time-code" : "off"}
+          maxLength={index === 0 ? length : 1} // autofill puts the whole code into the first box
           disabled={disabled}
           aria-label={`Chữ số ${index + 1}`}
           value={value[index] ?? ""}
