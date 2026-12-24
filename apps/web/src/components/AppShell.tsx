@@ -2,7 +2,7 @@ import { forwardRef, useEffect, useRef, useState, type RefObject } from "react";
 import { Building2, ChevronDown, FolderOpen, LogOut, MessageSquare, Settings, Users } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { DociteLogo } from "@/components/DociteLogo";
-import { AUTH_SESSION_CHANGED_EVENT, getSession, logout, restoreSession } from "@/lib/auth";
+import { AUTH_SESSION_CHANGED_EVENT, getSession, logout, restoreSession, type AuthState } from "@/lib/auth";
 import type { Session } from "@/lib/types";
 
 const NAV_ITEMS = [
@@ -51,12 +51,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     function handleSessionChanged() {
-      setSession(getSession());
+      const current = getSession();
+      setSession(current);
+      if (!current) {
+        const state: AuthState = {
+          message: "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",
+          from: location.pathname,
+        };
+        navigate("/auth", { replace: true, state });
+      }
     }
 
     window.addEventListener(AUTH_SESSION_CHANGED_EVENT, handleSessionChanged);
     return () => window.removeEventListener(AUTH_SESSION_CHANGED_EVENT, handleSessionChanged);
-  }, []);
+  }, [location.pathname, navigate]);
 
   useEffect(() => {
     let active = true;
@@ -64,12 +72,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       if (!active) return;
       setSession(restored);
       setLoading(false);
-      if (!restored) navigate("/auth", { replace: true });
+      if (!restored) navigate("/auth", { replace: true, state: { from: location.pathname } satisfies AuthState });
     });
     return () => {
       active = false;
     };
-  }, [navigate]);
+  }, [location.pathname, navigate]);
 
   useEffect(() => {
     if (session?.role === "member" && location.pathname === "/app/members") {
@@ -84,7 +92,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       console.warn("Logout error:", error);
     } finally {
       setSession(null);
-      navigate("/auth", { replace: true });
+      navigate("/auth", { replace: true, state: { signedOut: true } satisfies AuthState });
     }
   }
 

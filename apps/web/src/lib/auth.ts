@@ -4,6 +4,9 @@ const BASE = import.meta.env.VITE_API_BASE_URL ?? `http://${window.location.host
 const REFRESH_PATH = "/v1/auth/refresh";
 export const AUTH_SESSION_CHANGED_EVENT = "docite-auth-session-changed";
 
+/** Router state that /auth reads. */
+export type AuthState = { message?: string; from?: string; signedOut?: true } | null;
+
 let accessToken: string | null = null;
 let session: Session | null = null;
 let refreshPromise: Promise<string | null> | null = null;
@@ -51,8 +54,10 @@ async function request<T>(
     credentials: "include",
   });
   if (!response.ok) {
-    const body = (await response.json().catch(() => null)) as { detail?: string } | null;
-    throw new ApiError(response.status, body?.detail ?? `HTTP ${response.status}`);
+    const body = (await response.json().catch(() => null)) as { detail?: unknown } | null;
+    // FastAPI's own validation errors carry a list here, not a sentence.
+    const detail = typeof body?.detail === "string" ? body.detail : "Máy chủ gặp lỗi. Vui lòng thử lại.";
+    throw new ApiError(response.status, detail);
   }
   return read(response);
 }
@@ -62,21 +67,16 @@ async function refresh(): Promise<string | null> {
 
   const run = async (): Promise<string | null> => {
     try {
-      const response = await fetch(`${BASE}${REFRESH_PATH}`, {
-        method: "POST",
-        credentials: "include",
-      });
-      if (!response.ok) {
-        accessToken = null;
-        session = null;
-        return null;
-      }
-      const payload = (await response.json()) as { access_token: string };
+      const payload = await request<{ access_token: string }>(REFRESH_PATH, { method: "POST" });
       accessToken = payload.access_token;
       return accessToken;
-    } catch {
+    } catch (error) {
+      // Only a 401 ends the session: a dropped connection or a server error must not sign anyone out.
+      if (!(error instanceof ApiError) || error.status !== 401) throw error;
+      const expired = session !== null;
       accessToken = null;
       session = null;
+      if (expired) window.dispatchEvent(new Event(AUTH_SESSION_CHANGED_EVENT));
       return null;
     }
   };
@@ -107,7 +107,7 @@ export async function apiRequest<T>(
 }
 
 export function apiErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : "Không thể kết nối máy chủ.";
+  return error instanceof ApiError ? error.message : "Không thể kết nối máy chủ.";
 }
 
 export async function requestPasswordReset(email: string): Promise<void> {
@@ -226,8 +226,8 @@ export async function registerWithInvite(
 
 export async function restoreSession(): Promise<Session | null> {
   if (session) return session;
-  if (!(await refresh())) return null;
   try {
+    if (!(await refresh())) return null;
     const payload = await request<AuthPayload>("/v1/auth/me");
     session = toSession({ ...payload, access_token: accessToken ?? "" });
     return session;

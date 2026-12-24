@@ -4,7 +4,7 @@ import type { Page, Request } from "@playwright/test";
 export type Reply = { status?: number; json?: unknown } | "offline";
 export type Handler = Reply | ((request: Request) => Reply | Promise<Reply>);
 
-const ACCOUNT = {
+export const ACCOUNT = {
   user: { id: "user-1", email: "admin@example.com", role: "admin", display_name: null },
   tenant: { id: "tenant-1", name: "Công ty Kiểm Thử" },
 };
@@ -45,6 +45,10 @@ export function message(overrides: Record<string, unknown> = {}) {
     created_at: "2026-12-24T03:00:00Z",
     ...overrides,
   };
+}
+
+export function member(overrides: Record<string, unknown> = {}) {
+  return { ...ACCOUNT.user, is_active: true, created_at: "2026-12-24T03:00:00Z", ...overrides };
 }
 
 const DEFAULTS: Record<string, Handler> = {

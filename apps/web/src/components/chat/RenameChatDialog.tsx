@@ -5,14 +5,15 @@ import type { ChatSession } from "@/lib/types";
 interface RenameChatDialogProps {
   session: ChatSession | null;
   saving?: boolean;
+  error?: string | null;
   onSubmit: (title: string) => void;
   onCancel: () => void;
 }
 
-export default function RenameChatDialog({ session, saving = false, onSubmit, onCancel }: RenameChatDialogProps) {
+export default function RenameChatDialog({ session, saving = false, error, onSubmit, onCancel }: RenameChatDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [title, setTitle] = useState(() => session?.title ?? "");
-  const [error, setError] = useState<string | null>(null);
+  const [invalid, setInvalid] = useState<string | null>(null);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -25,7 +26,7 @@ export default function RenameChatDialog({ session, saving = false, onSubmit, on
     event.preventDefault();
     const nextTitle = title.trim();
     if (!nextTitle || nextTitle.length > 200) {
-      setError("Tên cuộc trò chuyện phải có từ 1 đến 200 ký tự.");
+      setInvalid("Tên cuộc trò chuyện phải có từ 1 đến 200 ký tự.");
       return;
     }
     onSubmit(nextTitle);
@@ -37,12 +38,12 @@ export default function RenameChatDialog({ session, saving = false, onSubmit, on
         <span className="docite-dialog__icon" aria-hidden="true"><Pencil size={20} /></span>
         <h2 id="rename-chat-title" className="docite-dialog__title">Đổi tên cuộc trò chuyện</h2>
         <label className="docite-dialog__field">Tên cuộc trò chuyện
-          <input autoFocus value={title} maxLength={200} onChange={(event) => { setTitle(event.target.value); setError(null); }} className="docite-field" />
+          <input autoFocus value={title} maxLength={200} onChange={(event) => { setTitle(event.target.value); setInvalid(null); }} className="docite-field" />
         </label>
-        {error && <p className="docite-dialog__error" role="alert">{error}</p>}
+        {(invalid ?? error) && <p className="docite-dialog__error" role="alert">{invalid ?? error}</p>}
       </div>
       <div className="docite-dialog__actions">
-        <button type="button" onClick={onCancel} className="docite-btn docite-btn--secondary docite-btn--md">Hủy</button>
+        <button type="button" disabled={saving} onClick={onCancel} className="docite-btn docite-btn--secondary docite-btn--md">Hủy</button>
         <button type="submit" disabled={saving} className="docite-btn docite-btn--primary docite-btn--md">{saving ? "Đang lưu…" : "Lưu tên"}</button>
       </div>
     </form>
