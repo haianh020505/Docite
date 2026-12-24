@@ -19,7 +19,9 @@ router = APIRouter()
 
 def _admin(current_user: CurrentUser) -> uuid.UUID:
     if current_user.get("role") != "admin":
-        raise HTTPException(status_code=403, detail="Admin role required")
+        raise HTTPException(
+            status_code=403, detail="Chỉ quản trị viên mới thực hiện được thao tác này."
+        )
     return uuid.UUID(str(current_user["sub"]))
 
 
@@ -96,9 +98,11 @@ async def change_role(
         select(User).where(User.id == member_id, User.tenant_id == tenant_id).with_for_update()
     )
     if item is None:
-        raise HTTPException(status_code=404, detail="Member not found")
+        raise HTTPException(status_code=404, detail="Không tìm thấy thành viên.")
     if item.role == "admin" and role == "member" and item.is_active and not admin_ids - {item.id}:
-        raise HTTPException(status_code=409, detail="Tenant must keep an active admin")
+        raise HTTPException(
+            status_code=409, detail="Tổ chức phải còn ít nhất một quản trị viên đang hoạt động."
+        )
     item.role = role
     await session.commit()
     return _member(item)
@@ -117,9 +121,11 @@ async def deactivate_member(
         select(User).where(User.id == member_id, User.tenant_id == tenant_id).with_for_update()
     )
     if item is None:
-        raise HTTPException(status_code=404, detail="Member not found")
+        raise HTTPException(status_code=404, detail="Không tìm thấy thành viên.")
     if item.is_active and item.role == "admin" and not admin_ids - {item.id}:
-        raise HTTPException(status_code=409, detail="Tenant must keep an active admin")
+        raise HTTPException(
+            status_code=409, detail="Tổ chức phải còn ít nhất một quản trị viên đang hoạt động."
+        )
     item.is_active = False
     await session.execute(
         update(RefreshToken)
@@ -141,7 +147,7 @@ async def reactivate_member(
         select(User).where(User.id == member_id, User.tenant_id == tenant_id)
     )
     if item is None:
-        raise HTTPException(status_code=404, detail="Member not found")
+        raise HTTPException(status_code=404, detail="Không tìm thấy thành viên.")
     item.is_active = True
     await session.commit()
     return _member(item)
@@ -222,7 +228,7 @@ async def reveal_invite_code(
         .with_for_update()
     )
     if item is None:
-        raise HTTPException(status_code=404, detail="Invite not found")
+        raise HTTPException(status_code=404, detail="Không tìm thấy mã mời.")
     if item.status != "active" or item.expires_at <= datetime.now(UTC):
         raise HTTPException(status_code=410, detail="Mã mời không còn hoạt động.")
     if item.code_ciphertext is None:
@@ -254,7 +260,7 @@ async def revoke_invite(
         .with_for_update()
     )
     if item is None:
-        raise HTTPException(status_code=404, detail="Invite not found")
+        raise HTTPException(status_code=404, detail="Không tìm thấy mã mời.")
     if item.status == "active":
         now = datetime.now(UTC)
         item.status = "expired" if item.expires_at <= now else "revoked"

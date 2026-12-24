@@ -48,7 +48,7 @@ async def _get_owned_session(
         )
     )
     if item is None:
-        raise HTTPException(status_code=404, detail="Chat session not found")
+        raise HTTPException(status_code=404, detail="Không tìm thấy cuộc trò chuyện.")
     return item
 
 

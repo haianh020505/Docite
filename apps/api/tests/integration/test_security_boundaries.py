@@ -128,6 +128,18 @@ async def test_forbidden_role_remove(context):
         assert response.status_code == 403, response.text
 
 
+async def test_last_admin_error_is_vietnamese(context):
+    client, tenant_ids = context
+    admin, admin_id, _, _ = await tenant_with_member(client, tenant_ids)
+
+    response = await client.delete(f"/v1/members/{admin_id}", headers=admin)
+
+    assert response.status_code == 409
+    assert response.json() == {
+        "detail": "Tổ chức phải còn ít nhất một quản trị viên đang hoạt động."
+    }
+
+
 async def test_cross_tenant_documents_and_members(context):
     client, tenant_ids = context
     a_admin, a_admin_id, _, a_member_id = await tenant_with_member(client, tenant_ids)

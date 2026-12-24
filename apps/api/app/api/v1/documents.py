@@ -30,7 +30,9 @@ DOC_TYPES = get_args(DocType)
 
 def _admin(current_user: CurrentUser) -> None:
     if current_user.get("role") != "admin":
-        raise HTTPException(status_code=403, detail="Admin role required")
+        raise HTTPException(
+            status_code=403, detail="Chỉ quản trị viên mới thực hiện được thao tác này."
+        )
 
 
 def _check_doc_type(value: object) -> None:
@@ -72,7 +74,7 @@ async def _get_document(
         select(Document).where(Document.id == document_id, Document.tenant_id == tenant_id)
     )
     if document is None:
-        raise HTTPException(status_code=404, detail="Document not found")
+        raise HTTPException(status_code=404, detail="Không tìm thấy tài liệu.")
     return document
 
 
@@ -83,7 +85,7 @@ async def list_documents(tenant_id: TenantId, session: DbSession) -> dict[str, o
     )
     tenant = await session.get(Tenant, tenant_id)
     if tenant is None:
-        raise HTTPException(status_code=404, detail="Tenant not found")
+        raise HTTPException(status_code=404, detail="Không tìm thấy tổ chức.")
     return {"items": [_payload(item) for item in documents], "quota": _quota(tenant)}
 
 
@@ -109,7 +111,7 @@ async def upload_document(
         raise HTTPException(status_code=422, detail="Chỉ hỗ trợ tệp PDF.")
     tenant = await session.scalar(select(Tenant).where(Tenant.id == tenant_id).with_for_update())
     if tenant is None:
-        raise HTTPException(status_code=404, detail="Tenant not found")
+        raise HTTPException(status_code=404, detail="Không tìm thấy tổ chức.")
     if (
         tenant.document_count >= tenant.max_documents
         or tenant.storage_used_bytes + size > tenant.storage_quota_bytes
@@ -194,7 +196,7 @@ async def get_document_file(
 ) -> FileResponse:
     document = await _get_document(session, tenant_id, document_id)
     if not Path(document.storage_path).is_file():
-        raise HTTPException(status_code=404, detail="Document file not found")
+        raise HTTPException(status_code=404, detail="Không tìm thấy tệp PDF gốc.")
     return FileResponse(
         document.storage_path,
         media_type="application/pdf",
@@ -222,7 +224,7 @@ async def change_document_type(
         .with_for_update()
     )
     if document is None:
-        raise HTTPException(status_code=404, detail="Document not found")
+        raise HTTPException(status_code=404, detail="Không tìm thấy tài liệu.")
     if document.status != "ready":
         raise HTTPException(status_code=409, detail="Chỉ đổi được loại của tài liệu đã sẵn sàng.")
     if document.doc_type != doc_type:
@@ -250,7 +252,7 @@ async def delete_document(
         .with_for_update()
     )
     if document is None:
-        raise HTTPException(status_code=404, detail="Document not found")
+        raise HTTPException(status_code=404, detail="Không tìm thấy tài liệu.")
     if document.status == "processing":
         # The ingestion task would write vectors after this delete and leave them orphaned.
         raise HTTPException(

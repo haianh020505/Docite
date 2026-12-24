@@ -11,7 +11,7 @@ from sqlalchemy import case, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import CurrentUser, DbSession
+from app.api.deps import INVALID_SESSION, CurrentUser, DbSession
 from app.core.config import settings
 from app.core.email import send_password_reset_email
 from app.core.security import create_access_token, hash_password, verify_password
@@ -80,13 +80,13 @@ async def _authenticated_user(
         user_id = uuid.UUID(str(current_user["sub"]))
         tenant_id = uuid.UUID(str(current_user["tenant_id"]))
     except (KeyError, ValueError) as exc:
-        raise HTTPException(status_code=401, detail="Authentication required") from exc
+        raise HTTPException(status_code=401, detail=INVALID_SESSION) from exc
     user = await session.get(User, user_id)
     if user is None or not user.is_active or user.tenant_id != tenant_id:
-        raise HTTPException(status_code=401, detail="Authentication required")
+        raise HTTPException(status_code=401, detail=INVALID_SESSION)
     tenant = await session.get(Tenant, user.tenant_id)
     if tenant is None:
-        raise HTTPException(status_code=401, detail="Authentication required")
+        raise HTTPException(status_code=401, detail=INVALID_SESSION)
     return user, tenant
 
 
@@ -462,7 +462,7 @@ async def refresh(
     refresh_cookie: str | None = Cookie(default=None, alias=_REFRESH_COOKIE),
 ) -> dict[str, str]:
     if not refresh_cookie:
-        raise HTTPException(status_code=401, detail="Authentication required")
+        raise HTTPException(status_code=401, detail=INVALID_SESSION)
     token = await session.scalar(
         select(RefreshToken)
         .where(RefreshToken.token_hash == _hash_refresh_token(refresh_cookie))
@@ -470,16 +470,16 @@ async def refresh(
     )
     now = datetime.now(UTC)
     if token is None:
-        raise HTTPException(status_code=401, detail="Authentication required")
+        raise HTTPException(status_code=401, detail=INVALID_SESSION)
     user = await session.get(User, token.user_id)
     if token.used_at is not None or token.revoked_at is not None:
         await session.execute(
             update(RefreshToken).where(RefreshToken.user_id == token.user_id).values(revoked_at=now)
         )
         await session.commit()
-        raise HTTPException(status_code=401, detail="Authentication required")
+        raise HTTPException(status_code=401, detail=INVALID_SESSION)
     if token.expires_at <= now or user is None or not user.is_active:
-        raise HTTPException(status_code=401, detail="Authentication required")
+        raise HTTPException(status_code=401, detail=INVALID_SESSION)
     replacement = await _issue_refresh(session, user)
     replacement_row = await session.scalar(
         select(RefreshToken).where(RefreshToken.token_hash == _hash_refresh_token(replacement))
@@ -528,7 +528,7 @@ async def logout(
 async def me(current_user: CurrentUser, session: DbSession) -> dict[str, object]:
     user = await session.get(User, uuid.UUID(str(current_user["sub"])))
     if user is None or not user.is_active:
-        raise HTTPException(status_code=401, detail="Authentication required")
+        raise HTTPException(status_code=401, detail=INVALID_SESSION)
     tenant = await session.get(Tenant, user.tenant_id)
     return {
         "user": {
