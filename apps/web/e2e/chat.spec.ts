@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ACCOUNT, held, message, mockApi, type Handler, type Reply } from "./mock.ts";
+import { ACCOUNT, MEMBER, document, documentList, held, message, mockApi, type Handler, type Reply } from "./mock.ts";
 
 const QUESTION = "Phụ cấp công tác là bao nhiêu?";
 const ANSWER = "Ba trăm nghìn đồng mỗi ngày.";
@@ -34,10 +34,12 @@ async function openChats(page: Page, reply: Handler, more: Record<string, Handle
 
 test("question shows while waiting", async ({ page }) => {
   await mockApi(page, {
+    "GET /v1/documents": { json: documentList(document()) },
     "POST /v1/chat/sessions": { status: 201, json: { id: "new", title: "Cuộc trò chuyện mới" } },
     "POST /v1/chat/sessions/:id/messages": held(SENT).handler,
   });
   await page.goto("/app/chat");
+  await expect(page.getByText("Bắt đầu cuộc trò chuyện mới")).toBeVisible();
   await input(page).fill(QUESTION);
   await input(page).press("Enter");
   await expect(question(page)).toBeVisible();
@@ -224,4 +226,20 @@ test("header does not overlap", async ({ page }) => {
   const inner = await page.locator(".docite-app__header-left").evaluate((el) => el.scrollWidth);
   const account = (await page.getByRole("button", { name: "Mở menu tài khoản" }).boundingBox())!;
   expect(title.x + inner).toBeLessThanOrEqual(account.x);
+});
+
+test("chat without documents", async ({ page }) => {
+  await mockApi(page, { "GET /v1/documents": { json: documentList(document({ status: "processing" })) } });
+  await page.goto("/app/chat");
+  await expect(page.getByText("Kho chưa có tài liệu sẵn sàng.")).toBeVisible();
+  await page.getByRole("link", { name: "Tải tài liệu lên" }).click();
+  await expect(page).toHaveURL("/app/documents");
+});
+
+test("chat without documents, member", async ({ page }) => {
+  await mockApi(page, { "GET /v1/auth/me": { json: MEMBER } });
+  await page.goto("/app/chat");
+  await expect(page.getByText("Kho chưa có tài liệu sẵn sàng.")).toBeVisible();
+  await expect(page.getByText("Liên hệ quản trị viên để tải tài liệu lên.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Tải tài liệu lên" })).toHaveCount(0);
 });

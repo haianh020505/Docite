@@ -48,6 +48,7 @@ function DocumentName({ doc, onOpen, className }: { doc: DocItem; onOpen: (doc: 
 export default function DocumentsPage() {
   const [session, setSession] = useState<Session | null>(() => getSession());
   const [docs, setDocs] = useState<DocItem[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [quota, setQuota] = useState<{ document_count: number; max_documents: number; storage_used_bytes: number; storage_quota_bytes: number; max_file_bytes: number }>({ document_count: 0, max_documents: LIMITS.maxDocumentsPerOrg, storage_used_bytes: 0, storage_quota_bytes: LIMITS.maxTotalStorageMb * 1024 * 1024, max_file_bytes: LIMITS.maxFileSizeMb * 1024 * 1024 });
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -74,6 +75,7 @@ export default function DocumentsPage() {
       oldestUseful.current = request;
       setDocs(result.items);
       setQuota(result.quota);
+      setLoaded(true);
       setLoadError(null);
     }).catch((err) => {
       if (request >= oldestUseful.current) setLoadError(apiErrorMessage(err));
@@ -178,6 +180,26 @@ export default function DocumentsPage() {
     if (session?.role !== "admin") return;
     handleProcessFile(e.dataTransfer.files);
   }
+
+  function typeSelect(d: DocItem) {
+    return (
+      <select
+        value={d.docType ?? ""}
+        onChange={(e) => changeDocumentType(d, (e.target.value || null) as DocType | null)}
+        aria-label={`Loại tài liệu của ${d.name}`}
+        className="docite-field !min-h-[38px] !py-1.5 !px-3 text-xs max-w-[12rem]"
+      >
+        {/* The automatic option names the type detection applied. */}
+        <DocTypeOptions autoLabel={d.docType === null ? docTypeText(d) : docTypeLabel(null)} />
+      </select>
+    );
+  }
+
+  const emptyText = !loaded
+    ? null
+    : docs.length > 0
+      ? ["Không tìm thấy tài liệu", "Thử đổi từ khóa hoặc bộ lọc để xem các tài liệu khác trong kho."]
+      : ["Chưa có tài liệu nào", session?.role === "admin" ? "Tải lên tệp PDF đầu tiên để bắt đầu hỏi đáp." : "Liên hệ quản trị viên để tải tài liệu lên."];
 
   return (
     <div className="docite-page">
@@ -305,19 +327,19 @@ export default function DocumentsPage() {
       </div>
 
       <div className={reading ? "grid items-start gap-5 lg:grid-cols-12" : undefined}>
-      <section ref={docsTableRef} className="docite-panel docite-table-shell scroll-mt-6 min-w-0 lg:col-span-7" aria-labelledby="documents-table-title">
+      {(loaded || !loadError) && <section ref={docsTableRef} className="docite-panel docite-table-shell scroll-mt-6 min-w-0 lg:col-span-7" aria-labelledby="documents-table-title">
         <h2 id="documents-table-title" className="sr-only">Danh sách tài liệu</h2>
 
-        {/* Mobile card list (< 640px) */}
-        <div className="divide-y divide-slate-100 sm:hidden">
+        {/* Cards: below 1280px, and beside the reader */}
+        <div className={`divide-y divide-slate-100 ${reading ? "" : "xl:hidden"}`}>
           {paginatedDocs.map((d) => (
             <div key={d.id} className="p-4 space-y-2.5">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-start gap-2.5 min-w-0">
                   <FileText size={18} className="text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
                   <div className="min-w-0">
-                    <DocumentName doc={d} onOpen={setReading} className="font-semibold text-sm text-slate-800 break-all" />
-                    <p className="mt-0.5 text-xs text-slate-500">{docTypeText(d)}</p>
+                    <DocumentName doc={d} onOpen={setReading} className="font-semibold text-sm text-slate-800 [overflow-wrap:anywhere]" />
+                    {session?.role === "admin" && d.status === "Ready" ? <div className="mt-1.5">{typeSelect(d)}</div> : <p className="mt-0.5 text-xs text-slate-500">{docTypeText(d)}</p>}
                   </div>
                 </div>
                 <span className={`docite-status shrink-0 ${d.status === "Ready" ? "docite-status--ready" : d.status === "Processing" ? "docite-status--processing" : "docite-status--failed"}`}>
@@ -343,17 +365,9 @@ export default function DocumentsPage() {
               </div>
             </div>
           ))}
-          {filtered.length === 0 && (
-            <div className="docite-empty p-8">
-              <FileText size={24} aria-hidden="true" />
-              <strong>Không tìm thấy tài liệu</strong>
-              <span>Thử đổi từ khóa hoặc bộ lọc để xem các tài liệu khác trong kho.</span>
-            </div>
-          )}
         </div>
 
-        {/* Desktop table (>= 640px) */}
-        <div className="hidden sm:block overflow-x-auto">
+        {!reading && filtered.length > 0 && <div className="hidden xl:block overflow-x-auto">
           <table className="docite-table">
             <thead>
               <tr>
@@ -373,15 +387,7 @@ export default function DocumentsPage() {
                   {session?.role === "admin" && <td>{d.uploadDate}</td>}
                   <td>
                     {session?.role === "admin" && d.status === "Ready" ? (
-                      <select
-                        value={d.docType ?? ""}
-                        onChange={(e) => changeDocumentType(d, (e.target.value || null) as DocType | null)}
-                        aria-label={`Loại tài liệu của ${d.name}`}
-                        className="docite-field !min-h-[38px] !py-1.5 !px-3 text-xs"
-                      >
-                        {/* The automatic option names the type detection applied. */}
-                        <DocTypeOptions autoLabel={d.docType === null ? docTypeText(d) : docTypeLabel(null)} />
-                      </select>
+                      typeSelect(d)
                     ) : docTypeText(d)}
                   </td>
                   <td><span className={`docite-status ${d.status === "Ready" ? "docite-status--ready" : d.status === "Processing" ? "docite-status--processing" : "docite-status--failed"}`}>{d.status === "Ready" ? "Sẵn sàng" : d.status === "Processing" ? "Đang xử lý" : "Lỗi xử lý"}</span>{d.status === "Failed" && d.errorMessage && <p className="mt-1 text-xs text-red-600">{d.errorMessage}</p>}</td>
@@ -398,16 +404,17 @@ export default function DocumentsPage() {
                   </td>}
                 </tr>
               ))}
-              {filtered.length === 0 && (
-                <tr>
-                  <td colSpan={session?.role === "admin" ? 6 : 3}>
-                    <div className="docite-empty"><FileText size={24} aria-hidden="true" /><strong>Không tìm thấy tài liệu</strong><span>Thử đổi từ khóa hoặc bộ lọc để xem các tài liệu khác trong kho.</span></div>
-                  </td>
-                </tr>
-              )}
             </tbody>
           </table>
-        </div>
+        </div>}
+        {!loaded && !loadError && <div className="docite-empty" role="status">Đang tải tài liệu…</div>}
+        {emptyText && filtered.length === 0 && (
+          <div className="docite-empty">
+            <FileText size={24} aria-hidden="true" />
+            <strong>{emptyText[0]}</strong>
+            <span>{emptyText[1]}</span>
+          </div>
+        )}
         <Pagination
           currentPage={safePage}
           totalPages={totalPages}
@@ -417,7 +424,7 @@ export default function DocumentsPage() {
           itemLabel="tài liệu"
           scrollTargetRef={docsTableRef}
         />
-      </section>
+      </section>}
       {reading && <DocumentReader documentId={reading.id} filename={reading.name} onClose={() => setReading(null)} className="lg:col-span-5" />}
       </div>
 

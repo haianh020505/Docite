@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { document, documentList, held, mockApi, type Handler, type Reply } from "./mock.ts";
+import { expectOnScreen } from "./layout.ts";
+import { MEMBER, document, documentList, held, mockApi, type Handler, type Reply } from "./mock.ts";
 
 const PROCESSING = { json: documentList(document({ status: "processing" })) };
 const READY = { json: documentList(document()) };
@@ -108,4 +109,63 @@ test("several files are refused", async ({ page }) => {
   await page.locator(".docite-upload").dispatchEvent("drop", { dataTransfer });
   await expect(page.getByRole("alert")).toHaveText("Mỗi lần chỉ tải lên một tệp.");
   expect(uploads).toHaveLength(0);
+});
+
+test("loading is not empty", async ({ page }) => {
+  await open(page, { "GET /v1/documents": held(EMPTY).handler });
+  await expect(page.getByText("Đang tải tài liệu…")).toBeVisible();
+  await expect(page.getByText("Không tìm thấy tài liệu")).toHaveCount(0);
+});
+
+test("new organization", async ({ page }) => {
+  await open(page, {});
+  await expect(page.getByText("Chưa có tài liệu nào")).toBeVisible();
+  await expect(page.getByText("Tải lên tệp PDF đầu tiên để bắt đầu hỏi đáp.")).toBeVisible();
+});
+
+test("new organization, member", async ({ page }) => {
+  await open(page, { "GET /v1/auth/me": { json: MEMBER } });
+  await expect(page.getByText("Chưa có tài liệu nào")).toBeVisible();
+  await expect(page.getByText("Liên hệ quản trị viên để tải tài liệu lên.")).toBeVisible();
+});
+
+test("search without a match keeps its text", async ({ page }) => {
+  await open(page, { "GET /v1/documents": READY });
+  await expect(status(page)).toBeVisible();
+  await page.getByRole("textbox", { name: "Tìm kiếm tài liệu" }).fill("không có");
+  await expect(page.getByText("Không tìm thấy tài liệu", { exact: true })).toBeVisible();
+  await expect(page.getByText("Chưa có tài liệu nào")).toHaveCount(0);
+});
+
+test("failed load is not empty", async ({ page }) => {
+  await open(page, { "GET /v1/documents": { status: 500, json: {} } });
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByText("Chưa có tài liệu nào")).toHaveCount(0);
+  await expect(page.getByText("Đang tải tài liệu…")).toHaveCount(0);
+});
+
+test("delete is on screen", async ({ page }) => {
+  const filename = `${"a".repeat(126)}.pdf`;
+  await open(page, {
+    "GET /v1/documents": { json: documentList(document({ filename })) },
+    "GET /v1/documents/:id/chunks": { json: { items: [{ chunk_index: 0, page_number: 1, section_path: null, content: "Nội dung" }] } },
+  });
+  const remove = page.getByRole("button", { name: /^Xóa tài liệu a/ });
+  for (const width of [375, 768, 1024, 1280, 1366, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await test.step(`${width}px`, () => expectOnScreen(page, remove));
+  }
+  await page.getByRole("button", { name: filename, exact: true }).click();
+  await expect(page.locator(".docite-reader")).toBeVisible();
+  await test.step("1440px with the reader", () => expectOnScreen(page, remove));
+});
+
+test("type can be changed on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await open(page, { "GET /v1/documents": READY, "PATCH /v1/documents/:id": { json: document({ doc_type: "report" }) } });
+  const type = page.getByRole("combobox", { name: "Loại tài liệu của quy-che.pdf" });
+  const patch = page.waitForRequest((request) => request.method() === "PATCH");
+  await type.selectOption("report");
+  expect((await patch).postDataJSON()).toEqual({ doc_type: "report" });
+  await expect(type).toHaveValue("report");
 });

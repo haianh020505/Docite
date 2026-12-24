@@ -5,7 +5,7 @@ import MessageBubble from "@/components/chat/MessageBubble";
 import ChatInput from "@/components/chat/ChatInput";
 import ConversationHistory from "@/components/chat/ConversationHistory";
 import NewConversationButton from "@/components/chat/NewConversationButton";
-import { backendChatMessages, backendChatSessions, backendCreateChatSession, backendDeleteChatSession, backendRenameChatSession, backendSendMessage } from "@/lib/backendApi";
+import { backendDocuments, backendChatMessages, backendChatSessions, backendCreateChatSession, backendDeleteChatSession, backendRenameChatSession, backendSendMessage } from "@/lib/backendApi";
 import { apiErrorMessage, getSession } from "@/lib/auth";
 import { LIMITS } from "@/config/limits";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -28,6 +28,7 @@ export default function ChatPage() {
   const [deleteTarget, setDeleteTarget] = useState<ChatSession | null>(null);
   const [mutationLoading, setMutationLoading] = useState(false);
   const [dialogError, setDialogError] = useState<string | null>(null);
+  const [noDocuments, setNoDocuments] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false); // below 1024px only
   const [source, setSource] = useState<Citation | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -44,6 +45,10 @@ export default function ChatPage() {
         .catch((err) => setLoadError(apiErrorMessage(err)));
     }, 0);
     return () => window.clearTimeout(timer);
+  }, []);
+  useEffect(() => {
+    // Only a hint: when this fails, the normal empty state stays.
+    void backendDocuments().then(({ items }) => setNoDocuments(!items.some((item) => item.status === "Ready"))).catch(() => {});
   }, []);
   useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [sessions, pending, selectedId]);
 
@@ -155,8 +160,19 @@ export default function ChatPage() {
           {messages.length === 0 && !waitingHere ? (
             <div className="docite-empty flex-1 justify-center my-auto">
               <Bot size={36} aria-hidden="true" />
-              <strong>Bắt đầu cuộc trò chuyện mới</strong>
-              <span>Đặt câu hỏi về tài liệu của {session?.tenantName ?? "tổ chức"} để tra cứu có dẫn nguồn.</span>
+              {noDocuments ? (
+                <>
+                  <strong>Kho chưa có tài liệu sẵn sàng.</strong>
+                  {session?.role === "admin"
+                    ? <Link to="/app/documents" className="docite-btn docite-btn--secondary docite-btn--sm">Tải tài liệu lên</Link>
+                    : <span>Liên hệ quản trị viên để tải tài liệu lên.</span>}
+                </>
+              ) : (
+                <>
+                  <strong>Bắt đầu cuộc trò chuyện mới</strong>
+                  <span>Đặt câu hỏi về tài liệu của {session?.tenantName ?? "tổ chức"} để tra cứu có dẫn nguồn.</span>
+                </>
+              )}
             </div>
           ) : (
             messages.map((m: ChatMessage) => // A new object each time, so choosing the same source again scrolls back to it.

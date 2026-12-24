@@ -5185,7 +5185,11 @@ label {
   gap: 9px;
   color: var(--docite-ink);
   font-weight: 700;
-  white-space: nowrap;
+}
+
+.docite-table__name> :last-child {
+  min-width: 9rem;
+  overflow-wrap: anywhere;
 }
 
 .docite-table__name svg {

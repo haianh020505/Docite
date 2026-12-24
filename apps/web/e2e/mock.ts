@@ -9,6 +9,8 @@ export const ACCOUNT = {
   tenant: { id: "tenant-1", name: "Công ty Kiểm Thử" },
 };
 
+export const MEMBER = { ...ACCOUNT, user: { ...ACCOUNT.user, email: "member@example.com", role: "member" } };
+
 export function document(overrides: Record<string, unknown> = {}) {
   return {
     id: "doc-1",
