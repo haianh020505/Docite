@@ -1,4 +1,4 @@
-import { useId, type RefObject } from "react";
+import { useId } from "react";
 import { Send } from "lucide-react";
 
 interface ChatInputProps {
@@ -9,11 +9,10 @@ interface ChatInputProps {
   readOnly?: boolean;
   sendDisabled?: boolean;
   hint?: string;
-  inputRef?: RefObject<HTMLInputElement | null>;
   demo?: boolean;
 }
 
-export default function ChatInput({ value, onChange, onSubmit, placeholder, readOnly = false, sendDisabled = false, hint, inputRef, demo = false }: ChatInputProps) {
+export default function ChatInput({ value, onChange, onSubmit, placeholder, readOnly = false, sendDisabled = false, hint, demo = false }: ChatInputProps) {
   const hintId = useId();
   return (
     <div className={demo ? "docite-showcase__composer" : "docite-chat__composer"}>
@@ -26,7 +25,6 @@ export default function ChatInput({ value, onChange, onSubmit, placeholder, read
         className="flex gap-2"
       >
         <input
-          ref={inputRef}
           value={value}
           onChange={(event) => onChange?.(event.target.value)}
           placeholder={placeholder}
