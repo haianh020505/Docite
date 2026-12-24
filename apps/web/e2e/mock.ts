@@ -53,6 +53,20 @@ export function member(overrides: Record<string, unknown> = {}) {
   return { ...ACCOUNT.user, is_active: true, created_at: "2026-12-24T03:00:00Z", ...overrides };
 }
 
+export function invite(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "invite-1",
+    role: "member",
+    status: "active",
+    expires_at: "2026-12-31T03:00:00Z",
+    created_at: "2026-12-24T03:00:00Z",
+    is_reusable: true,
+    use_count: 0,
+    code_available: true,
+    ...overrides,
+  };
+}
+
 /** A reply that waits for release(). */
 export function held(reply: Reply) {
   let release = () => {};
