@@ -36,8 +36,17 @@ jobs:
         # The root tsconfig.json lists no files, so a bare `tsc --noEmit` checks nothing.
         run: npx tsc --noEmit -p tsconfig.app.json
 
+      - name: Unit tests
+        run: npm test
+
       - name: Build
         run: npm run build
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser tests
+        run: npm run test:e2e
 
   # ────────────────────────────────────────────────────────────
   # Job 2: API — ruff, pytest
