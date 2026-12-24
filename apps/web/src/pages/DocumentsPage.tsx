@@ -14,6 +14,7 @@ import DocumentReader from "@/components/DocumentReader";
 import { Pagination } from "@/components/Pagination";
 
 const PAGE_SIZE = 5;
+const POLL_MS = 3000;
 
 const DOC_TYPE_LABELS: Record<DocType, string> = {
   legal: "Văn bản pháp quy / quy chế / hợp đồng",
@@ -52,7 +53,11 @@ export default function DocumentsPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
   const docsTableRef = useRef<HTMLElement>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null); // the last action failed
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [uploading, setUploading] = useState<string | null>(null); // file name
+  const requestCount = useRef(0);
+  const oldestUseful = useRef(0); // replies to earlier list requests are out of date
   const [notice, setNotice] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [documentToDelete, setDocumentToDelete] = useState<DocItem | null>(null);
@@ -63,16 +68,34 @@ export default function DocumentsPage() {
     const s = getSession();
     if (!s) return;
     setSession(s);
+    const request = ++requestCount.current;
     void backendDocuments().then((result) => {
+      if (request < oldestUseful.current) return;
+      oldestUseful.current = request;
       setDocs(result.items);
       setQuota(result.quota);
-    }).catch((err) => setError(apiErrorMessage(err)));
+      setLoadError(null);
+    }).catch((err) => {
+      if (request >= oldestUseful.current) setLoadError(apiErrorMessage(err));
+    });
+  }
+
+  /** After a change, lists asked for before it must not bring the old state back. */
+  function dropPendingLists() {
+    oldestUseful.current = requestCount.current + 1;
   }
 
   useEffect(() => {
     const timer = window.setTimeout(refresh, 0);
     return () => window.clearTimeout(timer);
   }, []);
+
+  const processing = docs.some((d) => d.status === "Processing");
+  useEffect(() => {
+    if (!processing) return;
+    const timer = window.setInterval(refresh, POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [processing]);
 
   const summary = {
     count: quota.document_count,
@@ -100,9 +123,10 @@ export default function DocumentsPage() {
   function confirmDeleteDocument() {
     if (!documentToDelete) return;
     backendDeleteDocument(documentToDelete.id).then(() => {
+      dropPendingLists();
       refresh();
       setReading((open) => (open?.id === documentToDelete.id ? null : open));
-      setNotice(`Đã xóa tài liệu "${documentToDelete.name}" và giải phóng ${documentToDelete.sizeMB} MB vào quota kho.`);
+      setNotice(`Đã xóa tài liệu "${documentToDelete.name}" và giải phóng ${documentToDelete.sizeText}.`);
     }).catch((err) => setError(apiErrorMessage(err)));
     setDocumentToDelete(null);
   }
@@ -111,30 +135,40 @@ export default function DocumentsPage() {
     setError(null);
     setNotice(null);
     backendSetDocumentType(doc.id, docType).then((updated) => {
+      dropPendingLists();
       setDocs((items) => items.map((item) => (item.id === updated.id ? updated : item)));
     }).catch((err) => setError(apiErrorMessage(err)));
   }
 
-  function handleProcessFile(file: File) {
-    if (!session) return;
+  function handleProcessFile(files: FileList) {
+    const file = files[0];
+    if (!session || uploading || !file) return;
     setError(null);
     setNotice(null);
 
+    if (files.length > LIMITS.maxFilesPerUpload) {
+      setError("Mỗi lần chỉ tải lên một tệp.");
+      return;
+    }
     if (!file.name.toLowerCase().endsWith(".pdf")) {
-      setError("Hệ thống Docite hiện tại chỉ hỗ trợ xử lý và phân tách tệp định dạng .PDF.");
+      setError("Chỉ hỗ trợ tệp PDF.");
+      return;
+    }
+    if (file.size > quota.max_file_bytes) {
+      setError(`Tệp vượt quá giới hạn ${maxFileMB} MB.`);
       return;
     }
 
-    backendUploadDocument(file, uploadType).then((created) => {
+    setUploading(file.name);
+    backendUploadDocument(file, uploadType).then(() => {
       refresh();
       setPage(1);
-      setNotice(`Đã tải lên "${file.name}" (${created.sizeMB} MB). Đang tiến hành phân tách và chuyển trạng thái sang Ready.`);
-    }).catch((err) => setError(apiErrorMessage(err)));
+      setNotice(`Đã tải lên "${file.name}". Trạng thái sẽ tự cập nhật khi xử lý xong.`);
+    }).catch((err) => setError(apiErrorMessage(err))).finally(() => setUploading(null));
   }
 
   function onFileInput(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (file) handleProcessFile(file);
+    if (e.target.files) handleProcessFile(e.target.files);
     e.target.value = "";
   }
 
@@ -142,8 +176,7 @@ export default function DocumentsPage() {
     e.preventDefault();
     setIsDragging(false);
     if (session?.role !== "admin") return;
-    const file = e.dataTransfer.files?.[0];
-    if (file) handleProcessFile(file);
+    handleProcessFile(e.dataTransfer.files);
   }
 
   return (
@@ -194,10 +227,10 @@ export default function DocumentsPage() {
         </section>
       )}
 
-      {error && (
+      {(error ?? loadError) && (
         <div className="docite-notice docite-notice--error mb-3" role="alert">
           <AlertCircle size={18} aria-hidden="true" />
-          <span>{error}</span>
+          <span>{error ?? loadError}</span>
         </div>
       )}
       {notice && (
@@ -216,14 +249,14 @@ export default function DocumentsPage() {
             }}
             onDragLeave={() => setIsDragging(false)}
             onDrop={onDrop}
-            className={`docite-upload !min-h-[110px] !p-4 flex-1 ${isDragging ? "is-dragging" : ""}`}
+            className={`docite-upload !min-h-[110px] !p-4 flex-1 ${isDragging && !uploading ? "is-dragging" : ""} ${uploading ? "!cursor-progress opacity-70" : ""}`}
           >
             <span className="docite-upload__icon !w-9 !h-9 !mb-1.5"><UploadCloud size={20} aria-hidden="true" /></span>
-            <span className="docite-upload__title text-xs sm:text-sm">Kéo-thả tệp PDF vào đây hoặc bấm để chọn tệp</span>
+            <span className="docite-upload__title text-xs sm:text-sm [overflow-wrap:anywhere]" role="status">{uploading ? `Đang tải lên ${uploading}…` : "Kéo-thả tệp PDF vào đây hoặc bấm để chọn tệp"}</span>
             <span className="docite-upload__copy !mt-0.5 text-xs">
-              Mỗi file tối đa <strong>{maxFileMB} MB</strong>. Vượt giới hạn sẽ bị từ chối ngay lập tức (tương đương mã lỗi HTTP 413).
+              Mỗi tệp tối đa {maxFileMB} MB.
             </span>
-            <input type="file" accept=".pdf" onChange={onFileInput} className="sr-only" />
+            <input type="file" accept=".pdf" disabled={uploading !== null} onChange={onFileInput} className="sr-only" />
           </label>
           <label className="docite-settings__field sm:w-72 sm:self-center">
             <span>Loại tài liệu</span>
@@ -295,7 +328,7 @@ export default function DocumentsPage() {
               <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
                 {session?.role === "admin" && (
                   <>
-                    <span>{d.sizeMB} MB · {d.uploadDate}</span>
+                    <span>{d.sizeText} · {d.uploadDate}</span>
                     <button
                       type="button"
                       onClick={() => setDocumentToDelete(d)}
@@ -336,7 +369,7 @@ export default function DocumentsPage() {
               {paginatedDocs.map((d) => (
                 <tr key={d.id}>
                   <td><div className="docite-table__name"><FileText size={16} aria-hidden="true" /><DocumentName doc={d} onOpen={setReading} /></div></td>
-                  {session?.role === "admin" && <td className="docite-table__mono">{d.sizeMB} MB</td>}
+                  {session?.role === "admin" && <td className="docite-table__mono">{d.sizeText}</td>}
                   {session?.role === "admin" && <td>{d.uploadDate}</td>}
                   <td>
                     {session?.role === "admin" && d.status === "Ready" ? (
@@ -398,7 +431,7 @@ export default function DocumentsPage() {
       >
         {documentToDelete && (
           <p>
-            Tài liệu <strong>"{documentToDelete.name}"</strong> sẽ bị xóa khỏi kho. Dung lượng {documentToDelete.sizeMB} MB sẽ được giải phóng. Hành động này không thể hoàn tác.
+            Tài liệu <strong>"{documentToDelete.name}"</strong> sẽ bị xóa khỏi kho. Dung lượng {documentToDelete.sizeText} sẽ được giải phóng. Hành động này không thể hoàn tác.
           </p>
         )}
       </ConfirmDialog>

@@ -15,7 +15,7 @@ export interface DocItem {
   id: string;
   tenant_id?: string;
   name: string;
-  sizeMB: number;
+  sizeText: string;
   uploadDate: string;
   status: DocStatus;
   errorMessage?: string | null;

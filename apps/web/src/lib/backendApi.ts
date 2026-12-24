@@ -1,4 +1,5 @@
 import { apiRequest } from "./auth";
+import { formatSize } from "./format";
 import type { ChatMessage, ChatSession, Citation, DocChunk, DocItem, DocType, Invite, Member, Role } from "./types";
 
 interface DocumentPayload {
@@ -27,7 +28,7 @@ function docItem(item: DocumentPayload): DocItem {
   return {
     id: item.id,
     name: item.filename,
-    sizeMB: Math.round((item.size_bytes / 1024 / 1024) * 10) / 10,
+    sizeText: formatSize(item.size_bytes),
     uploadDate: new Date(item.created_at).toLocaleDateString("vi-VN"),
     status: item.status === "ready" ? "Ready" : item.status === "failed" ? "Failed" : "Processing",
     errorMessage: item.error_message,
