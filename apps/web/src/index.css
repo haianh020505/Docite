@@ -136,13 +136,6 @@ body {
 }
 
 button,
-input,
-select,
-textarea {
-  font: inherit;
-}
-
-button,
 a,
 summary,
 label {
@@ -6033,6 +6026,7 @@ label {
   display: flex;
   align-items: flex-start;
   gap: 10px;
+  margin-bottom: 18px;
   border: 1px solid var(--primitive-violet-200);
   border-radius: 14px;
   padding: 12px;

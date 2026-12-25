@@ -15,6 +15,7 @@ from app.models.user import User
 
 DbSession = Annotated[AsyncSession, Depends(get_session)]
 _bearer = HTTPBearer(auto_error=False)
+INVALID_SESSION = "Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại."
 
 
 async def get_db(session: DbSession) -> AsyncIterator[AsyncSession]:
@@ -25,7 +26,7 @@ async def get_db(session: DbSession) -> AsyncIterator[AsyncSession]:
 def _unauthorized() -> HTTPException:
     return HTTPException(
         status_code=401,
-        detail="Authentication required",
+        detail=INVALID_SESSION,
         headers={"WWW-Authenticate": "Bearer"},
     )
 
@@ -64,14 +65,14 @@ async def get_tenant_id(current_user: CurrentUser) -> uuid.UUID:
     if not value:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Tenant context missing",
+            detail=INVALID_SESSION,
         )
     try:
         return uuid.UUID(str(value))
     except (AttributeError, ValueError) as exc:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid tenant context",
+            detail=INVALID_SESSION,
         ) from exc
 
 

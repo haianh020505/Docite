@@ -6,7 +6,7 @@ import {
   backendSetDocumentType,
   backendUploadDocument,
 } from "@/lib/backendApi";
-import { getSession } from "@/lib/auth";
+import { apiErrorMessage, getSession } from "@/lib/auth";
 import { LIMITS } from "@/config/limits";
 import type { DocItem, DocType, Session } from "@/lib/types";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -66,7 +66,7 @@ export default function DocumentsPage() {
     void backendDocuments().then((result) => {
       setDocs(result.items);
       setQuota(result.quota);
-    }).catch((err) => setError(err instanceof Error ? err.message : "Không thể tải tài liệu."));
+    }).catch((err) => setError(apiErrorMessage(err)));
   }
 
   useEffect(() => {
@@ -103,7 +103,7 @@ export default function DocumentsPage() {
       refresh();
       setReading((open) => (open?.id === documentToDelete.id ? null : open));
       setNotice(`Đã xóa tài liệu "${documentToDelete.name}" và giải phóng ${documentToDelete.sizeMB} MB vào quota kho.`);
-    }).catch((err) => setError(err instanceof Error ? err.message : "Xóa tài liệu thất bại."));
+    }).catch((err) => setError(apiErrorMessage(err)));
     setDocumentToDelete(null);
   }
 
@@ -112,7 +112,7 @@ export default function DocumentsPage() {
     setNotice(null);
     backendSetDocumentType(doc.id, docType).then((updated) => {
       setDocs((items) => items.map((item) => (item.id === updated.id ? updated : item)));
-    }).catch((err) => setError(err instanceof Error ? err.message : "Đổi loại tài liệu thất bại."));
+    }).catch((err) => setError(apiErrorMessage(err)));
   }
 
   function handleProcessFile(file: File) {
@@ -129,7 +129,7 @@ export default function DocumentsPage() {
       refresh();
       setPage(1);
       setNotice(`Đã tải lên "${file.name}" (${created.sizeMB} MB). Đang tiến hành phân tách và chuyển trạng thái sang Ready.`);
-    }).catch((err) => setError(err instanceof Error ? err.message : "Tải lên thất bại."));
+    }).catch((err) => setError(apiErrorMessage(err)));
   }
 
   function onFileInput(e: React.ChangeEvent<HTMLInputElement>) {

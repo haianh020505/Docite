@@ -24,7 +24,6 @@ def test_local_development_allows_vite_loopback_origins() -> None:
         "http://127.0.0.1:5173",
     ]
 
-
     with pytest.raises(ValidationError, match=r"must not contain '\*'"):
         Settings(allowed_origins=["*"])
 

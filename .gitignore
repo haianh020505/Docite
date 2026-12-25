@@ -47,6 +47,8 @@ notebooks/*.ipynb
 # ─── Build artifacts ───────────────────────────
 apps/web/dist/
 apps/web/.vite/
+apps/web/test-results/
+apps/web/playwright-report/
 
 # ─── Editor ────────────────────────────────────
 .vscode/*
@@ -66,3 +68,6 @@ logs/
 # ─── Eval corpus (downloaded, not committed) ───
 evals/datasets/pdfs/
 evals/.work/
+
+# ─── UI audit evidence (local, summary in docs/reports/) ───
+/audit/

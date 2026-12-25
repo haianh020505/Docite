@@ -9,6 +9,7 @@ type ConfirmDialogProps = {
   confirmLabel: string;
   busy?: boolean;
   danger?: boolean;
+  error?: string | null;
   onConfirm: () => void;
   onCancel: () => void;
 };
@@ -21,6 +22,7 @@ export function ConfirmDialog({
   confirmLabel,
   busy = false,
   danger = true,
+  error,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
@@ -52,6 +54,7 @@ export function ConfirmDialog({
         </span>
         <h2 id={titleId} className="docite-dialog__title">{title}</h2>
         <div className="docite-dialog__text">{children}</div>
+        {error && <p className="docite-dialog__error" role="alert">{error}</p>}
       </div>
       <div className="docite-dialog__actions">
         <button type="button" disabled={busy} onClick={onCancel} className="docite-btn docite-btn--secondary docite-btn--md">

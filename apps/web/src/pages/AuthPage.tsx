@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import OtpInput from "@/components/OtpInput";
 import { ArrowLeft, Building2, Eye, EyeOff, KeyRound, LockKeyhole, Mail, ShieldCheck, Sparkles } from "lucide-react";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { DociteLogo } from "@/components/DociteLogo";
 import {
   apiErrorMessage,
@@ -12,6 +12,7 @@ import {
   requestPasswordReset,
   resetPassword,
   verifyPasswordResetOtp,
+  type AuthState,
 } from "@/lib/auth";
 import { LIMITS } from "@/config/limits";
 
@@ -26,6 +27,7 @@ const tabs: { id: Tab; label: string; shortLabel: string; description: string }[
 
 export default function AuthPage() {
   const navigate = useNavigate();
+  const state = useLocation().state as AuthState;
   const [searchParams] = useSearchParams();
   const initialTab: Tab = searchParams.get("tab") === "register" ? "register" : searchParams.get("tab") === "invite" ? "invite" : "login";
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -66,7 +68,7 @@ export default function AuthPage() {
   }, [resendAt]);
 
   function goApp() {
-    navigate("/app/chat");
+    navigate(state?.from ?? "/app/chat");
   }
 
   function fail(message: string, fields: string[]) {
@@ -427,6 +429,13 @@ export default function AuthPage() {
                 <div className="docite-auth__error" role="alert">
                   <span className="docite-auth__error-mark">!</span>
                   <span>{error}</span>
+                </div>
+              )}
+
+              {tab === "login" && state?.message && (
+                <div className="docite-auth__notice" role="status">
+                  <LockKeyhole size={17} aria-hidden="true" />
+                  <span>{state.message}</span>
                 </div>
               )}
 

@@ -62,6 +62,7 @@ export default function MembersPage() {
   const [pendingInviteRole, setPendingInviteRole] = useState<Role | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [dialogError, setDialogError] = useState<string | null>(null);
 
   const refresh = useCallback(() => {
     const currentSession = getSession();
@@ -173,15 +174,24 @@ export default function MembersPage() {
     if (!visibleMember || tab !== "members") closeMemberMenu();
   }, [openMemberMenu, tab, visibleMembers]);
 
+  function closeDialog() {
+    if (busy) return;
+    setInviteToRevoke(null);
+    setPendingInviteRole(null);
+    setPendingMemberAction(null);
+    setDialogError(null);
+  }
+
   async function confirmRevokeInvite() {
     if (!inviteToRevoke || busy) return;
     setBusy(true);
+    setDialogError(null);
     try {
       await backendRevokeInvite(inviteToRevoke.id);
       refresh();
       setInviteToRevoke(null);
     } catch (err) {
-      setError(apiErrorMessage(err));
+      setDialogError(apiErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -250,6 +260,7 @@ export default function MembersPage() {
     if (!pendingInviteRole || busy) return;
     const targetRole = pendingInviteRole;
     setBusy(true);
+    setDialogError(null);
     try {
       const created = await backendCreateInvite(targetRole);
       setInvites((current) => [created, ...current]);
@@ -262,7 +273,7 @@ export default function MembersPage() {
         await handleCopy(created.code, created.id);
       }
     } catch (err) {
-      setError(apiErrorMessage(err));
+      setDialogError(apiErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -271,6 +282,7 @@ export default function MembersPage() {
   async function confirmMemberAction() {
     if (!pendingMemberAction || busy) return;
     setBusy(true);
+    setDialogError(null);
     try {
       if (pendingMemberAction.type === "role") {
         await backendChangeMemberRole(pendingMemberAction.member.id, pendingMemberAction.role);
@@ -285,7 +297,7 @@ export default function MembersPage() {
       refresh();
       setError(null);
     } catch (err) {
-      setError(apiErrorMessage(err));
+      setDialogError(apiErrorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -524,9 +536,9 @@ export default function MembersPage() {
       )}
 
       {openMemberMenu && memberMenuAnchor && members.filter((member) => member.id === openMemberMenu).map((member) => <MemberMenu key={member.id} anchor={memberMenuAnchor} member={member} busy={busy} onRole={(nextRole) => { closeMemberMenu(); setPendingMemberAction({ type: "role", member, role: nextRole }); }} onDeactivate={() => { closeMemberMenu(); setPendingMemberAction({ type: "deactivate", member }); }} onReactivate={() => { closeMemberMenu(); setPendingMemberAction({ type: "reactivate", member }); }} />)}
-      <ConfirmDialog open={inviteToRevoke !== null} busy={busy} titleId="revoke-invite-title" title="Thu hồi mã mời này?" confirmLabel="Thu hồi mã" onConfirm={() => void confirmRevokeInvite()} onCancel={() => !busy && setInviteToRevoke(null)}>{inviteToRevoke && <p>Mã mời này sẽ vô hiệu hóa ngay lập tức. Ai chưa dùng mã này sẽ không thể gia nhập bằng mã đó nữa.</p>}</ConfirmDialog>
-      <ConfirmDialog open={pendingInviteRole !== null} busy={busy} danger={false} titleId="create-invite-title" title="Tạo mã mời mới?" confirmLabel="Tạo mã mời" onConfirm={() => void handleCreateInvite()} onCancel={() => !busy && setPendingInviteRole(null)}><p>Tạo mã mời mới với vai trò <strong>{pendingInviteRole && memberRoleLabel(pendingInviteRole)}</strong>? {pendingInviteRole === "member" ? "Mã có thể dùng nhiều lần cho nhiều người và hết hạn sau 7 ngày." : "Mã chỉ dùng một lần và hết hạn sau 7 ngày."}</p></ConfirmDialog>
-      <ConfirmDialog open={pendingMemberAction !== null} busy={busy} danger={pendingMemberAction?.type === "deactivate"} titleId="member-action-title" title={actionTitle} confirmLabel={actionConfirmLabel} onConfirm={() => void confirmMemberAction()} onCancel={() => !busy && setPendingMemberAction(null)}>{pendingMemberAction && <p>{pendingMemberAction.type === "role" ? <>Vai trò của <strong>{pendingMemberAction.member.email}</strong> sẽ đổi thành <strong>{memberRoleLabel(pendingMemberAction.role)}</strong>.</> : pendingMemberAction.type === "reactivate" ? <>Thành viên <strong>{pendingMemberAction.member.email}</strong> sẽ được kích hoạt lại và có thể đăng nhập.</> : <>Thành viên <strong>{pendingMemberAction.member.email}</strong> sẽ bị vô hiệu hóa và các phiên đăng nhập hiện tại sẽ bị thu hồi.</>}</p>}</ConfirmDialog>
+      <ConfirmDialog open={inviteToRevoke !== null} busy={busy} error={dialogError} titleId="revoke-invite-title" title="Thu hồi mã mời này?" confirmLabel="Thu hồi mã" onConfirm={() => void confirmRevokeInvite()} onCancel={closeDialog}>{inviteToRevoke && <p>Mã mời này sẽ vô hiệu hóa ngay lập tức. Ai chưa dùng mã này sẽ không thể gia nhập bằng mã đó nữa.</p>}</ConfirmDialog>
+      <ConfirmDialog open={pendingInviteRole !== null} busy={busy} error={dialogError} danger={false} titleId="create-invite-title" title="Tạo mã mời mới?" confirmLabel="Tạo mã mời" onConfirm={() => void handleCreateInvite()} onCancel={closeDialog}><p>Tạo mã mời mới với vai trò <strong>{pendingInviteRole && memberRoleLabel(pendingInviteRole)}</strong>? {pendingInviteRole === "member" ? "Mã có thể dùng nhiều lần cho nhiều người và hết hạn sau 7 ngày." : "Mã chỉ dùng một lần và hết hạn sau 7 ngày."}</p></ConfirmDialog>
+      <ConfirmDialog open={pendingMemberAction !== null} busy={busy} error={dialogError} danger={pendingMemberAction?.type === "deactivate"} titleId="member-action-title" title={actionTitle} confirmLabel={actionConfirmLabel} onConfirm={() => void confirmMemberAction()} onCancel={closeDialog}>{pendingMemberAction && <p>{pendingMemberAction.type === "role" ? <>Vai trò của <strong>{pendingMemberAction.member.email}</strong> sẽ đổi thành <strong>{memberRoleLabel(pendingMemberAction.role)}</strong>.</> : pendingMemberAction.type === "reactivate" ? <>Thành viên <strong>{pendingMemberAction.member.email}</strong> sẽ được kích hoạt lại và có thể đăng nhập.</> : <>Thành viên <strong>{pendingMemberAction.member.email}</strong> sẽ bị vô hiệu hóa và các phiên đăng nhập hiện tại sẽ bị thu hồi.</>}</p>}</ConfirmDialog>
     </div>
   );
 }

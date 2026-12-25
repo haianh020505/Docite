@@ -22,6 +22,7 @@ export default function ChatPage() {
   const [renameTarget, setRenameTarget] = useState<ChatSession | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ChatSession | null>(null);
   const [mutationLoading, setMutationLoading] = useState(false);
+  const [dialogError, setDialogError] = useState<string | null>(null);
   const [source, setSource] = useState<Citation | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -53,15 +54,23 @@ export default function ChatPage() {
     setError(null);
   }
 
+  function closeDialog() {
+    if (mutationLoading) return;
+    setRenameTarget(null);
+    setDeleteTarget(null);
+    setDialogError(null);
+  }
+
   async function onRename(title: string) {
     if (!renameTarget) return;
     setMutationLoading(true);
+    setDialogError(null);
     try {
       const renamed = await backendRenameChatSession(renameTarget.id, title);
       setSessions((current) => current.map((item) => item.id === renamed.id ? { ...item, title: renamed.title } : item));
       setRenameTarget(null);
     } catch (err) {
-      setError(apiErrorMessage(err));
+      setDialogError(apiErrorMessage(err));
     } finally {
       setMutationLoading(false);
     }
@@ -70,6 +79,7 @@ export default function ChatPage() {
   async function onDelete() {
     if (!deleteTarget) return;
     setMutationLoading(true);
+    setDialogError(null);
     try {
       await backendDeleteChatSession(deleteTarget.id);
       setSessions((current) => {
@@ -80,7 +90,7 @@ export default function ChatPage() {
       if (deleteTarget.id === selectedId) setSource(null);
       setDeleteTarget(null);
     } catch (err) {
-      setError(apiErrorMessage(err));
+      setDialogError(apiErrorMessage(err));
     } finally {
       setMutationLoading(false);
     }
@@ -157,8 +167,8 @@ export default function ChatPage() {
       </section>
         {source?.document_id && <DocumentReader documentId={source.document_id} filename={source.docName} citation={source} onClose={() => setSource(null)} className="lg:col-span-5" />}
       </div>
-      <RenameChatDialog key={renameTarget?.id ?? "rename-chat-dialog"} session={renameTarget} saving={mutationLoading} onSubmit={(title) => void onRename(title)} onCancel={() => setRenameTarget(null)} />
-      <ConfirmDialog open={deleteTarget !== null} titleId="delete-chat-title" title="Xóa cuộc trò chuyện này?" confirmLabel="Xóa cuộc trò chuyện" onConfirm={() => void onDelete()} onCancel={() => setDeleteTarget(null)}>
+      <RenameChatDialog key={renameTarget?.id ?? "rename-chat-dialog"} session={renameTarget} saving={mutationLoading} error={dialogError} onSubmit={(title) => void onRename(title)} onCancel={closeDialog} />
+      <ConfirmDialog open={deleteTarget !== null} busy={mutationLoading} error={dialogError} titleId="delete-chat-title" title="Xóa cuộc trò chuyện này?" confirmLabel="Xóa cuộc trò chuyện" onConfirm={() => void onDelete()} onCancel={closeDialog}>
         {deleteTarget && <p>Cuộc trò chuyện <strong>"{deleteTarget.title}"</strong> và toàn bộ tin nhắn sẽ bị xóa. Hành động này không thể hoàn tác.</p>}
       </ConfirmDialog>
     </div>
