@@ -16,10 +16,10 @@ export const SOURCE_CODE_URL = "https://github.com/haianh020505/Docite";
 
 export const LANDING_COPY = {
   hero: {
-    // Non-breaking spaces: these words must not be split over two lines.
-    title: "Hỏi tài liệu của tổ\u00a0chức, mở đúng\u00a0đoạn làm\u00a0căn\u00a0cứ.",
+    // The middle part gets the marker. Non-breaking spaces: these words must not be split over two lines.
+    title: ["Hỏi tài liệu của tổ\u00a0chức, ", "mở\u00a0đúng\u00a0đoạn", " làm\u00a0căn\u00a0cứ."],
     lead: "Tải PDF lên và hỏi bằng tiếng Việt. Mỗi con số trong câu trả lời mở ra đoạn văn Docite đã dựa vào, để bạn tự kiểm tra.",
-    origin: "Câu hỏi, câu trả lời và đoạn văn lấy từ một lần chạy thật của Docite trên tài liệu công khai.",
+    origin: "Câu hỏi, câu trả lời và đoạn văn lấy từ một lần chạy thật của Docite trên 282 trang tài liệu công khai. Đó cũng là những trang giấy bạn đang thấy.",
   },
   steps: {
     heading: "Ba bước từ tệp PDF đến câu trả lời.",
@@ -36,7 +36,7 @@ export const LANDING_COPY = {
     organizations: [
       {
         name: "Tổ chức A",
-        files: ["Quy-che-nhan-su.pdf", "Chinh-sach-lam-viec-tu-xa.pdf"],
+        file: "Quy-che-nhan-su.pdf",
         question: "Thời gian thử việc tối đa là bao lâu?",
         answer: "60 ngày đối với vị trí cần trình độ từ cao đẳng trở lên, 30 ngày đối với vị trí cần trình độ trung cấp.",
         page: 12,
@@ -44,7 +44,7 @@ export const LANDING_COPY = {
       },
       {
         name: "Tổ chức B",
-        files: ["Bieu-phi-dich-vu-2026.pdf", "Mau-hop-dong-dich-vu.pdf"],
+        file: "Bieu-phi-dich-vu-2026.pdf",
         question: "Mức phí tư vấn tính theo giờ tiêu chuẩn là bao nhiêu?",
         answer: "Chuyên gia phụ trách: 350 USD/giờ, Chuyên viên cao cấp: 220 USD/giờ.",
         page: 3,
@@ -52,7 +52,7 @@ export const LANDING_COPY = {
       },
       {
         name: "Tổ chức C",
-        files: ["Quy-che-dao-tao-2026.pdf", "Huong-dan-hoc-vu.pdf"],
+        file: "Quy-che-dao-tao-2026.pdf",
         question: "Điều kiện xét hoàn thành chương trình đào tạo gồm những gì?",
         answer: "Đủ tín chỉ, GPA từ 2.00 trở lên và hoàn thành chuẩn đầu ra ngoại ngữ.",
         page: 21,
@@ -63,8 +63,17 @@ export const LANDING_COPY = {
   roles: {
     heading: "Ai làm được gì trong tổ chức.",
     items: [
-      { title: "Quản trị viên", link: AUTH_LINKS.register, can: ["Tải lên và xóa PDF", "Xem hạn mức của tổ chức", "Tạo và thu hồi mã mời", "Quản lý thành viên và vai trò", "Đặt câu hỏi"] },
-      { title: "Thành viên", link: AUTH_LINKS.invite, can: ["Gia nhập bằng mã mời", "Đọc mọi tài liệu và mở PDF gốc", "Đặt câu hỏi", "Giữ lịch sử chat riêng"] },
+      { title: "Quản trị viên", link: AUTH_LINKS.register },
+      { title: "Thành viên", link: AUTH_LINKS.invite },
+    ],
+    rights: [
+      { right: "Đặt câu hỏi", admin: true, member: true },
+      { right: "Đọc mọi tài liệu và mở PDF gốc", admin: true, member: true },
+      { right: "Giữ lịch sử chat riêng", admin: true, member: true },
+      { right: "Tải lên và xóa PDF", admin: true, member: false },
+      { right: "Xem hạn mức của tổ chức", admin: true, member: false },
+      { right: "Tạo và thu hồi mã mời", admin: true, member: false },
+      { right: "Quản lý thành viên và vai trò", admin: true, member: false },
     ],
     notes: [
       "Mọi thành viên đọc được mọi tài liệu trong tổ chức. Docite chưa phân quyền theo từng tệp.",
@@ -73,17 +82,20 @@ export const LANDING_COPY = {
   },
   knowFirst: {
     heading: "Điều cần biết trước khi tải tài liệu lên.",
+    // Three parts: before, marked, after.
     items: [
-      { term: "Hạn mức", text: ["Mỗi tổ chức có 20 tài liệu và 200 MB, mỗi tệp tối đa 20 MB. Xóa tài liệu là lấy lại chỗ ngay."] },
-      { term: "Dữ liệu được gửi đi đâu", text: ["Câu hỏi và các đoạn liên quan được gửi tới Groq, một dịch vụ AI bên ngoài, để viết câu trả lời. Tệp PDF gốc không được gửi đi."] },
+      { term: "Hạn mức", text: ["Mỗi tổ chức có ", "20 tài liệu và 200 MB", ", mỗi tệp tối đa 20 MB. Xóa tài liệu là lấy lại chỗ ngay."] },
+      { term: "Dữ liệu được gửi đi đâu", text: ["Câu hỏi và các đoạn liên quan ", "được gửi tới Groq, một dịch vụ AI bên ngoài", ", để viết câu trả lời. Tệp PDF gốc không được gửi đi."] },
       {
         term: "Câu trả lời có thể sai",
-        text: [
-          "Không có trong tài liệu thì Docite nói không tìm thấy. Câu trả lời vẫn có thể sai, nên hãy mở nguồn để kiểm tra.",
-          "Chúng tôi hỏi thử 33 câu không có đáp án: 30 câu được trả lời là không tìm thấy. Trong 17 số trích dẫn đọc tay, cả 17 trỏ đúng đoạn chứng minh. Tự đo, mẫu nhỏ.",
+        text: ["Không có trong tài liệu thì Docite nói không tìm thấy. Câu trả lời ", "vẫn có thể sai", ", nên hãy mở nguồn để kiểm tra."],
+        measures: [
+          { total: 33, good: 30, label: "Hỏi thử 33 câu không có đáp án: 30 câu được trả lời là không tìm thấy." },
+          { total: 17, good: 17, label: "Đọc tay 17 số trích dẫn: cả 17 trỏ đúng đoạn chứng minh." },
         ],
+        note: "Tự đo, mẫu nhỏ.",
       },
-      { term: "Đồ án môn học", text: ["Docite là đồ án môn học (Project III)."], link: { label: "Mã nguồn và liên hệ trên GitHub", href: SOURCE_CODE_URL } },
+      { term: "Đồ án môn học", text: ["Docite là ", "đồ án môn học", " (Project III)."], link: { label: "Mã nguồn và liên hệ trên GitHub", href: SOURCE_CODE_URL } },
     ],
   },
   faq: {

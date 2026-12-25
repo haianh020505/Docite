@@ -1,22 +1,32 @@
-/* Landing page. Every class starts with lp-. Colours, geometry and timing follow
-   docs/superpowers/specs/2026-12-25-landing-prototype/. */
+/* Landing page. Every class starts with lp-. One field of cobalt, white paper and the yellow of a marker.
+   The 282 pages of components/landing/stage/ move behind everything that has no background of its own. */
 .lp {
+  --lp-field: #12246c; /* FIELD in stage.ts: change both */
+  --lp-field-deep: #0d1b54;
   --lp-cobalt: var(--color-brand-primary);
-  --lp-cobalt-deep: #172c6b;
   --lp-ink: #14204a;
   --lp-ink-2: #46527a;
-  --lp-field: #e8eefa;
-  --lp-rule: #b9c8e8;
+  --lp-pale: #c5d1f2;
+  --lp-line: rgb(255 255 255 / 24%);
+  --lp-rule: #cbd5ec;
   --lp-mark: #ffe27a;
   --lp-ease: cubic-bezier(.16, 1, .3, 1);
   --lp-print: "Times New Roman", Tinos, serif;
-  color: var(--lp-ink);
+  position: relative;
+  color: #fff;
+  background: var(--lp-field);
   font-family: "Be Vietnam Pro", system-ui, sans-serif;
   line-height: 1.6;
 }
 
 html:has(.lp) {
   scroll-padding-top: 96px; /* the sticky header, and some air */
+  background: #12246c;
+}
+
+.lp ::selection {
+  color: var(--lp-ink);
+  background: var(--lp-mark);
 }
 
 .lp :is(h1, h2, h3) {
@@ -25,22 +35,15 @@ html:has(.lp) {
 }
 
 .lp h1 {
-  max-width: 13.2em;
-  font-size: clamp(2.2rem, 3.9vw, 3.35rem);
-  letter-spacing: -.032em;
+  font-size: clamp(2.6rem, 4.5vw, 4.25rem);
+  letter-spacing: -.035em;
   line-height: 1.16;
 }
 
 .lp h2 {
-  max-width: 18em;
-  font-size: clamp(1.75rem, 2.8vw, 2.5rem);
-  letter-spacing: -.026em;
-  line-height: 1.2;
-}
-
-.lp h3 {
-  font-size: 1.125rem;
-  line-height: 1.4;
+  font-size: clamp(2rem, 3.6vw, 3.25rem);
+  letter-spacing: -.03em;
+  line-height: 1.18;
 }
 
 .lp p {
@@ -51,6 +54,95 @@ html:has(.lp) {
   outline: none;
 }
 
+.lp :focus-visible {
+  outline: 3px solid var(--lp-mark);
+  outline-offset: 3px;
+}
+
+.lp-lead {
+  max-width: 31em;
+  color: var(--lp-pale);
+  font-size: 1.125rem;
+}
+
+.lp-wrap {
+  width: min(1280px, 100% - 64px);
+  margin: 0 auto;
+}
+
+/* The pages. */
+.lp-stage {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.lp-stage canvas {
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity .9s ease-out;
+}
+
+.lp-stage .is-ready {
+  opacity: 1;
+}
+
+.lp main,
+.lp-footer {
+  position: relative;
+  isolation: isolate; /* z-index -1 inside stays in front of the pages */
+}
+
+/* Buttons. */
+.lp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  border: 1.5px solid transparent;
+  border-radius: 10px;
+  padding: 0 24px;
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background .2s, border-color .2s, color .2s;
+}
+
+.lp-btn--solid {
+  color: var(--lp-ink);
+  background: var(--lp-mark);
+}
+
+.lp-btn--solid:hover {
+  background: #fff;
+}
+
+.lp-btn--line {
+  border-color: rgb(255 255 255 / 55%);
+  color: #fff;
+  background: var(--lp-field);
+}
+
+.lp-btn--line:hover {
+  border-color: #fff;
+}
+
+.lp-btn--ink {
+  border-color: #9db0da;
+  color: var(--lp-cobalt);
+}
+
+.lp-btn--ink:hover {
+  border-color: var(--lp-cobalt);
+}
+
+.lp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
 /* Pieces of the app, at the size of this page. */
 .lp :is(.docite-status, .docite-citation-number) {
   font-size: .875rem;
@@ -59,12 +151,9 @@ html:has(.lp) {
 .lp .docite-citation-number {
   min-width: 24px;
   height: 24px;
+  color: var(--lp-ink);
+  background: var(--lp-mark);
   cursor: inherit;
-}
-
-.lp .docite-citation-number:hover {
-  color: var(--docite-accent);
-  background: var(--docite-accent-soft);
 }
 
 .lp .docite-invite-code {
@@ -78,59 +167,7 @@ html:has(.lp) {
   white-space: nowrap;
 }
 
-.lp-wrap {
-  width: min(1240px, 100% - 48px);
-  margin: 0 auto;
-}
-
-.lp-section {
-  scroll-margin-top: -40px;
-  padding: 104px 0;
-  background: #fff;
-}
-
-.lp-section--field {
-  background: var(--lp-field);
-}
-
-.lp-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 48px;
-  border: 1.5px solid transparent;
-  border-radius: 10px;
-  padding: 0 22px;
-  font-size: 1rem;
-  font-weight: 600;
-  white-space: nowrap;
-  transition: background .2s, border-color .2s;
-}
-
-.lp-btn--solid {
-  color: #fff;
-  background: var(--lp-cobalt);
-}
-
-.lp-btn--solid:hover {
-  background: var(--lp-cobalt-deep);
-}
-
-.lp-btn--line {
-  border-color: #9db0da;
-  color: var(--lp-cobalt);
-}
-
-.lp-btn--line:hover {
-  border-color: var(--lp-cobalt);
-}
-
-.lp-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
+/* Header. */
 .lp-skip {
   position: fixed;
   z-index: 40;
@@ -138,8 +175,8 @@ html:has(.lp) {
   left: 24px;
   border-radius: 10px;
   padding: 12px 18px;
-  color: #fff;
-  background: var(--lp-cobalt);
+  color: var(--lp-ink);
+  background: var(--lp-mark);
   font-weight: 600;
 }
 
@@ -155,8 +192,8 @@ html:has(.lp) {
   align-items: center;
   gap: 40px;
   height: 72px;
-  padding: 0 max(24px, calc((100vw - 1240px) / 2));
-  background: #fff;
+  padding: 0 max(32px, calc((100vw - 1280px) / 2));
+  background: var(--lp-field);
   font-size: .9375rem;
 }
 
@@ -170,7 +207,8 @@ html:has(.lp) {
   font-size: 1.125rem;
 }
 
-.lp-header ul {
+.lp-header ul,
+.lp-footer ul {
   margin: 0;
   padding: 0;
   list-style: none;
@@ -184,14 +222,14 @@ html:has(.lp) {
 .lp-header nav a {
   display: block;
   padding: 10px 0;
-  color: var(--lp-ink-2);
-  text-decoration: none 2px;
+  color: var(--lp-pale);
+  text-decoration: none 3px var(--lp-mark);
   text-underline-offset: 8px;
 }
 
 .lp-header nav a:hover,
 .lp-header nav a[aria-current] {
-  color: var(--lp-cobalt);
+  color: #fff;
 }
 
 .lp-header nav a[aria-current] {
@@ -204,29 +242,37 @@ html:has(.lp) {
   font-size: .9375rem;
 }
 
-.lp-header .lp-btn:not(.lp-btn--line, .lp-btn--solid) {
-  font-weight: 500;
+.lp-header .lp-btn:not(.lp-btn--line, .lp-btn--solid):hover {
+  color: var(--lp-mark);
 }
 
-.lp-header .lp-btn:not(.lp-btn--line, .lp-btn--solid):hover {
-  color: var(--lp-cobalt);
+.lp-header__nav {
+  margin-right: auto;
 }
 
 .lp-header__actions {
   display: flex;
   gap: 10px;
-  margin-left: auto;
+}
+
+.lp-header__icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  margin-right: -30px; /* a quiet neighbour of the buttons, not a column of its own */
+  place-items: center;
+  border-radius: 10px;
+  color: var(--lp-pale);
+  cursor: pointer;
+}
+
+.lp-header__icon:hover {
+  color: var(--lp-mark);
 }
 
 .lp-header__toggle {
   display: none;
-  width: 44px;
-  height: 44px;
-  margin: 0 -11px 0 auto; /* its icon ends where the text ends */
-  place-items: center;
-  border-radius: 10px;
-  color: var(--lp-cobalt);
-  cursor: pointer;
+  color: #fff;
 }
 
 .lp-menu {
@@ -236,11 +282,11 @@ html:has(.lp) {
   max-width: none;
   max-height: calc(100dvh - 72px);
   overflow-y: auto;
-  padding: 8px 24px 24px;
-  border-top: 1.5px solid var(--lp-rule);
-  color: var(--lp-ink);
-  background: #fff;
-  box-shadow: 0 24px 40px -20px rgb(14 26 74 / 35%);
+  padding: 8px 32px 24px;
+  border-top: 1.5px solid var(--lp-line);
+  color: #fff;
+  background: var(--lp-field);
+  box-shadow: 0 24px 40px -10px rgb(6 12 40 / 60%);
 }
 
 .lp-menu__actions {
@@ -256,68 +302,108 @@ html:has(.lp) {
 
 .lp-menu__actions .lp-btn:not(.lp-btn--line, .lp-btn--solid) {
   order: 1;
-  border-color: var(--lp-rule);
+  border-color: var(--lp-line);
 }
 
 .lp-menu li {
-  border-top: 1.5px solid var(--lp-rule);
+  border-top: 1.5px solid var(--lp-line);
 }
 
-@media (max-width: 1179.98px) {
+@media (max-width: 1239.98px) {
   .lp-header__nav,
   .lp-header__actions {
     display: none;
   }
 
+  .lp-logo {
+    margin-right: auto;
+  }
+
   .lp-header__toggle {
     display: grid;
+    margin-right: -11px; /* its icon ends where the text ends */
   }
 }
 
-@media (min-width: 1180px) {
+@media (min-width: 1240px) {
   .lp-menu {
     display: none;
   }
 }
 
-/* Hero: the copy on the left, the pile behind it on the right. clip, not hidden: scrollIntoView would scroll a hidden box. */
+/* Hero. */
 .lp-hero {
-  position: relative;
-  min-height: 828px;
-  overflow: clip;
-  background: linear-gradient(#f4f7fd, var(--lp-field) 42%);
-}
-
-.lp-hero__copy {
-  position: relative;
-  z-index: 2;
-  width: min(1240px, 100% - 48px);
+  display: grid;
+  grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+  gap: 0 40px;
+  align-items: center;
+  width: min(1280px, 100% - 64px);
+  min-height: max(800px, calc(100svh - 72px));
   margin: 0 auto;
-  padding: 62px 0 48px;
-  pointer-events: none; /* its empty right half must not cover the page */
+  padding: 24px 0 48px;
 }
 
-.lp-hero__copy > * {
-  pointer-events: auto;
+/* The storm thins out behind the text, so that the text stays readable. */
+.lp-hero::before,
+.lp-scene::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto auto 0;
+  width: 62vw;
+  height: 100%;
+  background: linear-gradient(90deg, var(--lp-field) 62%, rgb(18 36 108 / 0%));
+  content: "";
 }
 
-.lp-lead {
-  max-width: 33em;
-  margin: 20px 0 26px;
-  color: var(--lp-ink-2);
-  font-size: 1.125rem;
+.lp-hero::before {
+  height: 100vh;
+  min-height: 860px;
+}
+
+.lp-hero h1 {
+  max-width: 7.4em;
+}
+
+/* The headline gets the marker that the page is about. */
+.lp-swipe {
+  position: relative;
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.lp-swipe > [aria-hidden] {
+  position: absolute;
+  inset: 0 -.14em -.08em;
+  border-radius: .08em;
+  padding: 0 .14em;
+  color: var(--lp-ink);
+  background: linear-gradient(var(--lp-mark), var(--lp-mark)) 0 100% / 100% 92% no-repeat;
+  animation: lp-swipe .9s cubic-bezier(.6, 0, .2, 1) .5s backwards;
+}
+
+@keyframes lp-swipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+.lp-hero .lp-lead {
+  margin: 20px 0 24px;
 }
 
 .lp-questions {
-  max-width: 508px;
-  margin: 36px 0 0;
-  border-bottom: 1.5px solid var(--lp-rule);
+  margin: 30px 0 0;
+  border-bottom: 1.5px solid var(--lp-line);
   padding: 0;
   list-style: none;
 }
 
 .lp-questions > li {
-  border-top: 1.5px solid var(--lp-rule);
+  border-top: 1.5px solid var(--lp-line);
 }
 
 .lp-question {
@@ -333,21 +419,22 @@ html:has(.lp) {
   line-height: 1.4;
   text-align: left;
   cursor: pointer;
+  transition: color .2s;
 }
 
 .lp-question svg {
-  color: #7f92c2;
+  color: var(--lp-pale);
   transition: transform .4s var(--lp-ease), color .2s;
 }
 
-.lp-question:hover svg {
-  color: var(--lp-cobalt);
-  transform: translateX(3px);
+.lp-question:hover,
+.lp-question[aria-expanded="true"],
+.lp-question:is(:hover, [aria-expanded="true"]) svg {
+  color: var(--lp-mark);
 }
 
-.lp-question[aria-expanded="true"],
-.lp-question[aria-expanded="true"] svg {
-  color: var(--lp-cobalt);
+.lp-question:hover svg {
+  transform: translateX(3px);
 }
 
 .lp-question[aria-expanded="true"] svg {
@@ -370,20 +457,17 @@ html:has(.lp) {
 
 .lp-answer p {
   padding-bottom: 6px;
-  font-size: 1rem;
-  line-height: 1.65;
 }
 
 .lp-answer .lp-answer__source {
-  padding-bottom: 16px;
-  color: var(--lp-ink-2);
+  padding-bottom: 14px;
+  color: var(--lp-pale);
   font-size: .875rem;
 }
 
 .lp-origin {
-  max-width: 508px;
   margin-top: 12px;
-  color: var(--lp-ink-2);
+  color: var(--lp-pale);
   font-size: .875rem;
   line-height: 1.5;
 }
@@ -392,7 +476,7 @@ html:has(.lp) {
   white-space: nowrap;
 }
 
-/* The number that links an answer to its passage. */
+/* The number that links an answer to its passage: the colour of the marker. */
 .lp-number {
   position: relative;
   display: inline-grid;
@@ -402,8 +486,8 @@ html:has(.lp) {
   place-items: center;
   border-radius: 99px;
   padding: 0 6px;
-  color: #fff;
-  background: var(--lp-cobalt);
+  color: var(--lp-ink);
+  background: var(--lp-mark);
   font-size: .875rem;
   font-weight: 700;
   line-height: 1;
@@ -419,167 +503,33 @@ html:has(.lp) {
 }
 
 .lp-number:hover {
-  background: var(--primitive-teal-700);
+  background: #fff;
   transform: scale(1.12);
 }
 
-/* The pile, in 3D. */
-.lp-scene {
-  position: absolute;
-  inset: 0;
-  perspective: 1900px;
-  perspective-origin: 68% 34%;
+.lp-hero__paper {
+  position: sticky;
+  top: 96px;
+  align-self: start;
 }
 
-.lp-world {
-  position: absolute;
-  top: 492px;
-  left: calc(50% + 268px);
-  transform: rotateX(var(--lp-rx, 0deg)) rotateY(var(--lp-ry, 0deg));
-  transform-style: preserve-3d;
-  transition: transform .5s ease-out;
-}
-
-.lp-world > * {
-  position: absolute;
-  transform-style: preserve-3d;
-}
-
-.lp-floor {
-  top: -250px;
-  left: -330px;
-  width: 700px;
-  height: 560px;
-  background: radial-gradient(closest-side, rgb(23 44 107 / 34%), rgb(23 44 107 / 12%) 58%, transparent 76%);
-  filter: blur(10px);
-  transform: translate3d(0, 120px, 0) rotateX(58deg) rotateZ(-34deg);
-}
-
-.lp-book {
-  --w: 316px;
-  --h: 432px;
-  --d: 40px;
-  width: var(--w);
-  height: var(--h);
-  margin: calc(var(--h) / -2) 0 0 calc(var(--w) / -2);
-  transform: translate3d(var(--x), var(--y), 0) rotateX(58deg) rotateZ(var(--rz)) translateZ(var(--z));
-}
-
-.lp-book--law {
-  --c: #1e3a8a;
-  --c-dark: #14296a;
-  --x: 40px;
-  --y: 120px;
-  --z: 84px;
-  --rz: -38deg;
-}
-
-.lp-book--report {
-  --c: #0d9488;
-  --c-dark: #0a6f67;
-  --x: 26px;
-  --y: 126px;
-  --z: 42px;
-  --rz: -29deg;
-}
-
-.lp-book--procedure {
-  --c: #5e75b8;
-  --c-dark: #465c9c;
-  --x: 48px;
-  --y: 122px;
-  --z: 0px;
-  --rz: -44deg;
-}
-
-.lp-book > * {
-  position: absolute;
-  display: block;
-}
-
-.lp-book > .lp-book__cover {
-  inset: 0;
+/* The cited page: hidden until its picture has flown here. */
+.lp-page {
   display: flex;
-  flex-direction: column;
-  border-radius: 3px;
-  padding: 36px 30px 30px 44px;
-  color: #fff;
-  background:
-    linear-gradient(90deg, rgb(255 255 255 / 0%) 11px, rgb(10 20 60 / 26%) 12px, rgb(255 255 255 / 10%) 15px, rgb(255 255 255 / 0%) 26px),
-    linear-gradient(140deg, rgb(255 255 255 / 17%), rgb(255 255 255 / 0%) 46%, rgb(8 16 50 / 16%)),
-    var(--c);
-  transform: translateZ(var(--d));
-}
-
-.lp-book__cover b {
-  font-size: 1.6875rem;
-  font-weight: 700;
-  letter-spacing: -.02em;
-  line-height: 1.22;
-}
-
-.lp-book__cover small {
-  margin-top: 10px;
-  font-size: .875rem;
-  font-weight: 500;
-  line-height: 1.4;
-  opacity: .86;
-}
-
-.lp-book__front {
-  bottom: 0;
-  left: 0;
-  width: 100%;
-  height: var(--d);
-  background: repeating-linear-gradient(#fff 0 1.5px, #d3dcec 1.5px 2.6px);
-  box-shadow: inset 0 3px 0 var(--c), inset 0 -3px 0 var(--c);
-  transform: rotateX(-90deg);
-  transform-origin: bottom;
-}
-
-.lp-book__right {
-  top: 0;
-  right: 0;
-  width: var(--d);
-  height: 100%;
-  background: repeating-linear-gradient(90deg, #f3f6fc 0 1.5px, #c2cde2 1.5px 2.6px);
-  box-shadow: inset 3px 0 0 var(--c), inset -3px 0 0 var(--c);
-  transform: rotateY(90deg);
-  transform-origin: right;
-}
-
-.lp-book__left {
-  top: 0;
-  left: 0;
-  width: var(--d);
-  height: 100%;
-  background: var(--c-dark);
-  transform: rotateY(-90deg);
-  transform-origin: left;
-}
-
-.lp-world > .lp-page,
-.lp-world > .lp-sheet {
-  width: 452px;
-  margin: -300px 0 0 -226px;
-  border-radius: 3px;
+  width: min(452px, 100%);
+  min-height: 600px;
+  margin: 0 auto;
+  scroll-margin: 88px 0 16px;
+  border-radius: 2px;
+  padding: 36px 42px 20px 60px;
   background: #fff;
-  transform-style: flat; /* its number and text share one plane */
-}
-
-.lp-sheet {
-  height: 600px;
+  box-shadow: 0 50px 80px -30px rgb(4 9 34 / 80%), 0 14px 30px -12px rgb(4 9 34 / 50%);
   opacity: 0;
 }
 
-/* The resting place is POSE in DocumentPile.tsx: change both. */
-.lp-page {
-  display: flex;
-  min-height: 600px;
-  scroll-margin: 88px 0 16px;
-  padding: 40px 42px 20px 60px;
-  box-shadow: 0 40px 60px -26px rgb(14 26 74 / 44%), 0 10px 22px -10px rgb(14 26 74 / 26%);
-  transform: translate3d(92px, -136px, 470px) rotateX(2deg) rotateY(-11deg) rotateZ(1.4deg) translate3d(0px, 0px, 0px) scale(.8);
+.lp-page.is-landed {
+  opacity: 1;
+  transition: opacity .16s;
 }
 
 /* Paper: set like a printed Vietnamese legal document. */
@@ -629,19 +579,18 @@ html:has(.lp) {
   height: 24px;
   place-items: center;
   border-radius: 99px;
-  color: #fff;
-  background: var(--lp-cobalt);
+  color: var(--lp-ink);
+  background: var(--lp-mark);
   font-family: "Be Vietnam Pro", system-ui, sans-serif;
   font-size: .875rem;
   font-weight: 700;
   line-height: 1;
 }
 
-/* The pen: marked from the start, so without animation nothing is missing. It waits for the page to land. */
+/* The pen: marked from the start, so without animation nothing is missing. */
 .lp-paper mark {
   color: inherit;
   background: linear-gradient(var(--lp-mark), var(--lp-mark)) no-repeat 0 60% / 100% 84%;
-  animation: lp-pen .5s cubic-bezier(.3, 0, .3, 1) calc(var(--i) * .17s + 1.05s) backwards;
 }
 
 .lp-paper table {
@@ -670,7 +619,19 @@ html:has(.lp) {
 
 .lp-passage.is-cited td {
   background: linear-gradient(var(--lp-mark), var(--lp-mark)) no-repeat 0 0 / 100% 100%;
-  animation: lp-pen .45s ease-out calc(var(--i) * .07s + 1.05s) backwards;
+}
+
+/* It waits, unmarked, until the page has landed. */
+.lp-page:not(.is-landed) :is(mark, td) {
+  background-size: 0% 84%;
+}
+
+.is-landed .lp-paper mark {
+  animation: lp-pen .5s cubic-bezier(.3, 0, .3, 1) calc(var(--i) * .17s + .15s) backwards;
+}
+
+.is-landed .lp-passage.is-cited td {
+  animation: lp-pen .45s ease-out calc(var(--i) * .07s + .15s) backwards;
 }
 
 @keyframes lp-pen {
@@ -691,151 +652,65 @@ html:has(.lp) {
   text-align: center;
 }
 
-/* Small laptops: a smaller pile, so that the page is whole beside the questions. */
-@media (max-width: 1340px) {
-  .lp-world {
-    left: calc(50% + 225px);
-    scale: .9;
-  }
+/* Scenes: the text on the left, the pages behind it on the right. */
+.lp-scene {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: 100vh;
+  padding: 72px 0;
 }
 
-@media (max-width: 1180px) {
-  .lp-hero .lp-lead {
-    max-width: 508px;
-  }
-
-  .lp-world {
-    left: calc(50% + 160px);
-    scale: .82;
-  }
+.lp-scene__text {
+  max-width: 540px;
 }
 
-/* Below this width the pile goes under the text. */
-@media (max-width: 960px) {
-  .lp-hero {
-    min-height: 0;
-    padding-bottom: 40px;
-  }
-
-  .lp-hero__copy {
-    padding-bottom: 0;
-  }
-
-  .lp-scene {
-    position: relative;
-    height: 800px;
-    margin-top: 10px;
-    perspective-origin: 50% 40%;
-  }
-
-  .lp-world {
-    top: 470px;
-    left: calc(50% - 60px);
-    scale: none; /* not 1: that would place the pile of the phone inside .lp-world */
-  }
-
-  .lp-hero .lp-lead {
-    max-width: 33em;
-  }
-}
-
-/* Phones: the page lies flat and as wide as the screen, so its text keeps its size. The pile shows below it. */
-@media (max-width: 640px) {
-  .lp-hero__copy {
-    width: calc(100% - 32px);
-    padding-top: 36px;
-  }
-
-  .lp-hero .lp-btn {
-    flex: 1;
-  }
-
-  .lp-scene {
-    display: flex;
-    flex-direction: column;
-    height: auto;
-    margin-top: 26px;
-    padding: 0 16px 132px;
-    perspective: none;
-  }
-
-  .lp-scene.is-empty {
-    padding-bottom: 292px;
-  }
-
-  .lp-world {
-    position: static;
-    transform: none;
-    transform-style: flat;
-  }
-
-  .lp-world > .lp-page {
-    position: relative;
-    z-index: 1;
-    width: 100%;
-    min-height: 0;
-    margin: 0;
-    padding: 26px 18px 14px 46px;
-    transform: rotate(-.6deg);
-  }
-
-  .lp-world > .lp-book,
-  .lp-world > .lp-floor,
-  .lp-world > .lp-sheet {
-    bottom: -50px;
-    left: calc(50% - 26px);
-    scale: .56;
-  }
-
-  .lp-world > .lp-floor {
-    top: auto;
-    bottom: -114px;
-    left: calc(50% - 376px);
-  }
-}
-
-/* Three steps: the ruled list of the hero, with one real piece of the product each. */
 .lp-steps {
-  margin: 44px 0 0;
-  border-bottom: 1.5px solid var(--lp-rule);
+  position: relative;
+  padding-top: 120px;
+}
+
+.lp-steps ol {
+  margin: 0;
   padding: 0;
   counter-reset: step;
   list-style: none;
 }
 
-.lp-steps > li {
-  display: grid;
-  grid-template-columns: 2.5rem minmax(0, 5fr) minmax(0, 6fr);
-  align-items: start;
-  border-top: 1.5px solid var(--lp-rule);
-  padding: 28px 0;
+.lp-steps li {
   counter-increment: step;
 }
 
-.lp-steps > li::before {
-  color: var(--lp-cobalt);
-  content: counter(step);
-  font-size: 1.125rem;
-  font-weight: 700;
-  line-height: 1.4;
+.lp-steps h2 {
+  position: relative;
+  max-width: 11em;
 }
 
-.lp-steps p {
-  max-width: 34em;
-  margin-top: 6px;
-  color: var(--lp-ink-2);
+.lp-steps h3 {
+  font-size: clamp(2rem, 3.6vw, 3.25rem);
+  letter-spacing: -.03em;
+  line-height: 1.18;
+}
+
+.lp-steps h3::before {
+  display: block;
+  color: var(--lp-mark);
+  content: counter(step);
+}
+
+.lp-scene .lp-lead {
+  margin-top: 12px;
 }
 
 .lp-piece {
   display: flex;
   align-items: center;
-  align-self: center;
   gap: 12px;
-  min-width: 0;
-  margin-left: 48px;
+  margin-top: 28px;
   border-radius: 10px;
   padding: 18px 22px;
-  background: #f4f7fd;
+  color: var(--lp-ink);
+  background: #fff;
 }
 
 .lp-piece > svg {
@@ -847,81 +722,59 @@ html:has(.lp) {
   margin-left: auto;
 }
 
-/* Separate data: the organizations as a ruled list, the answer on a sheet of paper. */
-.lp-section .lp-lead {
-  margin-bottom: 0;
-}
-
-.lp-demo {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-  gap: 64px;
-  align-items: start;
-  margin-top: 44px;
-}
-
+/* Separate data. */
 .lp-orgs {
-  margin: 0;
-  border-bottom: 1.5px solid var(--lp-rule);
-  padding: 0;
-  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 28px 0 16px;
 }
 
 .lp-orgs button {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 20px;
-  width: 100%;
-  border-top: 1.5px solid var(--lp-rule);
-  padding: 18px 0;
-  text-align: left;
-  cursor: pointer;
-}
-
-.lp-orgs strong {
-  font-size: 1.125rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  border: 1.5px solid rgb(255 255 255 / 45%);
+  border-radius: 10px;
+  padding: 0 18px;
+  color: #fff;
+  background: var(--lp-field);
   font-weight: 600;
+  cursor: pointer;
+  transition: border-color .2s;
 }
 
-.lp-orgs .lp-file {
-  grid-column: 1;
-  color: var(--lp-ink-2);
-  font-size: .875rem;
+.lp-orgs button:hover {
+  border-color: #fff;
 }
 
-.lp-orgs svg {
-  align-self: center;
-  color: var(--primitive-teal-700);
-}
-
-.lp-orgs button:hover strong,
-.lp-orgs button[aria-pressed="true"] strong {
-  color: var(--lp-cobalt);
-}
-
-.lp-orgs button[aria-pressed="true"] strong {
-  font-weight: 700;
+.lp-orgs button[aria-pressed="true"] {
+  border-color: var(--lp-mark);
+  color: var(--lp-mark);
 }
 
 .lp-result {
-  min-height: 384px; /* the longer answer, so the page does not jump */
-  border-radius: 3px;
-  padding: 28px 36px 32px;
+  min-height: 330px; /* the longer answer, so the page does not jump */
+  border-radius: 2px;
+  padding: 24px 28px 28px;
+  color: var(--lp-ink);
   background: #fff;
-  box-shadow: 0 30px 50px -28px rgb(14 26 74 / 40%), 0 8px 18px -10px rgb(14 26 74 / 20%);
+  box-shadow: 0 50px 80px -30px rgb(4 9 34 / 80%);
 }
 
 .lp-toggle {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-bottom: 24px;
+  margin-bottom: 20px;
 }
 
 .lp-toggle button {
   min-height: 44px;
   border: 1.5px solid #9db0da;
   border-radius: 10px;
-  padding: 8px 16px;
+  padding: 8px 14px;
   color: var(--lp-cobalt);
   font-size: .9375rem;
   font-weight: 600;
@@ -938,17 +791,22 @@ html:has(.lp) {
   background: var(--lp-cobalt);
 }
 
+.lp-result :focus-visible,
+.lp-sheet :focus-visible {
+  outline-color: var(--lp-cobalt);
+}
+
 .lp-result__question {
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   font-size: 1.125rem;
   font-weight: 600;
   line-height: 1.4;
 }
 
 .lp-result blockquote {
-  margin: 20px 0 0;
+  margin: 16px 0 0;
   border-top: 1.5px solid var(--lp-rule);
-  padding-top: 18px;
+  padding-top: 16px;
 }
 
 .lp-result blockquote p {
@@ -971,9 +829,9 @@ html:has(.lp) {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-top: 20px;
+  margin-top: 16px;
   border-top: 1.5px solid var(--lp-rule);
-  padding-top: 18px;
+  padding-top: 16px;
 }
 
 .lp-result__check svg {
@@ -982,85 +840,157 @@ html:has(.lp) {
 }
 
 .lp-measured {
-  margin-top: 36px;
-  color: var(--lp-ink-2);
+  margin-top: 20px;
+  color: var(--lp-pale);
+  font-size: .9375rem;
 }
 
-/* Two roles, side by side. */
+/* Sheets: white paper that slides over the stage. */
+.lp-sheet {
+  position: relative;
+  padding: 120px 0;
+  color: var(--lp-ink);
+  background: #fff;
+}
+
+.lp-sheet + .lp-sheet {
+  padding-top: 0;
+}
+
+.lp-sheet--first {
+  box-shadow: 0 -40px 80px -20px rgb(4 9 34 / 55%);
+}
+
+.lp-sheet--last {
+  box-shadow: 0 40px 80px -20px rgb(4 9 34 / 55%);
+}
+
 .lp-roles {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 64px;
-  margin-top: 44px;
-}
-
-.lp-roles article {
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  border-top: 3px solid var(--lp-cobalt);
-  padding-top: 20px;
-}
-
-.lp-roles ul {
   width: 100%;
-  margin: 12px 0 28px;
-  padding: 0;
-  list-style: none;
+  margin-top: 40px;
+  border-collapse: collapse;
 }
 
-.lp-roles li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.lp-roles :is(th, td) {
   border-bottom: 1.5px solid var(--lp-rule);
-  padding: 12px 0;
+  padding: 15px 0;
+  text-align: center;
 }
 
-.lp-roles li svg {
-  flex: none;
-  color: var(--primitive-teal-700);
+.lp-roles tbody th {
+  font-size: 1.125rem;
+  font-weight: 500;
+  text-align: left;
 }
 
-.lp-roles .lp-btn {
-  margin-top: auto;
+.lp-roles thead th {
+  width: 24%;
+  font-size: 1.125rem;
+}
+
+.lp-roles tfoot td {
+  border: 0;
+  padding-top: 24px;
+}
+
+.lp-roles tbody svg {
+  display: inline;
+  color: #8a96b8;
+}
+
+.lp-roles .is-yes {
+  background: linear-gradient(var(--lp-mark), var(--lp-mark)) no-repeat 50% 50% / 64px 30px;
+}
+
+.lp-roles .is-yes svg {
+  color: var(--lp-ink);
 }
 
 .lp-roles__notes {
   display: grid;
   gap: 8px;
-  max-width: 46em;
-  margin-top: 56px;
+  max-width: 44em;
+  margin-top: 48px;
+  font-size: 1.125rem;
   font-weight: 600;
 }
 
-/* Terms on the left, plain words on the right. */
+/* The fine print, as a document that is already marked. */
 .lp-facts {
-  margin: 44px 0 0;
-  border-bottom: 1.5px solid var(--lp-rule);
+  margin: 56px 0 0;
 }
 
 .lp-facts > div {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
   gap: 8px 64px;
   border-top: 1.5px solid var(--lp-rule);
-  padding: 24px 0;
+  padding: 36px 0;
 }
 
 .lp-facts dt {
+  padding-top: 8px;
   font-size: 1.125rem;
   font-weight: 700;
-  line-height: 1.4;
 }
 
 .lp-facts dd {
-  max-width: 68ch;
   margin: 0;
 }
 
-.lp-facts dd > * + * {
-  margin-top: 10px;
+.lp-print {
+  max-width: 27em;
+  font-family: var(--lp-print);
+  font-size: 1.75rem;
+  line-height: 1.42;
+}
+
+.lp-print mark {
+  color: inherit;
+  background: linear-gradient(var(--lp-mark), var(--lp-mark)) no-repeat 0 62% / 100% 82%;
+}
+
+@supports (animation-timeline: view()) {
+  .lp-print mark {
+    animation: lp-pen linear backwards;
+    animation-timeline: view();
+    animation-range: entry 60% cover 42%;
+  }
+}
+
+.lp-measures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 48px;
+  max-width: 47rem;
+  margin-top: 28px;
+}
+
+.lp-measures p {
+  margin-top: 12px;
+}
+
+.lp-measures .lp-measures__note {
+  margin: 0;
+  color: var(--lp-ink-2);
+}
+
+.lp-measure {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lp-measure i {
+  width: 18px;
+  height: 25px;
+  border: 1.5px solid #8a96b8;
+  border-radius: 2px;
+}
+
+.lp-measure .is-good {
+  border-color: var(--lp-ink);
+  background: linear-gradient(var(--lp-mark), var(--lp-mark)) no-repeat 0 50% / 100% 9px;
 }
 
 .lp-link {
@@ -1076,20 +1006,19 @@ html:has(.lp) {
   color: var(--primitive-teal-700);
 }
 
-/* Questions: the heading stays while the answers open. */
-#cau-hoi-thuong-gap .lp-wrap {
+.lp-faq {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
   gap: 36px 64px;
   align-items: start;
 }
 
-.lp-faq {
-  border-bottom: 1.5px solid var(--lp-rule);
-}
-
 .lp-faq details {
   border-top: 1.5px solid var(--lp-rule);
+}
+
+.lp-faq details:last-child {
+  border-bottom: 1.5px solid var(--lp-rule);
 }
 
 .lp-faq summary {
@@ -1097,7 +1026,7 @@ html:has(.lp) {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 18px 0;
+  padding: 20px 0;
   font-size: 1.125rem;
   font-weight: 600;
   line-height: 1.4;
@@ -1115,62 +1044,26 @@ html:has(.lp) {
 
 .lp-faq summary svg {
   flex: none;
-  color: #7f92c2;
   transition: transform .4s var(--lp-ease);
 }
 
 .lp-faq [open] > summary svg {
-  color: var(--lp-cobalt);
   transform: rotate(180deg);
 }
 
 .lp-faq p {
-  max-width: 68ch;
-  padding-bottom: 22px;
+  max-width: 62ch;
+  padding-bottom: 24px;
 }
 
-.lp-closing {
-  padding: 88px 0;
-  color: #fff;
-  background: var(--lp-cobalt);
-}
-
-.lp-closing .lp-wrap {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 32px;
-}
-
+/* The end: the pages are the logo. */
 .lp-closing h2 {
-  max-width: 13em;
-}
-
-.lp-closing :focus-visible {
-  outline-color: #fff;
-}
-
-.lp-btn--white {
-  color: var(--lp-cobalt);
-  background: #fff;
-}
-
-.lp-btn--white:hover {
-  background: var(--lp-field);
-}
-
-.lp-btn--outline {
-  border-color: rgb(255 255 255 / 60%);
-}
-
-.lp-btn--outline:hover {
-  border-color: #fff;
+  margin-bottom: 32px;
 }
 
 .lp-footer {
   padding: 48px 0 56px;
-  background: #fff;
+  background: var(--lp-field-deep);
 }
 
 .lp-footer .lp-wrap {
@@ -1183,7 +1076,7 @@ html:has(.lp) {
 .lp-footer p {
   max-width: 30em;
   margin-top: 12px;
-  color: var(--lp-ink-2);
+  color: var(--lp-pale);
   font-size: .9375rem;
 }
 
@@ -1193,60 +1086,69 @@ html:has(.lp) {
   gap: 0 64px;
 }
 
-.lp-footer ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .lp-footer nav a {
   display: block;
   padding: 10px 0;
-  color: var(--lp-ink-2);
+  color: var(--lp-pale);
   font-size: .9375rem;
 }
 
 .lp-footer nav a:hover {
-  color: var(--lp-cobalt);
+  color: #fff;
 }
 
-@media (max-width: 960px) {
-  .lp-section {
-    padding: 72px 0;
-    scroll-margin-top: -8px;
+/* One column: the pages take the upper half of the screen, the text passes below and in front of them. */
+@media (max-width: 1100px) { /* also in stage.ts */
+  .lp-hero {
+    display: block;
+    min-height: 0;
+    padding: 42svh 0 72px;
   }
 
-  .lp-steps > li {
-    grid-template-columns: 2.5rem minmax(0, 1fr);
-    row-gap: 18px;
+  .lp-hero::before,
+  .lp-scene::before {
+    content: none;
   }
 
-  .lp-piece {
-    grid-column: 2;
-    margin-left: 0;
+  .lp-hero__copy,
+  .lp-scene__text,
+  .lp-steps > .lp-wrap {
+    max-width: none;
+    background: var(--lp-field);
+    box-shadow: 0 0 0 32px var(--lp-field), 0 -30px 40px 32px var(--lp-field);
   }
 
-  .lp-demo,
+  .lp-hero__paper {
+    position: static;
+    margin-top: 48svh;
+  }
+
+  .lp-scene {
+    align-items: end;
+    padding: 52svh 0 48px;
+  }
+
+  .lp-scene__text {
+    max-width: 600px;
+  }
+
+  .lp-steps {
+    padding-top: 48px;
+  }
+
   .lp-facts > div,
-  #cau-hoi-thuong-gap .lp-wrap {
+  .lp-faq {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .lp-demo {
-    gap: 36px;
-  }
-
-  .lp-roles {
-    gap: 40px;
-  }
-
-  .lp-closing {
-    padding: 64px 0;
+  .lp-sheet {
+    padding: 80px 0;
   }
 }
 
 @media (max-width: 640px) {
-  .lp-wrap {
+  .lp-wrap,
+  .lp-hero {
     width: calc(100% - 32px);
   }
 
@@ -1258,12 +1160,16 @@ html:has(.lp) {
     padding-inline: 16px;
   }
 
-  .lp-steps > li {
-    grid-template-columns: 1.75rem minmax(0, 1fr);
+  :is(.lp-hero, .lp-closing) .lp-btn {
+    flex: 1 1 100%;
+  }
+
+  .lp-page {
+    min-height: 0;
+    padding: 26px 18px 14px 46px;
   }
 
   .lp-piece {
-    grid-column: 1 / -1;
     gap: 8px;
     padding: 16px 14px;
   }
@@ -1277,24 +1183,45 @@ html:has(.lp) {
   }
 
   .lp-result {
-    margin: 0 -4px;
-    padding: 20px 18px 24px;
+    padding: 18px 18px 22px;
   }
 
   .lp-toggle button {
     flex: 1 1 100%;
   }
 
-  .lp-roles {
+  .lp-roles thead th {
+    width: 27%;
+    font-size: .9375rem;
+    line-height: 1.3;
+    vertical-align: bottom;
+  }
+
+  .lp-roles tbody th {
+    padding-right: 8px;
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  .lp-roles .is-yes {
+    background-size: 48px 28px;
+  }
+
+  .lp-roles tfoot tr {
+    display: contents;
+  }
+
+  .lp-roles tfoot {
+    display: none;
+  }
+
+  .lp-print {
+    font-size: 1.75rem;
+    line-height: 1.34;
+  }
+
+  .lp-measures {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  :is(.lp-roles, .lp-closing) .lp-btn {
-    width: 100%;
-  }
-
-  .lp-closing .lp-actions {
-    width: 100%;
   }
 }
 

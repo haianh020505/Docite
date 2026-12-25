@@ -7,7 +7,7 @@ export function Footer() {
     <footer className="lp-footer">
       <div className="lp-wrap">
         <div>
-          <div className="lp-logo"><DociteLogo /></div>
+          <div className="lp-logo"><DociteLogo theme="dark" /></div>
           <p>{LANDING_COPY.footer}</p>
         </div>
         <nav aria-label="Liên kết chân trang">

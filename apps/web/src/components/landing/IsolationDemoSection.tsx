@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
+import type { Stage } from "@/components/landing/stage/stage";
 import { LANDING_SAMPLES } from "@/content/landingSamples";
 import { LANDING_COPY } from "@/lib/landingCopy";
 import { NO_SOURCE_HINT } from "@/lib/reader";
@@ -7,29 +8,27 @@ import { NO_SOURCE_HINT } from "@/lib/reader";
 const copy = LANDING_COPY.isolation;
 const REFUSAL = LANDING_SAMPLES[2].answer;
 
-export function IsolationDemoSection() {
+export function IsolationDemoSection({ stage }: { stage: Stage | null | undefined }) {
   const [orgIndex, setOrgIndex] = useState(0);
   const [askOther, setAskOther] = useState(false);
   const org = copy.organizations[orgIndex];
   const other = copy.organizations[(orgIndex + 1) % copy.organizations.length];
 
+  useEffect(() => stage?.setOrganization(orgIndex, askOther), [stage, orgIndex, askOther]);
+
   return (
-    <section id="du-lieu-tach-rieng" className="lp-section lp-section--field">
+    <section id="du-lieu-tach-rieng" className="lp-scene" data-scene="vaults">
       <div className="lp-wrap">
-        <h2>{copy.heading}</h2>
-        <p className="lp-lead">{copy.lead}</p>
-        <div className="lp-demo">
-          <ul className="lp-orgs">
+        <div className="lp-scene__text">
+          <h2>{copy.heading}</h2>
+          <p className="lp-lead">{copy.lead}</p>
+          <div className="lp-orgs" role="group" aria-label="Tổ chức">
             {copy.organizations.map((item, index) => (
-              <li key={item.name}>
-                <button type="button" aria-pressed={index === orgIndex} onClick={() => setOrgIndex(index)}>
-                  <strong>{item.name}</strong>
-                  {index === orgIndex && <Check size={20} aria-hidden="true" />}
-                  {item.files.map((file) => <span key={file} className="lp-file">{file}</span>)}
-                </button>
-              </li>
+              <button key={item.name} type="button" aria-pressed={index === orgIndex} onClick={() => setOrgIndex(index)}>
+                {index === orgIndex && <Check size={18} aria-hidden="true" />}{item.name}
+              </button>
             ))}
-          </ul>
+          </div>
           <div className="lp-result">
             <div className="lp-toggle" role="group" aria-label="Câu hỏi thử">
               <button type="button" aria-pressed={!askOther} onClick={() => setAskOther(false)}>Hỏi về tài liệu của mình</button>
@@ -48,14 +47,14 @@ export function IsolationDemoSection() {
                   <p>{org.answer} <span className="docite-citation-number">1</span></p>
                   <blockquote>
                     <p><mark>{org.passage}</mark></p>
-                    <footer>{org.files[0]}, trang {org.page}</footer>
+                    <footer>{org.file}, trang {org.page}</footer>
                   </blockquote>
                 </>
               )}
             </div>
           </div>
+          <p className="lp-measured">{copy.measured}</p>
         </div>
-        <p className="lp-measured">{copy.measured}</p>
       </div>
     </section>
   );

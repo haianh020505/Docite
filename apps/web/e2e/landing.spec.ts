@@ -40,7 +40,7 @@ test("the last question wins", async ({ page }) => {
   await expect(page.getByRole("article", { name: LAW })).toBeVisible();
   await expect(openQuestions(page)).toHaveCount(1);
   await expect(question(page, 0)).toHaveAttribute("aria-expanded", "true");
-  await expect.poll(() => hero(page).evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0); // no flight is left over
+  await expect(hero(page).locator(".lp-page.is-landed")).toHaveCount(1); // no flight is left over
 });
 
 test("closed answers take no focus", async ({ page }) => {
@@ -82,15 +82,58 @@ test("page is readable on a phone", async ({ page }) => {
   }
 });
 
-test("the pile shows under the page on a phone", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
-  await page.emulateMedia({ reducedMotion: "reduce" });
+const landed = (page: Page) => hero(page).locator(".lp-page.is-landed");
+
+/** The test browser has no graphics card, and the page would then leave the pages out. */
+async function withPages(page: Page) {
+  await page.addInitScript(() => {
+    const real = HTMLCanvasElement.prototype.getContext as (type: string, options?: object) => RenderingContext | null;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, options?: object) {
+      return real.call(this, type, { ...options, failIfMajorPerformanceCaveat: false });
+    } as typeof HTMLCanvasElement.prototype.getContext;
+  });
   await page.reload();
-  const book = (await hero(page).locator(".lp-book--procedure .lp-book__cover").boundingBox())!;
-  const paper = (await hero(page).locator(".lp-page").boundingBox())!;
-  const scene = (await hero(page).boundingBox())!;
-  expect(book.y + book.height).toBeGreaterThan(paper.y + paper.height + 40);
-  expect(book.y + book.height).toBeLessThan(scene.y + scene.height);
+  await expect(page.locator(".lp-stage .is-ready")).toBeAttached({ timeout: 15_000 });
+}
+
+/** One flat colour compresses to almost nothing, 282 pages do not. */
+async function picture(page: Page) {
+  const { width, height } = page.viewportSize()!;
+  return page.screenshot({ clip: { x: width / 2, y: 80, width: width / 2, height: height * 0.3 } });
+}
+
+test("the pages are drawn behind the text", async ({ page }) => {
+  await withPages(page);
+  await expect(landed(page)).toHaveCount(1);
+  expect((await picture(page)).length).toBeGreaterThan(40_000);
+});
+
+test("the source shows without WebGL", async ({ page }) => {
+  await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+  await page.reload();
+  await expect(landed(page)).toHaveCount(1);
+  await question(page, 1).click();
+  await expect(landed(page).getByRole("article", { name: BEDS })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Dừng chuyển động" })).toHaveCount(0);
+});
+
+test("the source shows while the pictures load", async ({ page }) => {
+  await page.route("**/*.webp", () => {}); // never answers
+  await page.reload();
+  await expect(landed(page)).toHaveCount(1);
+});
+
+test("motion can be stopped", async ({ page }) => {
+  await withPages(page);
+  await expect(landed(page)).toHaveCount(1);
+  await page.getByRole("button", { name: "Dừng chuyển động" }).click();
+  await page.mouse.move(5, 5);
+  await expect(page.getByRole("button", { name: "Cho trang giấy chuyển động" })).toBeVisible();
+  await expect.poll(async () => { // comes to rest
+    const before = await picture(page);
+    await page.waitForTimeout(400);
+    return before.equals(await picture(page));
+  }).toBe(true);
 });
 
 for (const [width, height] of [[1440, 900], [375, 812]]) {
@@ -99,8 +142,7 @@ for (const [width, height] of [[1440, 900], [375, 812]]) {
     await page.setViewportSize({ width, height });
     await page.reload();
     const article = hero(page).getByRole("article");
-    await expect(article).toBeVisible();
-    await expect.poll(() => hero(page).evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
+    await expect(landed(page)).toHaveCount(1);
     expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
     const title = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
     const paper = (await article.boundingBox())!;
@@ -108,7 +150,7 @@ for (const [width, height] of [[1440, 900], [375, 812]]) {
   });
 }
 
-for (const width of [961, 1024, 1181, 1280]) {
+for (const width of [1101, 1181, 1280]) {
   test(`page is whole beside the questions at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -120,13 +162,18 @@ for (const width of [961, 1024, 1181, 1280]) {
   });
 }
 
-test("nothing moves by itself", async ({ page }) => {
-  await question(page, 1).click();
-  const endless = () => page.evaluate(() => document.getAnimations().filter((animation) => animation.effect!.getTiming().iterations === Infinity).length);
-  expect(await endless()).toBe(0);
+test("nothing moves with reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await question(page, 0).click();
+  await withPages(page);
+  await expect(landed(page)).toHaveCount(1);
+  await question(page, 1).click();
+  await expect(landed(page)).toHaveCount(1);
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  await page.waitForTimeout(500);
+  const before = await picture(page);
+  await page.waitForTimeout(500);
+  expect(before.equals(await picture(page))).toBe(true);
+  await expect(page.getByRole("button", { name: "Dừng chuyển động" })).toHaveCount(0);
 });
 
 const header = (page: Page) => page.getByRole("banner");

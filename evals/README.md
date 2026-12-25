@@ -16,7 +16,7 @@ committed), reports (`reports/`, git-ignored) or any secret.
 | `dataset.py` | Load and validate manifest and questions |
 | `metrics/` | Page-level retrieval metrics and ROUGE-L |
 | `run_eval.py` | Runner: ingest, retrieve, score, write `reports/<label>.{json,md}` |
-| `tools/` | `build_corpus.py` (download + verify), `sample_pages.py` (question writing), `capture_landing_samples.py` (the three samples of the landing page) |
+| `tools/` | `build_corpus.py` (download + verify), `sample_pages.py` (question writing), `capture_landing_samples.py` and `render_landing_pages.py` (the three samples and the 282 page pictures of the landing page) |
 | `.work/` | Git-ignored scratch: downloads, Chroma indexes per label, logs |
 
 ## Run
