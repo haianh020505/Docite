@@ -31,9 +31,10 @@ flowchart TD
  Sparse --> RRF
  RRF --> Rerank[Cross-encoder reranking]
  Rerank --> Guard{Relevant source?}
- Guard -->|No| Refuse[Strict no-source response; no LLM call]
- Guard -->|Yes| Groq[Groq Llama 3.3 70B]
- Groq --> Cite[Answer + document/page citations]
+ Guard -->|No, without an LLM call| Refuse[Strict no-source response]
+ Guard -->|Yes| Groq[Groq gpt-oss-120b]
+ Groq -->|Only says it found nothing| Refuse
+ Groq -->|Answers| Cite[Answer + document/page citations]
 ```
 
 ## Storage boundary

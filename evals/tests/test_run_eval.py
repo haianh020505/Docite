@@ -62,7 +62,7 @@ def test_generate_marks_api_error_as_failed_instead_of_raising():
 
     question = SimpleNamespace(text="?", tenant_id="t", reference_answer="r")
     result = asyncio.run(run_eval._generate(Pipeline(), question, ["d"]))
-    assert result == (None, None, True)
+    assert result == (None, None, True, None)
 
 
 def test_generate_scores_text_without_markers():
@@ -79,9 +79,30 @@ def test_generate_scores_text_without_markers():
         )
         return asyncio.run(run_eval._generate(Pipeline(), question, ["d"]))
 
-    text, score, failed = generate("Đáp án [[1]].")
+    text, score, failed, _ = generate("Đáp án [[1]].")
     assert (text, failed) == ("Đáp án [[1]].", False)
     assert score == generate("Đáp án.")[1]
+
+
+def test_generate_reports_not_found():
+    import asyncio
+    from types import SimpleNamespace
+
+    def generate(has_source, reference_answer):
+        class Pipeline:
+            async def answer_question(self, *args):
+                return SimpleNamespace(text="Đáp án", has_source=has_source)
+
+        question = SimpleNamespace(
+            text="?", tenant_id="t", reference_answer=reference_answer
+        )
+        return asyncio.run(run_eval._generate(Pipeline(), question, ["d"]))
+
+    assert generate(True, "Đáp án") == ("Đáp án", 1.0, False, False)
+    assert generate(False, "Đáp án") == ("Đáp án", 0.0, False, True)
+    # A no_answer question has no reference answer to score against.
+    assert generate(True, None) == ("Đáp án", None, False, False)
+    assert generate(False, None) == ("Đáp án", None, False, True)
 
 
 def test_cross_tenant_probe_searches_every_corpus_document():
@@ -178,6 +199,7 @@ def test_tenant_flag_limits_ingest_and_questions(tmp_path, monkeypatch):
         with_generation=False,
         threshold=None,
         tenant=["eval-t4"],
+        kind=None,
         general_max_tokens=None,
         table_target_tokens=None,
         doc_type=None,
@@ -314,6 +336,7 @@ def _run_one_document(tmp_path, monkeypatch, pipeline, question=None, **override
         "with_generation": False,
         "threshold": None,
         "tenant": None,
+        "kind": None,
         "general_max_tokens": None,
         "table_target_tokens": None,
         "doc_type": None,
@@ -406,6 +429,50 @@ def test_doc_type_flag_reaches_ingest_and_config(tmp_path, monkeypatch):
     report = _run_one_document(tmp_path, monkeypatch, pipeline, doc_type="general")
     assert pipeline.doc_types == ["general"]
     assert report["config"]["doc_type"] == "general"
+
+
+def test_kind_flag_limits_questions(tmp_path, monkeypatch, capsys):
+    import sys
+    from types import SimpleNamespace
+
+    import pytest
+
+    from metrics.retrieval import Question
+
+    class Pipeline(_Pipeline):
+        async def answer_question(self, *args):
+            return SimpleNamespace(text="Không có", has_source=False)
+
+    no_answer = Question("t1-n01", "eval-t1", "?", "no_answer", ())
+
+    def run(question, kind):
+        return _run_one_document(
+            tmp_path,
+            monkeypatch,
+            Pipeline(),
+            question,
+            kind=kind,
+            with_generation=True,
+        )
+
+    report = run(no_answer, ["no_answer"])
+    [record] = report["records"]
+    assert (record["answer"], record["said_not_found"]) == ("Không có", True)
+    assert report["summary"]["overall"]["not_found_accuracy"] == 1.0
+    markdown = (tmp_path / "reports" / "x.md").read_text("utf-8")
+    assert "| Not-found accuracy (answers) | 1.000 |" in markdown
+    assert "| False not-found rate (answers) | n/a |" in markdown
+
+    assert len(run(no_answer, None)["records"]) == 1
+    assert run(_question(), ["no_answer"])["records"] == []
+
+    monkeypatch.setattr(sys, "argv", ["run_eval.py", "--label", "x", "--kind", "typo"])
+    monkeypatch.setattr(
+        run_eval, "load_manifest", lambda path: pytest.fail("typo was accepted")
+    )
+    with pytest.raises(SystemExit):
+        run_eval.main()
+    assert "invalid choice: 'typo'" in capsys.readouterr().err
 
 
 def test_complete_uses_section_path_and_top_5_of_the_right_document(
