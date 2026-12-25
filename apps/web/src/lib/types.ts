@@ -83,7 +83,7 @@ export interface Member {
 
 /** The page of a real document that an answer on the landing page came from. */
 export interface LandingSource {
-  /** Which book of the pile the page leaves. */
+  /** Which document of the landing page the page is from. */
   book: "law" | "report";
   filename: string;
   page: number;

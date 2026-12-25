@@ -41,6 +41,7 @@ function PauseButton({ stage }: { stage: Stage }) {
 export function Header({ stage }: { stage: Stage | null | undefined }) {
   const menuRef = useRef<HTMLDivElement>(null);
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const followedRef = useRef(false); // a section link closed the menu: the focus goes on from that section
   const [menuOpen, setMenuOpen] = useState(false);
   const inView = useSectionInView();
 
@@ -56,7 +57,8 @@ export function Header({ stage }: { stage: Stage | null | undefined }) {
   function onToggle(state: string) {
     setMenuOpen(state === "open");
     // The browser gives the focus back after Escape, but not after a press outside.
-    if (state === "closed" && document.activeElement?.matches("body, main")) toggleRef.current!.focus();
+    if (state === "closed" && !followedRef.current && document.activeElement?.matches("body, main")) toggleRef.current!.focus();
+    followedRef.current = false;
   }
 
   const links = (
@@ -79,7 +81,7 @@ export function Header({ stage }: { stage: Stage | null | undefined }) {
         </button>
         <div ref={menuRef} id="lp-menu" popover="auto" className="lp-menu" onToggle={(event) => onToggle(event.newState)}>
           <div className="lp-menu__actions">{actions}</div>
-          <nav aria-label="Điều hướng trang chủ" onClick={() => menuRef.current!.hidePopover()}>{links}</nav>
+          <nav aria-label="Điều hướng trang chủ" onClick={() => { followedRef.current = true; menuRef.current!.hidePopover(); }}>{links}</nav>
         </div>
       </header>
     </>

@@ -23,7 +23,7 @@ REPO = ROOT.parent
 OUTPUT = REPO / "apps" / "web" / "src" / "content" / "landingSamples.ts"
 TENANT = "landing"
 DOCUMENTS = ["t1-d1", "t5-d1", "t6-d2"]
-# The book of the pile that holds the source; None: nothing in the documents answers it.
+# The document that holds the source; None: nothing in the documents answers it.
 QUESTIONS = [
     ("law", "Theo Luật Doanh nghiệp 2020, tài sản góp vốn gồm những loại nào?"),
     ("report", "Năm 2025 toàn tỉnh có bao nhiêu giường bệnh?"),

@@ -1194,10 +1194,6 @@ html:has(.lp) {
     background-size: 48px 28px;
   }
 
-  .lp-roles tfoot tr {
-    display: contents;
-  }
-
   .lp-roles tfoot {
     display: none;
   }

@@ -83,17 +83,18 @@ export function HeroSection({ stage }: { stage: Stage | null | undefined }) {
   const flight = `${open}-${replay}`;
   const isLanded = landed === flight;
 
-  // Told when the page has landed and the answer is on screen: on a phone it starts below the first screen.
+  // Told when the page has landed and the answer or the page is on screen: on a phone both start below the first screen.
   const watchRef = useRef<IntersectionObserver>(undefined);
   const land = useCallback(() => {
     watchRef.current?.disconnect();
-    watchRef.current = new IntersectionObserver(([entry], watch) => {
-      if (!entry.isIntersecting) return;
+    watchRef.current = new IntersectionObserver((entries, watch) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
       watch.disconnect();
       setLanded(flight);
     }, { threshold: 0.2 });
-    const answer = answersRef.current?.querySelector(".lp-answer:not([inert])");
-    if (answer) watchRef.current.observe(answer);
+    for (const seen of [answersRef.current?.querySelector(".lp-answer:not([inert])"), paperRef.current?.querySelector(".lp-print-page")]) {
+      if (seen) watchRef.current.observe(seen);
+    }
   }, [flight]);
 
   // A slow connection or machine must not hide the source, however late the stage comes.
@@ -145,20 +146,20 @@ export function HeroSection({ stage }: { stage: Stage | null | undefined }) {
         <ul ref={answersRef} className={`lp-questions ${isLanded || !source ? "is-told" : ""}`}>
           {LANDING_SAMPLES.map((sample, index) => (
             <li key={sample.question}>
-              <button type="button" className="lp-question" aria-expanded={index === open} aria-controls={`lp-answer-${index}`} onClick={() => { setActiveRun(null); setView({ open: index, replay: 0 }); }}>
+              <button type="button" className="lp-question" aria-expanded={index === open} aria-controls={`lp-answer-${index}`} onClick={() => { setActiveRun(null); setLanded(""); setView({ open: index, replay: 0 }); }}>
                 <span>{sample.question}</span>
                 <ArrowRight size={20} strokeWidth={1.8} aria-hidden="true" />
               </button>
               <div id={`lp-answer-${index}`} className="lp-answer" inert={index !== open}>
                 <div>
                   <p className="lp-answer__text"><Answer sample={sample} onRun={setActiveRun} onSource={() => setView((view) => ({ ...view, replay: view.replay + 1 }))} /></p>
-                  <p className="lp-answer__source">{sample.source ? `${copy.legend} ${sample.source.filename}, trang ${sample.source.page}.` : NO_SOURCE_HINT}</p>
+                  <p className="lp-answer__source">{sample.source ? `${copy.legend} ${sample.source.filename}, trang ${sample.source.page} của tệp.` : NO_SOURCE_HINT}</p>
                 </div>
               </div>
             </li>
           ))}
         </ul>
-        <p className="lp-origin">{copy.origin}</p>
+        <p className="lp-origin">{copy.origin}{stage && ` ${copy.originPages}`}</p>
       </div>
       <div className="lp-hero__paper">
         {source && (

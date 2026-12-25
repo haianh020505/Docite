@@ -95,6 +95,35 @@ test("the number brings the page into view", async ({ page }) => {
   await expect(article).toBeInViewport({ ratio: 0.9 });
 });
 
+test("the source stays when its number pushes the answer off a small phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await sourceNumber(page).scrollIntoViewIfNeeded();
+  await expect(landed(page)).toHaveCount(1);
+  await sourceNumber(page).click();
+  await expect(landed(page)).toHaveCount(1);
+  await expect(page.getByRole("article", { name: LAW }).locator(".lp-print-page")).toBeInViewport({ ratio: 0.8 });
+});
+
+test("a question asked again is told again", async ({ page }) => {
+  await expect(landed(page)).toHaveCount(1);
+  await question(page, 2).click();
+  const early = await question(page, 0).evaluate(async (el: HTMLElement) => {
+    el.click();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    return document.querySelectorAll(".lp-page.is-landed").length;
+  });
+  expect(early).toBe(0);
+  await expect(landed(page).getByRole("article", { name: LAW })).toHaveCount(1);
+});
+
+test("the last question wins while a page is flying", async ({ page }) => {
+  await withPages(page);
+  for (const index of [1, 2, 0, 1]) await question(page, index).click();
+  await expect(landed(page).getByRole("article", { name: BEDS })).toHaveCount(1);
+  await expect(hero(page).getByRole("article")).toHaveCount(1);
+  await expect(openQuestions(page)).toHaveText("Năm 2025 toàn tỉnh có bao nhiêu giường bệnh?");
+});
+
 test("page is readable on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   for (const index of [0, 1]) {
@@ -266,6 +295,10 @@ test("menu ends on screen", async ({ page }) => {
   await menu(page).getByRole("link", { name: "Dữ liệu tách riêng" }).click();
   await expect(menu(page)).toBeHidden();
   await expect(page).toHaveURL("/#du-lieu-tach-rieng");
+  await page.waitForTimeout(100);
+  await expect(toggle).not.toBeFocused(); // the next Tab goes on from the section
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Tổ chức A" })).toBeFocused();
 
   await toggle.click();
   await menu(page).getByRole("link", { name: "Tạo tổ chức" }).click(); // scrolls to it, fails when something covers it
