@@ -570,7 +570,7 @@ export default function AuthPage() {
                       required
                       value={inviteCode}
                       onChange={(event) => setInviteCode(event.target.value)}
-                      placeholder="ALPHA-XXXX-XXXX"
+                      placeholder="Dán mã mời của bạn"
                     />
                   </div>
 

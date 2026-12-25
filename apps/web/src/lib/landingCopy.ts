@@ -78,7 +78,7 @@ export const LANDING_COPY = {
     specs: [
       { value: "20 tài liệu PDF / tổ chức", label: "Quản lý tập trung; xóa tệp sẽ giải phóng hạn mức ngay." },
       { value: "20 MB / tệp · Tổng 200 MB", label: "Kiểm tra và giữ chỗ hạn mức nguyên tử trước khi lập chỉ mục." },
-      { value: "Mã mời nội bộ 7 ngày", label: "Mã dùng một lần; không có danh bạ tổ chức công khai." },
+      { value: "Mã mời nội bộ 7 ngày", label: "Mã thành viên dùng nhiều lần, mã quản trị viên dùng một lần. Không có danh bạ tổ chức công khai." },
     ],
     roles: [
       {
