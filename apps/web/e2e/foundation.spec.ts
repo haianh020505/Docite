@@ -21,3 +21,13 @@ test("fonts come from the site", async ({ page }) => {
   expect(loaded).toBeGreaterThan(0);
   expect(await page.evaluate(() => document.fonts.check("400 16px Inter", "Tổ chức"))).toBe(true);
 });
+
+test("focus ring shows on the dark sidebar", async ({ page }) => {
+  await mockApi(page);
+  await page.goto("/app/documents");
+  const link = page.getByRole("link", { name: "Kho tài liệu", exact: true });
+  await page.keyboard.press("Tab"); // keyboard mode, so that focus-visible applies
+  await link.focus();
+  await expect(link).toHaveCSS("outline-style", "solid");
+  await expect(link).toHaveCSS("outline-color", "rgb(191, 219, 254)"); // 12:1 on the sidebar; the default cobalt has 1.7:1
+});
