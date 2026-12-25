@@ -191,3 +191,42 @@ async def test_excerpt_is_the_whole_passage(ask) -> None:
     answer, _ = await ask("Một [[1]].", hits)
 
     assert answer.citations[0].excerpt == text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Không tìm thấy thông tin.",
+        "Không tìm thấy thông tin.[[1]][[2]]",
+        "Tôi không tìm thấy thông tin này trong các đoạn được cung cấp.",
+        "Không tìm thấy thông tin về Nghị định 30.2020 tại TP.HCM [[1]].",
+    ],
+)
+async def test_not_found_reply_has_no_sources(ask, reply) -> None:
+    answer, _ = await ask(reply)
+
+    assert answer == Answer(
+        "Tôi không tìm thấy thông tin này trong tài liệu của tổ chức.", [], False
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "Không tìm thấy thông tin về phí. Tuy nhiên, đoạn [[2]] nêu thời hạn 5 ngày.",
+        "Không tìm thấy thông tin về phí.\n\nThời hạn là 5 ngày [[1]].",
+        "Không tìm thấy thông tin về phí, nhưng thời hạn là 5 ngày [[1]].",
+        "Không tìm thấy thông tin về phí; thời hạn là 5 ngày [[1]].",
+        "Không tìm thấy thông tin về phí, tuy nhiên đoạn [[2]] nêu thời hạn 5 ngày.",
+        "Lệ phí không được nêu cụ thể trong tài liệu [[1]].",
+        "Tài liệu ghi là không tìm thấy thông tin về phí [[1]].",
+        "",
+    ],
+)
+async def test_partial_answer_keeps_its_sources(ask, reply) -> None:
+    answer, _ = await ask(reply)
+
+    assert answer.has_source is True
+    assert answer.citations

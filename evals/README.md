@@ -33,6 +33,8 @@ From `evals/`, with the `ai/` virtual environment:
 
 - `--tenant <tenant_id>` (repeatable) ingests and scores only those tenants, e.g.
   `run_eval.py --label phase2-t4-baseline --tenant eval-t4`; the default is every tenant.
+- `--kind <kind>` (repeatable) scores only `answerable`, `confusable` or `no_answer` questions, e.g.
+  `run_eval.py --label notfound --with-generation --kind no_answer`; the default is every kind.
 - `--general-max-tokens N` (at most 448) overrides `AI_CONFIG.general_max_tokens` for the run
   and is recorded in the report config; without it the config default (256) is used.
 - `--table-target-tokens N` (at most 448) does the same for `AI_CONFIG.table_target_tokens`, the size
@@ -44,7 +46,7 @@ From `evals/`, with the `ai/` virtual environment:
   `--reuse-index` refuses to run unless `reports/<label>.json` exists with the same
   `general_max_tokens`, `table_target_tokens` and `doc_type`, so labels built by chunker 1 (`baseline`, `phase1-e5`) cannot be reused.
 - `--with-generation` needs `GROQ_API_KEY` in the environment and calls Groq once per
-  answerable/confusable question (rate-limit errors: 3 retries 20 s apart, then counted as failed).
+  selected question that has a hit (rate-limit errors: 3 retries 20 s apart, then counted as failed).
 - `tools/capture_landing_samples.py` asks the landing page's three questions with the real pipeline
   (3 Groq calls) and rewrites `apps/web/src/content/landingSamples.ts`. It writes nothing unless the
   first two answers have exactly one source and the third has none. Read the result against the PDFs.

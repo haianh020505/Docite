@@ -87,6 +87,27 @@ def test_summarize_rouge_l():
     assert summarize(results[2:3])["rouge_l_f1"] is None
 
 
+def test_summarize_not_found_rates():
+    truth = (GroundTruth("d1", (1,)),)
+
+    def results(kind, answers, flags):
+        q = question(kind, answers)
+        return [QuestionResult(q, (), 1.0, 0, said_not_found=flag) for flag in flags]
+
+    asked = results("no_answer", (), [True, True, False, None])
+    asked += results("answerable", truth, [True, False, None])
+    asked += results("confusable", truth, [False, False])
+    summary = summarize(asked)
+    assert summary["not_found_accuracy"] == pytest.approx(2 / 3)
+    assert summary["false_not_found_rate"] == pytest.approx(1 / 4)
+
+    not_asked = summarize(
+        results("no_answer", (), [None]) + results("answerable", truth, [None])
+    )
+    assert not_asked["not_found_accuracy"] is None
+    assert not_asked["false_not_found_rate"] is None
+
+
 def test_contains_all_needs_one_text_with_every_string():
     texts = ["| Mã | Xây dựng |\n| 5 | 1.280,4 |", "xây  dựng khác"]
     assert contains_all(texts, ("1.280,4", "XÂY DỰNG"))
