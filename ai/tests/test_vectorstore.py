@@ -1,5 +1,7 @@
 """Smoke tests for tenant-scoped vector-store behavior."""
 
+import asyncio
+from collections import Counter
 from typing import Any
 
 import chromadb
@@ -49,11 +51,49 @@ class FakeCollection:
         }
 
 
-def make_store() -> tuple[ChromaVectorStore, FakeCollection]:
-    collection = FakeCollection()
+def store_on(collection: Any) -> ChromaVectorStore:
     store = object.__new__(ChromaVectorStore)
     store.collection = collection
-    return store, collection
+    store._indexes = {}
+    store._writes = Counter()
+    return store
+
+
+def make_store() -> tuple[ChromaVectorStore, FakeCollection]:
+    collection = FakeCollection()
+    return store_on(collection), collection
+
+
+class WatchedCollection:
+    """A real in-memory collection that records which tenants were read with get."""
+
+    def __init__(self, name: str) -> None:
+        # The client shares its data inside one process, so each test needs its own name.
+        self.real = chromadb.EphemeralClient().get_or_create_collection(
+            name, metadata={"hnsw:space": "cosine"}
+        )
+        self.read_tenants: list[str] = []
+        self.after_first_get: Any = None
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.real, name)
+
+    def get(self, **kwargs: Any) -> Any:
+        result = self.real.get(**kwargs)
+        self.read_tenants.append(kwargs["where"]["tenant_id"])
+        if self.after_first_get:
+            action, self.after_first_get = self.after_first_get, None
+            action()
+        return result
+
+
+async def add(store: ChromaVectorStore, tenant_id: str, document_id: str, *texts: str) -> None:
+    chunks = [PageChunk(t, document_id, f"{document_id}.pdf", 1, i) for i, t in enumerate(texts)]
+    await store.upsert(chunks, [[1.0, 0.0]] * len(chunks), tenant_id)
+
+
+# BM25 scores a word found in half the chunks as zero, so every tenant gets several chunks.
+FILLER = ("hồ sơ đăng ký", "thời hạn nộp", "phí thẩm định")
 
 
 def test_configured_path_is_used(monkeypatch: pytest.MonkeyPatch, tmp_path: Any) -> None:
@@ -104,9 +144,10 @@ async def test_upsert_writes_page_end_and_section_path() -> None:
 @pytest.mark.asyncio
 async def test_search_defaults_metadata_of_chunker_1_vectors() -> None:
     # A real in-memory collection: chunker 1 vectors stay in Chroma until re-ingested.
-    store = object.__new__(ChromaVectorStore)
-    store.collection = chromadb.EphemeralClient().get_or_create_collection(
-        "chunker-1-vectors", metadata={"hnsw:space": "cosine"}
+    store = store_on(
+        chromadb.EphemeralClient().get_or_create_collection(
+            "chunker-1-vectors", metadata={"hnsw:space": "cosine"}
+        )
     )
     store.collection.upsert(
         ids=["tenant-a:old:0"],
@@ -189,6 +230,96 @@ async def test_vector_operations_require_tenant() -> None:
     with pytest.raises(ValueError, match="tenant_id is required"):
         await store.search([0.1], "", 5, ["d1"])
     with pytest.raises(ValueError, match="tenant_id is required"):
+        await store.sparse_search("phạt", "", 5, ["d1"])
+    with pytest.raises(ValueError, match="tenant_id is required"):
         await store.list_document_ids("")
     with pytest.raises(ValueError, match="tenant_id is required"):
         await store.delete_document("document-1", "")
+
+
+@pytest.mark.asyncio
+async def test_sparse_search_with_no_documents_skips_reading() -> None:
+    store, collection = make_store()
+
+    assert await store.sparse_search("phạt", "tenant-a", 5, []) == []
+    assert collection.get_call is None
+
+
+@pytest.mark.asyncio
+async def test_sparse_search_never_returns_another_tenant() -> None:
+    store = store_on(WatchedCollection("sparse-tenants"))
+    await add(store, "tenant-a", "a1", *FILLER)
+    await add(store, "tenant-b", "b1", "mật khẩu két sắt", *FILLER)
+
+    ids = ["a1", "b1"]
+    ours = await store.sparse_search("mật khẩu két sắt", "tenant-a", 30, ids)
+    theirs = await store.sparse_search("mật khẩu két sắt", "tenant-b", 30, ids)
+
+    assert [h.chunk.document_id for h in ours if h.chunk.document_id == "b1"] == []
+    assert theirs[0].chunk.text == "mật khẩu két sắt"
+
+
+@pytest.mark.asyncio
+async def test_sparse_search_sees_new_and_deleted_documents() -> None:
+    store = store_on(WatchedCollection("sparse-new-deleted"))
+    await add(store, "tenant-a", "d1", *FILLER)
+    ids = ["d1", "d2"]
+    assert await store.sparse_search("buôn lậu", "tenant-a", 30, ids) == []
+
+    await add(store, "tenant-a", "d2", "phạt buôn lậu")
+    [found] = await store.sparse_search("buôn lậu", "tenant-a", 30, ids)
+    assert found.chunk.document_id == "d2"
+
+    await store.delete_document("d2", "tenant-a")
+    assert await store.sparse_search("buôn lậu", "tenant-a", 30, ids) == []
+
+
+@pytest.mark.asyncio
+async def test_sparse_search_sees_reingested_text() -> None:
+    store = store_on(WatchedCollection("sparse-reingest"))
+    await add(store, "tenant-a", "d1", "phạt buôn lậu", *FILLER)
+    assert await store.sparse_search("buôn lậu", "tenant-a", 30, ["d1"])
+
+    await store.delete_document("d1", "tenant-a")
+    await add(store, "tenant-a", "d1", "trốn thuế", *FILLER)
+
+    assert await store.sparse_search("buôn lậu", "tenant-a", 30, ["d1"]) == []
+    [found] = await store.sparse_search("trốn thuế", "tenant-a", 30, ["d1"])
+    assert found.chunk.text == "trốn thuế"
+
+
+@pytest.mark.asyncio
+async def test_write_during_build_is_not_lost() -> None:
+    collection = WatchedCollection("sparse-write-during-build")
+    store = store_on(collection)
+    await add(store, "tenant-a", "d1", *FILLER)
+    # The build runs in a thread, so another request can write between its read and its end.
+    collection.after_first_get = lambda: asyncio.run(add(store, "tenant-a", "d2", "phạt buôn lậu"))
+
+    await store.sparse_search("buôn lậu", "tenant-a", 30, ["d1", "d2"])
+    [found] = await store.sparse_search("buôn lậu", "tenant-a", 30, ["d1", "d2"])
+
+    assert found.chunk.document_id == "d2"
+
+
+@pytest.mark.asyncio
+async def test_sparse_index_is_reused() -> None:
+    collection = WatchedCollection("sparse-reuse")
+    store = store_on(collection)
+    await add(store, "tenant-a", "d1", *FILLER)
+
+    await store.sparse_search("hồ sơ", "tenant-a", 30, ["d1"])
+    await store.sparse_search("thời hạn", "tenant-a", 30, ["d1"])
+
+    assert collection.read_tenants == ["tenant-a"]
+
+
+@pytest.mark.asyncio
+async def test_keeps_eight_indexes() -> None:
+    collection = WatchedCollection("sparse-eviction")
+    store = store_on(collection)
+    tenants = [f"tenant-{n}" for n in range(9)]
+    for tenant_id in [*tenants, tenants[-1], tenants[0]]:
+        await store.sparse_search("hồ sơ", tenant_id, 30, ["d1"])
+
+    assert collection.read_tenants == [*tenants, tenants[0]]

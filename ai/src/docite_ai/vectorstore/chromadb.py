@@ -4,12 +4,31 @@ One persistent collection is shared by all tenants. Isolation is enforced at
 query time by requiring tenant_id and passing it as a metadata filter.
 """
 
+import asyncio
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
 import chromadb
 
+from docite_ai.retrieval.hybrid import SparseIndex
 from docite_ai.types import PageChunk, RetrievedChunk
+
+# One BM25 index takes about 30 MB for 3,700 chunks.
+MAX_SPARSE_INDEXES = 8
+
+
+def _page_chunk(text: str, metadata: dict[str, Any]) -> PageChunk:
+    return PageChunk(
+        text=text,
+        document_id=str(metadata["document_id"]),
+        filename=str(metadata["filename"]),
+        page_number=int(metadata["page_number"]),
+        chunk_index=int(metadata["chunk_index"]),
+        # Vectors written by chunker 1 lack both keys until re-ingested.
+        page_end=int(metadata.get("page_end", metadata["page_number"])),
+        section_path=str(metadata.get("section_path", "")),
+    )
 
 
 class ChromaVectorStore:
@@ -24,6 +43,8 @@ class ChromaVectorStore:
             name=collection_name,
             metadata={"hnsw:space": "cosine"},
         )
+        self._indexes: dict[str, SparseIndex] = {}
+        self._writes = Counter[str]()
 
     async def upsert(
         self,
@@ -50,6 +71,7 @@ class ChromaVectorStore:
                 for chunk in chunks
             ],
         )
+        self._drop_index(tenant_id)
 
     async def search(
         self,
@@ -78,16 +100,7 @@ class ChromaVectorStore:
         distances = result.get("distances", [[]])[0]
         return [
             RetrievedChunk(
-                chunk=PageChunk(
-                    text=text,
-                    document_id=str(metadata["document_id"]),
-                    filename=str(metadata["filename"]),
-                    page_number=int(metadata["page_number"]),
-                    chunk_index=int(metadata["chunk_index"]),
-                    # Vectors written by chunker 1 lack both keys until re-ingested.
-                    page_end=int(metadata.get("page_end", metadata["page_number"])),
-                    section_path=str(metadata.get("section_path", "")),
-                ),
+                chunk=_page_chunk(text, metadata),
                 score=1.0 - float(distance),
             )
             for text, metadata, distance in zip(
@@ -97,6 +110,45 @@ class ChromaVectorStore:
                 strict=False,
             )
         ]
+
+    async def sparse_search(
+        self,
+        query: str,
+        tenant_id: str,
+        top_k: int,
+        document_ids: list[str],
+    ) -> list[RetrievedChunk]:
+        if not tenant_id:
+            raise ValueError("tenant_id is required")
+        if not document_ids:
+            return []
+        index = self._indexes.pop(tenant_id, None)
+        writes = self._writes[tenant_id]
+        if index is None:
+            # Reading and indexing thousands of chunks takes seconds; keep the event loop free.
+            index = await asyncio.to_thread(self._build_index, tenant_id)
+        # A write during the build made this index stale: use it once, do not keep it.
+        if self._writes[tenant_id] == writes:
+            self._indexes[tenant_id] = index  # last = most recently used
+            if len(self._indexes) > MAX_SPARSE_INDEXES:
+                del self._indexes[next(iter(self._indexes))]
+        return await asyncio.to_thread(index.search, query, top_k, document_ids)
+
+    def _build_index(self, tenant_id: str) -> SparseIndex:
+        result: dict[str, Any] = self.collection.get(
+            where={"tenant_id": tenant_id}, include=["documents", "metadatas"]
+        )
+        return SparseIndex(
+            [
+                _page_chunk(text, metadata)
+                for text, metadata in zip(result["documents"], result["metadatas"], strict=True)
+            ]
+        )
+
+    def _drop_index(self, tenant_id: str) -> None:
+        """Forget the tenant's BM25 index; call it after every write."""
+        self._writes[tenant_id] += 1
+        self._indexes.pop(tenant_id, None)
 
     async def list_document_ids(self, tenant_id: str) -> set[str]:
         if not tenant_id:
@@ -114,3 +166,4 @@ class ChromaVectorStore:
         self.collection.delete(
             where={"$and": [{"tenant_id": tenant_id}, {"document_id": document_id}]}
         )
+        self._drop_index(tenant_id)
