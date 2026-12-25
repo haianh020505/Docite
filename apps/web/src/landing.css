@@ -1,0 +1,1222 @@
+/* Landing page. Every class starts with lp-. One field of cobalt, white paper and the yellow of a marker.
+   The 282 pages of components/landing/stage/ move behind everything that has no background of its own. */
+.lp {
+  --lp-field: #12246c; /* FIELD in stage.ts: change both */
+  --lp-field-deep: #0d1b54;
+  --lp-cobalt: var(--color-brand-primary);
+  --lp-ink: #14204a;
+  --lp-ink-2: #46527a;
+  --lp-pale: #c5d1f2;
+  --lp-line: rgb(255 255 255 / 24%);
+  --lp-rule: #cbd5ec;
+  --lp-mark: #ffe27a;
+  --lp-ease: cubic-bezier(.16, 1, .3, 1);
+  --lp-print: "Times New Roman", Tinos, serif;
+  position: relative;
+  color: #fff;
+  background: var(--lp-field);
+  font-family: "Be Vietnam Pro", system-ui, sans-serif;
+  line-height: 1.6;
+}
+
+html:has(.lp) {
+  scroll-padding-top: 96px; /* the sticky header, and some air */
+  background: #12246c;
+}
+
+.lp ::selection {
+  color: var(--lp-ink);
+  background: var(--lp-mark);
+}
+
+.lp :is(h1, h2, h3) {
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+.lp h1 {
+  font-size: clamp(2.6rem, 4.5vw, 4.25rem);
+  letter-spacing: -.035em;
+  line-height: 1.16;
+}
+
+.lp h2 {
+  font-size: clamp(2rem, 3.6vw, 3.25rem);
+  letter-spacing: -.03em;
+  line-height: 1.18;
+}
+
+.lp p {
+  text-wrap: pretty;
+}
+
+.lp main:focus {
+  outline: none;
+}
+
+.lp :focus-visible {
+  outline: 3px solid var(--lp-mark);
+  outline-offset: 3px;
+}
+
+.lp-lead {
+  max-width: 31em;
+  color: var(--lp-pale);
+  font-size: 1.125rem;
+}
+
+.lp-wrap {
+  width: min(1280px, 100% - 64px);
+  margin: 0 auto;
+}
+
+/* The pages. */
+.lp-stage {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+
+.lp-stage canvas {
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity .9s ease-out;
+}
+
+.lp-stage .is-ready {
+  opacity: 1;
+}
+
+.lp main,
+.lp-footer {
+  position: relative;
+  isolation: isolate; /* z-index -1 inside stays in front of the pages */
+}
+
+/* Buttons. */
+.lp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  border: 1.5px solid transparent;
+  border-radius: 10px;
+  padding: 0 24px;
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background .2s, border-color .2s, color .2s;
+}
+
+.lp-btn--solid {
+  color: var(--lp-ink);
+  background: var(--lp-mark);
+}
+
+.lp-btn--solid:hover {
+  background: #fff;
+}
+
+.lp-btn--line {
+  border-color: rgb(255 255 255 / 55%);
+  color: #fff;
+  background: var(--lp-field);
+}
+
+.lp-btn--line:hover {
+  border-color: #fff;
+}
+
+.lp-btn--ink {
+  border-color: #9db0da;
+  color: var(--lp-cobalt);
+}
+
+.lp-btn--ink:hover {
+  border-color: var(--lp-cobalt);
+}
+
+.lp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* Pieces of the app, at the size of this page. */
+.lp :is(.docite-status, .docite-citation-number) {
+  font-size: .875rem;
+}
+
+.lp .docite-citation-number {
+  min-width: 24px;
+  height: 24px;
+  color: var(--lp-ink);
+  background: var(--lp-mark);
+  cursor: inherit;
+}
+
+.lp .docite-invite-code {
+  color: inherit;
+  font-size: 1rem;
+}
+
+.lp-file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Header. */
+.lp-skip {
+  position: fixed;
+  z-index: 40;
+  top: 12px;
+  left: 24px;
+  border-radius: 10px;
+  padding: 12px 18px;
+  color: var(--lp-ink);
+  background: var(--lp-mark);
+  font-weight: 600;
+}
+
+.lp-skip:not(:focus) {
+  clip-path: inset(50%);
+}
+
+.lp-header {
+  position: sticky;
+  z-index: 30;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 40px;
+  height: 72px;
+  padding: 0 max(32px, calc((100vw - 1280px) / 2));
+  background: var(--lp-field);
+  font-size: .9375rem;
+}
+
+.lp-logo {
+  display: flex;
+  border-radius: 6px;
+  padding: 6px 0;
+}
+
+.lp-logo span {
+  font-size: 1.125rem;
+}
+
+.lp-header ul,
+.lp-footer ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lp-header__nav ul {
+  display: flex;
+  gap: 28px;
+}
+
+.lp-header nav a {
+  display: block;
+  padding: 10px 0;
+  color: var(--lp-pale);
+  text-decoration: none 3px var(--lp-mark);
+  text-underline-offset: 8px;
+}
+
+.lp-header nav a:hover,
+.lp-header nav a[aria-current] {
+  color: #fff;
+}
+
+.lp-header nav a[aria-current] {
+  text-decoration-line: underline;
+}
+
+.lp-header .lp-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: .9375rem;
+}
+
+.lp-header .lp-btn:not(.lp-btn--line, .lp-btn--solid):hover {
+  color: var(--lp-mark);
+}
+
+.lp-header__nav {
+  margin-right: auto;
+}
+
+.lp-header__actions {
+  display: flex;
+  gap: 10px;
+}
+
+.lp-header__icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  margin-right: -30px; /* a quiet neighbour of the buttons, not a column of its own */
+  place-items: center;
+  border-radius: 10px;
+  color: var(--lp-pale);
+  cursor: pointer;
+}
+
+.lp-header__icon:hover {
+  color: var(--lp-mark);
+}
+
+.lp-header__toggle {
+  display: none;
+  color: #fff;
+}
+
+.lp-menu {
+  position: fixed;
+  inset: 72px 0 auto;
+  width: 100%;
+  max-width: none;
+  max-height: calc(100dvh - 72px);
+  overflow-y: auto;
+  padding: 8px 32px 24px;
+  border-top: 1.5px solid var(--lp-line);
+  color: #fff;
+  background: var(--lp-field);
+  box-shadow: 0 24px 40px -10px rgb(6 12 40 / 60%);
+}
+
+.lp-menu__actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+  padding: 12px 0;
+}
+
+.lp-menu__actions .lp-btn--solid {
+  order: -1;
+}
+
+.lp-menu__actions .lp-btn:not(.lp-btn--line, .lp-btn--solid) {
+  order: 1;
+  border-color: var(--lp-line);
+}
+
+.lp-menu li {
+  border-top: 1.5px solid var(--lp-line);
+}
+
+@media (max-width: 1239.98px) {
+  .lp-header__nav,
+  .lp-header__actions {
+    display: none;
+  }
+
+  .lp-logo {
+    margin-right: auto;
+  }
+
+  .lp-header__toggle {
+    display: grid;
+    margin-right: -11px; /* its icon ends where the text ends */
+  }
+}
+
+@media (min-width: 1240px) {
+  .lp-menu {
+    display: none;
+  }
+}
+
+/* Hero. */
+.lp-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+  gap: 0 40px;
+  align-items: center;
+  width: min(1280px, 100% - 64px);
+  min-height: max(800px, calc(100svh - 72px));
+  margin: 0 auto;
+  padding: 24px 0 48px;
+}
+
+/* The storm thins out behind the text, so that the text stays readable. */
+.lp-hero::before,
+.lp-scene::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0 auto auto 0;
+  width: 62vw;
+  height: 100%;
+  background: linear-gradient(90deg, var(--lp-field) 62%, rgb(18 36 108 / 0%));
+  content: "";
+}
+
+.lp-hero::before {
+  width: calc(max(32px, 50vw - 640px) + 596px); /* ends where the cited page may begin, or the page would change colour on landing */
+  height: 100vh;
+  background: linear-gradient(90deg, var(--lp-field) 80%, rgb(18 36 108 / 0%));
+  min-height: 860px;
+}
+
+.lp-hero h1 {
+  max-width: 7.4em;
+}
+
+.lp-hero__copy {
+  position: relative;
+  z-index: 1; /* the words fly in front of the page */
+}
+
+/* The headline gets the marker that the page is about. */
+.lp-swipe {
+  position: relative;
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.lp-swipe > [aria-hidden] {
+  position: absolute;
+  inset: 0 -.14em -.08em;
+  border-radius: .08em;
+  padding: 0 .14em;
+  color: var(--lp-ink);
+  background: linear-gradient(var(--lp-mark), var(--lp-mark)) 0 100% / 100% 92% no-repeat;
+  animation: lp-swipe .9s cubic-bezier(.6, 0, .2, 1) .5s backwards;
+}
+
+@keyframes lp-swipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+.lp-hero .lp-lead {
+  margin: 20px 0 24px;
+}
+
+.lp-questions {
+  margin: 30px 0 0;
+  border-bottom: 1.5px solid var(--lp-line);
+  padding: 0;
+  list-style: none;
+}
+
+.lp-questions > li {
+  border-top: 1.5px solid var(--lp-line);
+}
+
+.lp-question {
+  display: grid;
+  grid-template-columns: 1fr 20px;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 50px;
+  padding: 11px 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+  transition: color .2s;
+}
+
+.lp-question svg {
+  color: var(--lp-pale);
+  transition: transform .4s var(--lp-ease), color .2s;
+}
+
+.lp-question:hover,
+.lp-question[aria-expanded="true"],
+.lp-question:is(:hover, [aria-expanded="true"]) svg {
+  color: var(--lp-mark);
+}
+
+.lp-question:hover svg {
+  transform: translateX(3px);
+}
+
+.lp-question[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+.lp-answer {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows .55s var(--lp-ease);
+}
+
+.lp-answer[inert] {
+  grid-template-rows: 0fr;
+}
+
+.lp-answer > div {
+  overflow: hidden;
+}
+
+.is-told .lp-answer:not([inert]) > div {
+  overflow: visible; /* the words come from outside */
+}
+
+.lp-answer p {
+  padding-bottom: 6px;
+}
+
+.lp-answer__text {
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+
+/* The face of the print stays with the words that were printed. */
+.lp-word {
+  position: relative;
+  z-index: 3;
+  display: inline-block;
+  border-radius: 2px;
+  font-family: var(--lp-print);
+  font-size: 1.15em;
+  line-height: 1.3;
+}
+
+.lp-word:hover {
+  color: var(--lp-mark);
+}
+
+.lp-questions:not(.is-told) .lp-word {
+  opacity: 0;
+}
+
+.lp-word--ai {
+  color: var(--lp-pale);
+}
+
+.lp-answer .lp-answer__source {
+  padding-bottom: 14px;
+  color: var(--lp-pale);
+  font-size: .875rem;
+}
+
+.lp-origin {
+  margin-top: 12px;
+  color: var(--lp-pale);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+/* The number that links an answer to its passage: the colour of the marker. */
+.lp-number {
+  position: relative;
+  display: inline-grid;
+  min-width: 24px;
+  height: 24px;
+  margin: 0 2px 0 5px;
+  place-items: center;
+  border-radius: 99px;
+  padding: 0 6px;
+  color: var(--lp-ink);
+  background: var(--lp-mark);
+  font-size: .875rem;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: 1px;
+  cursor: pointer;
+  transition: transform .25s var(--lp-ease), background .2s;
+}
+
+.lp-number::after { /* a 44px target for a finger */
+  position: absolute;
+  inset: -10px;
+  content: "";
+}
+
+.lp-number:hover {
+  background: #fff;
+  transform: scale(1.12);
+}
+
+.lp-hero__paper {
+  position: sticky;
+  top: 96px;
+  align-self: start;
+}
+
+/* The cited page: the same picture that the stage has just brought here, so nothing changes when it appears. */
+.lp-page {
+  width: min(100%, 560px, calc((100svh - 136px) * .707));
+  min-width: min(100%, 440px);
+  margin: 0 auto;
+  opacity: 0;
+}
+
+.lp-page--report {
+  width: min(100%, 680px);
+}
+
+.lp-page.is-landed {
+  opacity: 1;
+}
+
+.lp-print-page {
+  position: relative;
+  scroll-margin: 88px 0 16px;
+  overflow: hidden;
+}
+
+.lp-print-page img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Everything but the passage goes dark. */
+.lp-print-page__light {
+  position: absolute;
+  box-shadow: 0 0 0 1600px rgb(18 36 108 / 72%);
+  transition: box-shadow .5s;
+}
+
+.lp-page:not(.is-landed) .lp-print-page__light {
+  box-shadow: 0 0 0 1600px rgb(18 36 108 / 0%);
+}
+
+.lp-print-page__mark {
+  position: absolute;
+  background: var(--lp-mark);
+  mix-blend-mode: multiply;
+  transform-origin: left;
+  transition: background .15s;
+}
+
+.lp-print-page__mark.is-active {
+  background: #ffb52e;
+}
+
+.lp-excerpt {
+  margin: 0;
+}
+
+@media (min-width: 1101px) {
+  .lp-excerpt {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@keyframes lp-pen {
+  from {
+    background-size: 0% 84%;
+  }
+}
+
+/* Scenes: the text on the left, the pages behind it on the right. */
+.lp-scene {
+  position: relative;
+  display: grid;
+  align-items: center;
+  min-height: 100vh;
+  padding: 72px 0;
+}
+
+.lp-scene__text {
+  max-width: 540px;
+}
+
+.lp-steps {
+  position: relative;
+  padding-top: 120px;
+}
+
+.lp-steps ol {
+  margin: 0;
+  padding: 0;
+  counter-reset: step;
+  list-style: none;
+}
+
+.lp-steps li {
+  counter-increment: step;
+}
+
+.lp-steps h2 {
+  position: relative;
+  max-width: 11em;
+}
+
+.lp-steps h3 {
+  font-size: clamp(2rem, 3.6vw, 3.25rem);
+  letter-spacing: -.03em;
+  line-height: 1.18;
+}
+
+.lp-steps h3::before {
+  display: block;
+  color: var(--lp-mark);
+  content: counter(step);
+}
+
+.lp-scene .lp-lead {
+  margin-top: 12px;
+}
+
+.lp-piece {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 28px;
+  border-radius: 10px;
+  padding: 18px 22px;
+  color: var(--lp-ink);
+  background: #fff;
+}
+
+.lp-piece > svg {
+  flex: none;
+  color: var(--lp-cobalt);
+}
+
+.lp-piece > :last-child:not(:only-child) {
+  margin-left: auto;
+}
+
+/* Separate data. */
+.lp-orgs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 28px 0 16px;
+}
+
+.lp-orgs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  border: 1.5px solid rgb(255 255 255 / 45%);
+  border-radius: 10px;
+  padding: 0 18px;
+  color: #fff;
+  background: var(--lp-field);
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color .2s;
+}
+
+.lp-orgs button:hover {
+  border-color: #fff;
+}
+
+.lp-orgs button[aria-pressed="true"] {
+  border-color: var(--lp-mark);
+  color: var(--lp-mark);
+}
+
+.lp-result {
+  min-height: 330px; /* the longer answer, so the page does not jump */
+  border-radius: 2px;
+  padding: 24px 28px 28px;
+  color: var(--lp-ink);
+  background: #fff;
+  box-shadow: 0 50px 80px -30px rgb(4 9 34 / 80%);
+}
+
+.lp-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+
+.lp-toggle button {
+  min-height: 44px;
+  border: 1.5px solid #9db0da;
+  border-radius: 10px;
+  padding: 8px 14px;
+  color: var(--lp-cobalt);
+  font-size: .9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lp-toggle button:hover {
+  border-color: var(--lp-cobalt);
+}
+
+.lp-toggle button[aria-pressed="true"] {
+  border-color: var(--lp-cobalt);
+  color: #fff;
+  background: var(--lp-cobalt);
+}
+
+.lp-result :focus-visible,
+.lp-sheet :focus-visible {
+  outline-color: var(--lp-cobalt);
+}
+
+.lp-result__question {
+  margin-bottom: 8px;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.lp-result blockquote {
+  margin: 16px 0 0;
+  border-top: 1.5px solid var(--lp-rule);
+  padding-top: 16px;
+}
+
+.lp-result blockquote p {
+  color: #1b2130;
+  font-family: var(--lp-print);
+}
+
+.lp-result mark {
+  color: inherit;
+  background: var(--lp-mark);
+}
+
+.lp-result :is(footer, .lp-result__detail) {
+  margin-top: 8px;
+  color: var(--lp-ink-2);
+  font-size: .875rem;
+}
+
+.lp-result__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+  border-top: 1.5px solid var(--lp-rule);
+  padding-top: 16px;
+}
+
+.lp-result__check svg {
+  flex: none;
+  color: var(--primitive-teal-700);
+}
+
+.lp-measured {
+  margin-top: 20px;
+  color: var(--lp-pale);
+  font-size: .9375rem;
+}
+
+/* Sheets: white paper that slides over the stage. */
+.lp-sheet {
+  position: relative;
+  padding: 120px 0;
+  color: var(--lp-ink);
+  background: #fff;
+}
+
+.lp-sheet + .lp-sheet {
+  padding-top: 0;
+}
+
+.lp-sheet--first {
+  box-shadow: 0 -40px 80px -20px rgb(4 9 34 / 55%);
+}
+
+.lp-sheet--last {
+  box-shadow: 0 40px 80px -20px rgb(4 9 34 / 55%);
+}
+
+.lp-roles {
+  width: 100%;
+  margin-top: 40px;
+  border-collapse: collapse;
+}
+
+.lp-roles :is(th, td) {
+  border-bottom: 1.5px solid var(--lp-rule);
+  padding: 15px 0;
+  text-align: center;
+}
+
+.lp-roles tbody th {
+  font-size: 1.125rem;
+  font-weight: 500;
+  text-align: left;
+}
+
+.lp-roles thead th {
+  width: 24%;
+  font-size: 1.125rem;
+}
+
+.lp-roles tfoot td {
+  border: 0;
+  padding-top: 24px;
+}
+
+.lp-roles tbody svg {
+  display: inline;
+  color: #8a96b8;
+}
+
+.lp-roles .is-yes {
+  background: linear-gradient(var(--lp-mark), var(--lp-mark)) no-repeat 50% 50% / 64px 30px;
+}
+
+.lp-roles .is-yes svg {
+  color: var(--lp-ink);
+}
+
+.lp-roles__notes {
+  display: grid;
+  gap: 8px;
+  max-width: 44em;
+  margin-top: 48px;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+/* The fine print, as a document that is already marked. */
+.lp-facts {
+  margin: 56px 0 0;
+}
+
+.lp-facts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  gap: 8px 64px;
+  border-top: 1.5px solid var(--lp-rule);
+  padding: 36px 0;
+}
+
+.lp-facts dt {
+  padding-top: 8px;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.lp-facts dd {
+  margin: 0;
+}
+
+.lp-print {
+  max-width: 27em;
+  font-family: var(--lp-print);
+  font-size: 1.75rem;
+  line-height: 1.42;
+}
+
+.lp-print mark {
+  color: inherit;
+  background: linear-gradient(var(--lp-mark), var(--lp-mark)) no-repeat 0 62% / 100% 82%;
+}
+
+@supports (animation-timeline: view()) {
+  .lp-print mark {
+    animation: lp-pen linear backwards;
+    animation-timeline: view();
+    animation-range: entry 60% cover 42%;
+  }
+}
+
+.lp-measures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px 48px;
+  max-width: 47rem;
+  margin-top: 28px;
+}
+
+.lp-measures p {
+  margin-top: 12px;
+}
+
+.lp-measures .lp-measures__note {
+  margin: 0;
+  color: var(--lp-ink-2);
+}
+
+.lp-measure {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lp-measure i {
+  width: 18px;
+  height: 25px;
+  border: 1.5px solid #8a96b8;
+  border-radius: 2px;
+}
+
+.lp-measure .is-good {
+  border-color: var(--lp-ink);
+  background: linear-gradient(var(--lp-mark), var(--lp-mark)) no-repeat 0 50% / 100% 9px;
+}
+
+.lp-link {
+  display: inline-block;
+  padding: 10px 0;
+  color: var(--lp-cobalt);
+  font-weight: 600;
+  text-decoration: underline 1.5px;
+  text-underline-offset: 4px;
+}
+
+.lp-link:hover {
+  color: var(--primitive-teal-700);
+}
+
+.lp-faq {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  gap: 36px 64px;
+  align-items: start;
+}
+
+.lp-faq details {
+  border-top: 1.5px solid var(--lp-rule);
+}
+
+.lp-faq details:last-child {
+  border-bottom: 1.5px solid var(--lp-rule);
+}
+
+.lp-faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.lp-faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.lp-faq summary:hover,
+.lp-faq [open] > summary {
+  color: var(--lp-cobalt);
+}
+
+.lp-faq summary svg {
+  flex: none;
+  transition: transform .4s var(--lp-ease);
+}
+
+.lp-faq [open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.lp-faq p {
+  max-width: 62ch;
+  padding-bottom: 24px;
+}
+
+/* The end: the pages are the logo. */
+.lp-closing h2 {
+  margin-bottom: 32px;
+}
+
+.lp-footer {
+  padding: 48px 0 56px;
+  background: var(--lp-field-deep);
+}
+
+.lp-footer .lp-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 32px 64px;
+}
+
+.lp-footer p {
+  max-width: 30em;
+  margin-top: 12px;
+  color: var(--lp-pale);
+  font-size: .9375rem;
+}
+
+.lp-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 64px;
+}
+
+.lp-footer nav a {
+  display: block;
+  padding: 10px 0;
+  color: var(--lp-pale);
+  font-size: .9375rem;
+}
+
+.lp-footer nav a:hover {
+  color: #fff;
+}
+
+/* One column: the pages take the upper half of the screen, the text passes below and in front of them. */
+@media (max-width: 1100px) { /* also in stage.ts */
+  .lp-hero {
+    display: block;
+    min-height: 0;
+    padding: 42svh 0 72px;
+  }
+
+  .lp-hero::before,
+  .lp-scene::before {
+    content: none;
+  }
+
+  .lp-hero__copy,
+  .lp-scene__text,
+  .lp-steps > .lp-wrap {
+    max-width: none;
+    background: var(--lp-field);
+    box-shadow: 0 0 0 32px var(--lp-field), 0 -30px 40px 32px var(--lp-field);
+  }
+
+  .lp-hero__paper {
+    position: static;
+    padding-top: 24px;
+  }
+
+  /* The page is too small to read here: its passage follows as a quotation. */
+  .lp-excerpt {
+    margin-top: 20px;
+    border-top: 1.5px solid var(--lp-line);
+    padding-top: 16px;
+    white-space: pre-line;
+  }
+
+  .lp-excerpt table {
+    width: 100%;
+    margin-top: 8px;
+    font-size: .875rem;
+  }
+
+  .lp-excerpt :is(th, td) {
+    border-bottom: 1px solid var(--lp-line);
+    padding: 6px 4px;
+    text-align: right;
+    vertical-align: top;
+  }
+
+  .lp-excerpt :is(th, td):first-child {
+    text-align: left;
+  }
+
+  .lp-scene {
+    align-items: end;
+    padding: 52svh 0 48px;
+  }
+
+  .lp-scene__text {
+    max-width: 600px;
+  }
+
+  .lp-steps {
+    padding-top: 48px;
+  }
+
+  .lp-facts > div,
+  .lp-faq {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lp-sheet {
+    padding: 80px 0;
+  }
+}
+
+@media (max-width: 640px) {
+  .lp-wrap,
+  .lp-hero {
+    width: calc(100% - 32px);
+  }
+
+  .lp-header {
+    padding: 0 16px;
+  }
+
+  .lp-menu {
+    padding-inline: 16px;
+  }
+
+  :is(.lp-hero, .lp-closing) .lp-btn {
+    flex: 1 1 100%;
+  }
+
+  .lp-piece {
+    gap: 8px;
+    padding: 16px 14px;
+  }
+
+  .lp-piece .lp-file {
+    font-size: .875rem;
+  }
+
+  .lp-piece > svg { /* the file name needs the room */
+    display: none;
+  }
+
+  .lp-result {
+    padding: 18px 18px 22px;
+  }
+
+  .lp-toggle button {
+    flex: 1 1 100%;
+  }
+
+  .lp-roles thead th {
+    width: 27%;
+    font-size: .9375rem;
+    line-height: 1.3;
+    vertical-align: bottom;
+  }
+
+  .lp-roles tbody th {
+    padding-right: 8px;
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+
+  .lp-roles .is-yes {
+    background-size: 48px 28px;
+  }
+
+  .lp-roles tfoot tr {
+    display: contents;
+  }
+
+  .lp-roles tfoot {
+    display: none;
+  }
+
+  .lp-print {
+    font-size: 1.75rem;
+    line-height: 1.34;
+  }
+
+  .lp-measures {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp *,
+  .lp *::before,
+  .lp *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

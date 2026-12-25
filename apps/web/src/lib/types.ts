@@ -80,3 +80,25 @@ export interface Member {
   active?: boolean;
   createdAt?: string;
 }
+
+/** The page of a real document that an answer on the landing page came from. */
+export interface LandingSource {
+  /** Which book of the pile the page leaves. */
+  book: "law" | "report";
+  filename: string;
+  page: number;
+  /** Printed at the top of the page. */
+  heading: string;
+  /** The cited passage, and the one before it when both are on this page. */
+  passages: string[];
+  /** Index in passages. */
+  cited: number;
+  /** For example "Trích 4 trên 9 cột." */
+  note?: string;
+}
+
+export interface LandingSample {
+  question: string;
+  answer: string;
+  source: LandingSource | null;
+}

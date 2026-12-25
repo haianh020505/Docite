@@ -2,17 +2,15 @@ import { useCallback, useRef, useState } from "react";
 import { Bot, Check, Copy, User } from "lucide-react";
 import CitationChip from "@/components/CitationChip";
 import CitationPreview from "@/components/chat/CitationPreview";
-import { copyText, splitAnswer } from "@/lib/reader";
+import { NO_SOURCE_HINT, copyText, splitAnswer } from "@/lib/reader";
 import type { ChatMessage, Citation } from "@/lib/types";
 
 interface MessageBubbleProps {
   message: ChatMessage;
-  /** Set only by the landing demo: its chip expands in place instead of opening the reader. */
-  citationOpen?: boolean;
   onCitationClick?: (citation: Citation) => void;
 }
 
-export default function MessageBubble({ message, citationOpen, onCitationClick }: MessageBubbleProps) {
+export default function MessageBubble({ message, onCitationClick }: MessageBubbleProps) {
   const [copied, setCopied] = useState(false);
   const [preview, setPreview] = useState<{ citation: Citation; anchor: HTMLElement } | null>(null);
   const leaveTimer = useRef<number>(undefined);
@@ -94,23 +92,17 @@ export default function MessageBubble({ message, citationOpen, onCitationClick }
         )}
         {!numbered && citations.length > 0 && (
           <div className="docite-chat__citation">
-            {citationOpen === undefined && <p className="docite-chat__sources-label">Nguồn tham khảo</p>}
+            <p className="docite-chat__sources-label">Nguồn tham khảo</p>
             <div className="docite-chat__source-list">
               {citations.map((citation, index) => (
-                <CitationChip
-                  key={index}
-                  citation={citation}
-                  open={citationOpen}
-                  onOpenChange={() => onCitationClick?.(citation)}
-                  onSelect={citationOpen === undefined ? () => openSource(citation) : undefined}
-                />
+                <CitationChip key={index} citation={citation} onSelect={() => openSource(citation)} />
               ))}
             </div>
           </div>
         )}
         {message.noSource && (
           <div className="docite-chat__no-source">
-            <span>Không có nguồn nào phù hợp. Hãy thử hỏi cụ thể hơn hoặc kiểm tra kho tài liệu.</span>
+            <span>{NO_SOURCE_HINT}</span>
           </div>
         )}
         {message.role === "assistant" && (

@@ -10,7 +10,6 @@ interface ConversationHistoryProps {
   onRename?: (session: ChatSession) => void;
   onDelete?: (session: ChatSession) => void;
   className?: string;
-  compact?: boolean;
 }
 
 export default function ConversationHistory({
@@ -20,7 +19,6 @@ export default function ConversationHistory({
   onRename,
   onDelete,
   className = "",
-  compact = false,
 }: ConversationHistoryProps) {
   const [search, setSearch] = useState("");
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
@@ -51,18 +49,16 @@ export default function ConversationHistory({
   }, [closeMenu, openMenuId]);
 
   return (
-    <aside className={`${compact ? "docite-showcase__history-shared" : "docite-panel docite-chat__history"} ${className}`.trim()} aria-label="Lịch sử trò chuyện">
-      {!compact && <>
-        <div className="docite-chat__history-head">
-          <p className="docite-chat__history-label">Lịch sử trò chuyện</p>
-          <span className="docite-chat__history-count">{sessions.length} phiên</span>
-        </div>
-        <label className="docite-chat__history-search">
-          <Search size={14} aria-hidden="true" />
-          <span className="sr-only">Tìm kiếm cuộc trò chuyện</span>
-          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm cuộc trò chuyện…" />
-        </label>
-      </>}
+    <aside className={`docite-panel docite-chat__history ${className}`.trim()} aria-label="Lịch sử trò chuyện">
+      <div className="docite-chat__history-head">
+        <p className="docite-chat__history-label">Lịch sử trò chuyện</p>
+        <span className="docite-chat__history-count">{sessions.length} phiên</span>
+      </div>
+      <label className="docite-chat__history-search">
+        <Search size={14} aria-hidden="true" />
+        <span className="sr-only">Tìm kiếm cuộc trò chuyện</span>
+        <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm cuộc trò chuyện…" />
+      </label>
       <div className="docite-chat__sessions">
         {filtered.length === 0 ? (
           <div className="docite-empty min-h-0 flex-1 px-2 py-8">
@@ -81,7 +77,7 @@ export default function ConversationHistory({
               <MessageSquare size={14} aria-hidden="true" />
               <span className="min-w-0 truncate">{session.title}</span>
             </button>
-            {!compact && <button
+            <button
               type="button"
               aria-label={`Tùy chọn cho ${session.title}`}
               aria-haspopup="menu"
@@ -91,8 +87,8 @@ export default function ConversationHistory({
                 event.stopPropagation();
                 setOpenMenuId((current) => current === session.id ? null : session.id);
               }}
-            ><MoreHorizontal size={16} aria-hidden="true" /></button>}
-            {!compact && openMenuId === session.id && <div ref={focusFirstItem} className="docite-chat__session-menu" role="menu" onKeyDown={(event) => onMenuKeyDown(event, closeMenu)}>
+            ><MoreHorizontal size={16} aria-hidden="true" /></button>
+            {openMenuId === session.id && <div ref={focusFirstItem} className="docite-chat__session-menu" role="menu" onKeyDown={(event) => onMenuKeyDown(event, closeMenu)}>
               <button type="button" role="menuitem" onClick={() => { closeMenu(); onRename?.(session); }}><Pencil size={15} aria-hidden="true" /><span>Đổi tên</span></button>
               <button type="button" role="menuitem" className="is-danger" onClick={() => { closeMenu(); onDelete?.(session); }}><Trash2 size={15} aria-hidden="true" /><span>Xóa</span></button>
             </div>}

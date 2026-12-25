@@ -1,118 +1,115 @@
+/** The three ways in, with the same names on the whole page. */
+export const AUTH_LINKS = {
+  register: { label: "Tạo tổ chức", href: "/auth?tab=register" },
+  invite: { label: "Gia nhập bằng mã mời", href: "/auth?tab=invite" },
+  login: { label: "Đăng nhập", href: "/auth" },
+} as const;
+
+/** The sections that the header and the footer link to. */
+export const SECTION_LINKS = [
+  { label: "Cách hoạt động", id: "cach-hoat-dong" },
+  { label: "Dữ liệu tách riêng", id: "du-lieu-tach-rieng" },
+  { label: "Câu hỏi thường gặp", id: "cau-hoi-thuong-gap" },
+] as const;
+
+export const SOURCE_CODE_URL = "https://github.com/haianh020505/Docite";
+
 export const LANDING_COPY = {
-  heroCta: "Bắt đầu với Docite →",
-  headerTrialCta: "Dùng thử miễn phí",
-  howItWorks: {
-    badge: "Khởi chạy nhanh chóng",
-    title: "Triển khai trong 3 bước đơn giản",
-    steps: [
+  hero: {
+    // The middle part gets the marker. Non-breaking spaces: these words must not be split over two lines.
+    title: ["Hỏi tài liệu của tổ\u00a0chức, ", "mở\u00a0đúng\u00a0đoạn", " làm\u00a0căn\u00a0cứ."],
+    lead: "Tải PDF lên và hỏi bằng tiếng Việt. Mỗi con số trong câu trả lời mở ra đoạn văn Docite đã dựa vào, để bạn tự kiểm tra.",
+    legend: "Chữ in có trong nguồn, chữ nhạt do AI viết thêm.",
+    origin: "Câu hỏi, câu trả lời và đoạn văn lấy từ một lần chạy thật của Docite trên 282 trang tài liệu công khai. Đó cũng là những trang giấy bạn đang thấy.",
+  },
+  steps: {
+    heading: "Ba bước từ tệp PDF đến câu trả lời.",
+    items: [
+      { title: "Tạo tổ chức và tải PDF", text: "Người tạo là quản trị viên. Khi tệp chuyển sang Sẵn sàng là hỏi được." },
+      { title: "Gửi mã mời", text: "Thành viên gia nhập bằng mã bạn gửi qua kênh nội bộ." },
+      { title: "Hỏi và mở nguồn", text: "Bấm số trong câu trả lời để mở đoạn văn Docite đã dựa vào." },
+    ],
+  },
+  isolation: {
+    heading: "Mỗi tổ chức chỉ thấy tài liệu của mình.",
+    lead: "Chọn một tổ chức rồi hỏi về tài liệu của tổ chức khác. Đây là minh họa với dữ liệu giả định.",
+    measured: "Qua 180 câu hỏi thử, không đoạn nào của tổ chức khác lọt vào kết quả. Tự đo, mẫu nhỏ.",
+    organizations: [
       {
-        number: "01",
-        actor: "Quản trị viên",
-        title: "Tải tài liệu PDF & Giữ chỗ hạn mức",
-        description: "Quản trị viên tải tệp PDF lên kho riêng của tổ chức. Docite kiểm tra hạn mức nguyên tử, tách trang và lập chỉ mục gắn chặt với tenant_id.",
-        quota: "7/20 tài liệu · 64 MB / 200 MB",
-        processing: "Đang xử lý",
-        ready: "Sẵn sàng",
+        name: "Tổ chức A",
+        file: "Quy-che-nhan-su.pdf",
+        question: "Thời gian thử việc tối đa là bao lâu?",
+        answer: "60 ngày đối với vị trí cần trình độ từ cao đẳng trở lên, 30 ngày đối với vị trí cần trình độ trung cấp.",
+        page: 12,
+        passage: "Thời gian thử việc không quá 60 ngày đối với vị trí cần trình độ từ cao đẳng trở lên và không quá 30 ngày đối với vị trí cần trình độ trung cấp.",
       },
       {
-        number: "02",
-        actor: "Hệ thống Docite",
-        title: "Truy xuất cô lập & Chốt chặn độ liên quan",
-        description: "Thành viên đặt câu hỏi bằng tiếng Việt tự nhiên. Hệ thống chỉ tìm kiếm trên các đoạn văn bản thuộc đúng tổ chức và từ chối khi không đủ căn cứ.",
-        filter: "tenant_id",
-        check: "Kiểm tra nguồn",
-        refusal: "Từ chối nếu thiếu căn cứ",
+        name: "Tổ chức B",
+        file: "Bieu-phi-dich-vu-2026.pdf",
+        question: "Mức phí tư vấn tính theo giờ tiêu chuẩn là bao nhiêu?",
+        answer: "Chuyên gia phụ trách: 350 USD/giờ, Chuyên viên cao cấp: 220 USD/giờ.",
+        page: 3,
+        passage: "Phí tư vấn theo giờ tiêu chuẩn: chuyên gia phụ trách 350 USD, chuyên viên cao cấp 220 USD.",
       },
       {
-        number: "03",
-        actor: "Thành viên",
-        title: "Trả lời gắn liền tên tệp và số trang",
-        description: "Mỗi câu trả lời đi kèm chip trích dẫn tên tệp PDF và số trang cụ thể để thành viên đối chiếu ngay lập tức, không dùng kiến thức bên ngoài.",
-        citation: "Chinh-sach-noi-bo.pdf · Trang 18",
-        excerpt: "Đoạn trích gốc để đối chiếu ngay.",
+        name: "Tổ chức C",
+        file: "Quy-che-dao-tao-2026.pdf",
+        question: "Điều kiện xét hoàn thành chương trình đào tạo gồm những gì?",
+        answer: "Đủ tín chỉ, GPA từ 2.00 trở lên và hoàn thành chuẩn đầu ra ngoại ngữ.",
+        page: 21,
+        passage: "Người học được xét hoàn thành chương trình khi tích lũy đủ tín chỉ, có GPA từ 2.00 trở lên và hoàn thành chuẩn đầu ra ngoại ngữ.",
       },
     ],
   },
-  coreValue: {
-    heading: "Từ tài liệu thô đến câu trả lời có thể kiểm chứng.",
-    description: "Docite giúp tổ chức biến kho PDF thành một trợ lý nội bộ có giới hạn rõ ràng: chỉ dùng dữ liệu được cấp quyền và luôn chỉ ra câu trả lời đến từ đâu.",
-    libraryTitle: "Một nguồn sự thật cho cả tổ chức.",
-    libraryDescription: "Quản trị viên tải PDF lên kho riêng, theo dõi trạng thái xử lý và hạn mức trong cùng một không gian.",
-    answerTitle: "Câu trả lời không tách rời căn cứ.",
-    answerDescription: "Mỗi câu trả lời được gắn tên tài liệu và số trang. Khi kho không có thông tin, Docite nói rõ thay vì suy diễn.",
-    indexedDocuments: "Tài liệu đã lập chỉ mục",
-    quota: "7/20 tài liệu · 64 MB / 200 MB",
-    question: "Thời gian thử việc tối đa?",
-    answer: "Tối đa 60 ngày đối với vị trí cần trình độ từ cao đẳng trở lên.",
-    citation: "Quy-che-nhan-su.pdf · Trang 12",
-  },
-  trust: {
-    badge: "Bảo mật & trách nhiệm",
-    heading: "Niềm tin được xây từ những giới hạn rõ ràng.",
-    description: "Docite thiết kế cho hỏi đáp tài liệu đa tổ chức, nơi quyền truy cập và nguồn trả lời đều phải minh bạch.",
-    principlesHeading: "Các nguyên tắc cốt lõi.",
-    principles: [
-      { title: "Cách ly tổ chức tuyệt đối", description: "Dữ liệu, tệp PDF và vector chỉ truy xuất theo định danh tổ chức từ phiên đăng nhập." },
-      { title: "Dẫn nguồn từng trang", description: "Mỗi câu trả lời đều hiển thị chip tên file PDF và số trang để kiểm chứng." },
-      { title: "Không có nguồn, không trả lời bịa", description: "Khi thông tin nằm ngoài kho tài liệu, hệ thống từ chối minh bạch và không gọi mô hình ngôn ngữ để suy diễn." },
+  roles: {
+    heading: "Ai làm được gì trong tổ chức.",
+    items: [
+      { title: "Quản trị viên", link: AUTH_LINKS.register },
+      { title: "Thành viên", link: AUTH_LINKS.invite },
     ],
-    queryStatus: "Trạng thái truy vấn",
-    source: "Nguồn",
-    result: "Kết quả",
-    grounded: "Có căn cứ",
-    groundedSource: "PDF · Tr. 12",
-    groundedResult: "Trả lời",
-    outside: "Ngoài tài liệu",
-    outsideSource: "Không có",
-    outsideResult: "Báo rõ",
-  },
-  workspace: {
-    badge: "Không gian tổ chức",
-    heading: "Thông số không gian tổ chức & phân quyền vai trò.",
-    description: "Các giới hạn và quyền truy cập được hiển thị minh bạch để tổ chức bắt đầu đúng quy mô, không bị nhầm với bảng giá thương mại.",
-    specs: [
-      { value: "20 tài liệu PDF / tổ chức", label: "Quản lý tập trung; xóa tệp sẽ giải phóng hạn mức ngay." },
-      { value: "20 MB / tệp · Tổng 200 MB", label: "Kiểm tra và giữ chỗ hạn mức nguyên tử trước khi lập chỉ mục." },
-      { value: "Mã mời nội bộ 7 ngày", label: "Mã thành viên dùng nhiều lần, mã quản trị viên dùng một lần. Không có danh bạ tổ chức công khai." },
+    rights: [
+      { right: "Đặt câu hỏi", admin: true, member: true },
+      { right: "Đọc mọi tài liệu và mở PDF gốc", admin: true, member: true },
+      { right: "Giữ lịch sử chat riêng", admin: true, member: true },
+      { right: "Tải lên và xóa PDF", admin: true, member: false },
+      { right: "Xem hạn mức của tổ chức", admin: true, member: false },
+      { right: "Tạo và thu hồi mã mời", admin: true, member: false },
+      { right: "Quản lý thành viên và vai trò", admin: true, member: false },
     ],
-    roles: [
+    notes: [
+      "Mọi thành viên đọc được mọi tài liệu trong tổ chức. Docite chưa phân quyền theo từng tệp.",
+      "Quản trị viên không đọc được chat của thành viên.",
+    ],
+  },
+  knowFirst: {
+    heading: "Điều cần biết trước khi tải tài liệu lên.",
+    // Three parts: before, marked, after.
+    items: [
+      { term: "Hạn mức", text: ["Mỗi tổ chức có ", "20 tài liệu và 200 MB", ", mỗi tệp tối đa 20 MB. Xóa tài liệu là lấy lại chỗ ngay."] },
+      { term: "Dữ liệu được gửi đi đâu", text: ["Câu hỏi và các đoạn liên quan ", "được gửi tới Groq, một dịch vụ AI bên ngoài", ", để viết câu trả lời. Tệp PDF gốc không được gửi đi."] },
       {
-        title: "Quản trị viên",
-        description: "Điều hành kho tài liệu và thành viên của tổ chức.",
-        permissions: ["Tải lên / xóa PDF", "Theo dõi hạn mức lưu trữ", "Tạo / thu hồi mã mời", "Quản lý danh sách thành viên"],
-        cta: "Tạo tổ chức mới",
-        href: "/auth?tab=register",
+        term: "Câu trả lời có thể sai",
+        text: ["Không có trong tài liệu thì Docite nói không tìm thấy. Câu trả lời ", "vẫn có thể sai", ", nên hãy mở nguồn để kiểm tra."],
+        measures: [
+          { total: 33, good: 30, label: "Hỏi thử 33 câu không có đáp án: 30 câu được trả lời là không tìm thấy." },
+          { total: 17, good: 17, label: "Đọc tay 17 số trích dẫn: cả 17 trỏ đúng đoạn chứng minh." },
+        ],
+        note: "Tự đo, mẫu nhỏ.",
       },
-      {
-        title: "Thành viên",
-        description: "Tra cứu tài liệu và giữ lịch sử hỏi đáp riêng tư.",
-        permissions: ["Gia nhập bằng mã mời nội bộ", "Xem danh sách tài liệu chỉ đọc", "Đặt câu hỏi", "Quản lý lịch sử chat riêng của mình", "Quản trị viên không đọc được lịch sử chat của thành viên"],
-        cta: "Tham gia bằng mã mời",
-        href: "/auth?tab=invite",
-      },
+      { term: "Đồ án môn học", text: ["Docite là ", "đồ án môn học", " (Project III)."], link: { label: "Mã nguồn và liên hệ trên GitHub", href: SOURCE_CODE_URL } },
     ],
   },
-  heroShowcase: {
-    steps: ["Tải tài liệu", "Tạo đoạn chat mới", "Đặt câu hỏi", "Trả lời & Trích dẫn"],
-    organizationSpace: "Kho của tổ chức",
-    assistant: "Trợ lý hỏi đáp",
-    relatedSources: "Nguồn liên quan",
-    uploadPrompt: "Kéo thả tài liệu vào đây",
-    uploadHint: "hoặc chọn tệp PDF · Tối đa 20 MB / tệp",
-    emptyChat: "Chưa chọn phiên trò chuyện",
-    emptyChatHint: "Bấm nút “Cuộc trò chuyện mới” để bắt đầu đặt câu hỏi.",
-    composerPlaceholder: "Đặt câu hỏi về tài liệu của tổ chức…",
-    fileName: "Quy-che-nhan-su.pdf",
-    fileSize: "2.4 MB",
-    ready: "Sẵn sàng",
-    quotaBefore: "6/20 tài liệu · 61.6 MB / 200 MB",
-    quotaAfter: "7/20 tài liệu · 64 MB / 200 MB",
-    question: "Thời gian thử việc tối đa là bao lâu?",
-    answer: "Theo Quy chế Nhân sự hiện hành, thời gian thử việc tối đa là 60 ngày đối với vị trí cần trình độ từ cao đẳng trở lên và 30 ngày đối với vị trí cần trình độ trung cấp.",
-    citationSection: "Điều 8.2 - Thời gian thử việc",
-    citationExcerpt: "Điều 8.2 - Thời gian thử việc (nội dung minh họa cho luồng demo).",
-    emptySources: "Chưa có nguồn liên quan",
-    emptySourcesHint: "Nguồn sẽ xuất hiện sau khi có câu trả lời.",
-    sourceMeta: "Trang 12 · Điều 8.2",
+  faq: {
+    heading: "Câu hỏi thường gặp",
+    items: [
+      { question: "Ai trong tổ chức đọc được tài liệu tôi tải lên?", answer: "Mọi thành viên của tổ chức đều đọc được nội dung và mở được PDF gốc. Nếu một tài liệu chỉ dành cho vài người, đừng tải lên. Tổ chức khác không xem được." },
+      { question: "Câu hỏi và tài liệu của tôi được gửi đi đâu?", answer: "Khi bạn hỏi, câu hỏi và tối đa năm đoạn liên quan nhất được gửi tới Groq để viết câu trả lời. Docite không gửi cả tệp PDF." },
+      { question: "Câu trả lời có đáng tin không?", answer: "Docite được yêu cầu chỉ trả lời từ tài liệu của tổ chức, nhưng vẫn có thể sai. Bấm số trong câu trả lời để đọc đoạn văn nó dựa vào trước khi dùng." },
+      { question: "Xóa tài liệu thì chuyện gì xảy ra?", answer: "Tệp và các đoạn trích của nó biến mất khỏi kho và khỏi lịch sử chat của mọi người. Phần chữ của câu trả lời cũ vẫn còn." },
+      { question: "Tôi gia nhập một tổ chức đã có như thế nào?", answer: "Xin mã mời từ quản trị viên rồi chọn Gia nhập bằng mã mời. Mỗi email chỉ thuộc một tổ chức, nên đừng tạo tổ chức mới nếu bạn đã có mã." },
+      { question: "Docite do ai làm?", answer: "Docite là đồ án môn học (Project III), không phải dịch vụ thương mại. Bạn xem mã nguồn và liên hệ qua GitHub." },
+    ],
+    closing: "Tải tài liệu đầu tiên của tổ chức bạn.",
   },
+  footer: "Hỏi đáp trên PDF của tổ chức, kèm đoạn nguồn. Docite là đồ án môn học (Project III).",
 } as const;

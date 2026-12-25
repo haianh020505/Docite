@@ -1,88 +1,171 @@
-import { useState } from "react";
-import { Bot, FileText, FolderOpen, MessageSquare, Plus } from "lucide-react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
-import ChatInput from "@/components/chat/ChatInput";
-import ConversationHistory from "@/components/chat/ConversationHistory";
-import MessageBubble from "@/components/chat/MessageBubble";
-import NewConversationButton from "@/components/chat/NewConversationButton";
-import { LANDING_COPY } from "@/lib/landingCopy";
+import { citedPage, type SharedWord } from "@/components/landing/citedPage";
+import { SourcePage } from "@/components/landing/SourcePage";
+import { FLIGHT_SECONDS, pageIndex } from "@/components/landing/stage/formations";
+import type { Stage } from "@/components/landing/stage/stage";
+import { LANDING_SAMPLES } from "@/content/landingSamples";
+import { AUTH_LINKS, LANDING_COPY } from "@/lib/landingCopy";
+import { NO_SOURCE_HINT, splitAnswer } from "@/lib/reader";
+import type { LandingSample } from "@/lib/types";
 
-const copy = LANDING_COPY.heroShowcase;
-const CITATION = { docName: copy.fileName, page: 12, section: copy.citationSection, excerpt: copy.citationExcerpt };
+const copy = LANDING_COPY.hero;
+/** Between words, but not inside a number: "6 650" is one word. The same as in render_landing_pages.py. */
+const BETWEEN_WORDS = /(?<=\D)\s+|\s+(?=\D)/;
 
-export function HeroSection() {
-  const [step, setStep] = useState(3); // index in copy.steps
-  const [citationOpen, setCitationOpen] = useState(true);
-  const asked = step >= 2;
+/** Milliseconds after a question is pressed. */
+const LATEST = 3000;
+
+interface AnswerProps {
+  sample: LandingSample;
+  onSource: () => void;
+  onRun: (run: number | null) => void;
+}
+
+/** Words that stand in the source keep the face of the print; the words the AI added do not. */
+function Answer({ sample, onSource, onRun }: AnswerProps) {
+  const { source } = sample;
+  if (!source) return sample.answer;
+  const { words } = citedPage(source.book);
+  let at = 0;
+  return splitAnswer(sample.answer).map((part, index) => {
+    if (typeof part === "number") {
+      return <button key={index} type="button" className="lp-number" aria-label={`Nguồn ${part}: ${source.filename}, trang ${source.page}`} onClick={onSource}>{part}</button>;
+    }
+    return part.split(BETWEEN_WORDS).filter(Boolean).map((word) => {
+      const shared = words[at++];
+      return (
+        <Fragment key={at}>
+          {/^[.,]/.test(word) ? "" : " "}
+          {shared
+            ? <span className="lp-word" data-word={at - 1} onPointerEnter={() => onRun(shared[0])} onPointerLeave={() => onRun(null)}>{word}</span>
+            : <span className="lp-word--ai">{word}</span>}
+        </Fragment>
+      );
+    });
+  });
+}
+
+/** Lift every shared word from its place on the page and carry it to its place in the answer. */
+function tell(answer: HTMLElement, paper: HTMLElement, words: ReadonlyArray<SharedWord | null>): Animation[] {
+  const page = paper.querySelector(".lp-print-page")!.getBoundingClientRect();
+  const marks = paper.querySelectorAll(".lp-print-page__mark");
+  // Read every place before anything moves.
+  const flights = [...answer.querySelectorAll<HTMLElement>(".lp-word")].map((element) => ({ element, box: element.getBoundingClientRect(), from: words[Number(element.dataset.word)]! }));
+  const step = Math.min(70, 1300 / flights.length);
+  return flights.flatMap(({ element, box, from: [, x, y, width, height] }, order) => {
+    const dx = page.left + (x + width / 2) * page.width - box.left - box.width / 2;
+    const dy = page.top + (y + height / 2) * page.height - box.top - box.height / 2;
+    const size = (height * page.height) / box.height;
+    const delay = 450 + order * step;
+    const ink = { color: "#14204a", backgroundColor: "#ffe27a" };
+    return [
+      marks[order].animate([{ transform: "scaleX(0)" }, { transform: "none" }], { duration: 260, delay: delay - 200, easing: "ease-out", fill: "backwards" }),
+      element.animate([
+        { opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(${size})`, ...ink },
+        { opacity: 1, transform: `translate(${dx}px, ${dy}px) scale(${size})`, ...ink, offset: 0.1 },
+        { opacity: 1, transform: `translate(${dx * 0.93}px, ${dy - 34}px) scale(${size * 1.35})`, ...ink, offset: 0.3, easing: "cubic-bezier(.5, 0, .15, 1)" },
+        { opacity: 1, transform: "none", ...ink }, // then at once white print: no half tones that nobody can read
+      ], { duration: 1200, delay, fill: "backwards" }),
+    ];
+  });
+}
+
+/** stage: undefined while it loads, null when the pages cannot be drawn. */
+export function HeroSection({ stage }: { stage: Stage | null | undefined }) {
+  const [{ open, replay }, setView] = useState({ open: 0, replay: 0 });
+  const [landed, setLanded] = useState("");
+  const [activeRun, setActiveRun] = useState<number | null>(null);
+  const paperRef = useRef<HTMLDivElement>(null);
+  const answersRef = useRef<HTMLUListElement>(null);
+  const { source } = LANDING_SAMPLES[open];
+  const flight = `${open}-${replay}`;
+  const isLanded = landed === flight;
+
+  // Told when the page has landed and the answer is on screen: on a phone it starts below the first screen.
+  const watchRef = useRef<IntersectionObserver>(undefined);
+  const land = useCallback(() => {
+    watchRef.current?.disconnect();
+    watchRef.current = new IntersectionObserver(([entry], watch) => {
+      if (!entry.isIntersecting) return;
+      watch.disconnect();
+      setLanded(flight);
+    }, { threshold: 0.2 });
+    const answer = answersRef.current?.querySelector(".lp-answer:not([inert])");
+    if (answer) watchRef.current.observe(answer);
+  }, [flight]);
+
+  // A slow connection or machine must not hide the source, however late the stage comes.
+  const startRef = useRef(0);
+  useEffect(() => {
+    startRef.current = performance.now();
+    const late = setTimeout(land, LATEST);
+    return () => {
+      clearTimeout(late);
+      watchRef.current?.disconnect();
+    };
+  }, [land]);
+
+  useEffect(() => {
+    if (stage === null) { // once the answer has opened
+      const opened = setTimeout(land, 650);
+      return () => clearTimeout(opened);
+    }
+    const paper = paperRef.current?.querySelector<HTMLElement>(".lp-print-page"); // without the quotation under it
+    if (paper && source) stage?.fly(pageIndex(source.book), paper, land, performance.now() - startRef.current > LATEST - FLIGHT_SECONDS * 1000);
+    else stage?.findNothing();
+  }, [stage, source, land]);
+
+  useEffect(() => {
+    if (replay) paperRef.current?.querySelector(".lp-print-page")?.scrollIntoView({ block: "nearest" });
+  }, [replay]);
+
+  // Layout effect: the words must not be seen in the answer before they leave the page.
+  useLayoutEffect(() => {
+    const answer = answersRef.current?.querySelector<HTMLElement>(".lp-answer:not([inert])");
+    if (!isLanded || !source || !answer || !paperRef.current || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const animations = tell(answer, paperRef.current, citedPage(source.book).words);
+    return () => animations.forEach((animation) => animation.cancel());
+  }, [isLanded, source, flight]);
 
   return (
-    <section className="docite-hero">
-      <div className="docite-hero__visual" aria-hidden="true"><svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="presentation"><defs><linearGradient id="docite-ribbon-cobalt" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stopColor="#93C5FD" stopOpacity="0.12" /><stop offset="42%" stopColor="#1D4ED8" stopOpacity="0.2" /><stop offset="74%" stopColor="#DBEAFE" stopOpacity="0.14" /><stop offset="100%" stopColor="#1E3A8A" stopOpacity="0.04" /></linearGradient><linearGradient id="docite-ribbon-teal" x1="0%" y1="100%" x2="100%" y2="0%"><stop offset="0%" stopColor="#0D9488" stopOpacity="0.06" /><stop offset="40%" stopColor="#2DD4BF" stopOpacity="0.12" /><stop offset="72%" stopColor="#CCFBF1" stopOpacity="0.18" /><stop offset="100%" stopColor="#5EEAD4" stopOpacity="0.06" /></linearGradient></defs><path className="docite-hero__ribbon docite-hero__ribbon--soft" d="M-160 720 C180 590 280 350 640 210 C1010 66 1215 150 1390 410 C1510 590 1580 694 1790 710 L1790 930 L-160 930 Z" fill="url(#docite-ribbon-cobalt)" /><path className="docite-hero__ribbon docite-hero__ribbon--one" d="M-120 780 C220 645 260 400 610 246 C904 117 1152 91 1290 292 C1402 455 1376 650 1680 735" fill="none" stroke="url(#docite-ribbon-cobalt)" strokeWidth="118" strokeLinecap="round" /><path className="docite-hero__ribbon docite-hero__ribbon--two" d="M90 890 C390 720 482 536 750 405 C1023 271 1175 322 1287 485 C1380 621 1455 675 1700 600" fill="none" stroke="url(#docite-ribbon-teal)" strokeWidth="88" strokeLinecap="round" /></svg><span className="docite-hero__glow docite-hero__glow--left" /><span className="docite-hero__glow docite-hero__glow--right" /></div>
-      <div className="docite-hero__inner">
-        <div className="docite-hero__copy"><h1 className="docite-hero__title">Trợ lý AI hỏi đáp tài liệu <strong>có nguồn cho tổ chức.</strong></h1></div>
-        <div className="docite-hero__cta-group"><Link to="/auth?tab=register" className="docite-btn docite-btn--shimmer docite-btn--lg"><span className="docite-btn__shimmer" aria-hidden="true"><i /></span><span className="relative">{LANDING_COPY.heroCta}</span></Link></div>
-        <div className="docite-hero__showcase">
-          <div className="docite-showcase__controls" role="group" aria-label="Các bước trong quy trình Docite">
-            {copy.steps.map((label, index) => (
-              <button key={label} type="button" aria-pressed={step === index} onClick={() => setStep(index)} className={`docite-showcase__step ${step === index ? "docite-showcase__step--active" : ""}`}>
-                <span>{index + 1}. {label}</span>
-                {step === index && <i />}
-              </button>
-            ))}
-          </div>
-          <div className="docite-hero__window-bar" aria-hidden="true"><span className="docite-hero__window-dot bg-[#fb7185]" /><span className="docite-hero__window-dot bg-[#fbbf24]" /><span className="docite-hero__window-dot bg-[#34d399]" /><span className="docite-hero__window-title">Không gian làm việc / Trợ lý tài liệu</span></div>
-          <div className="docite-hero__dashboard">
-            <div className="docite-hero__rail" inert>
-              <div className="docite-showcase__rail-head"><p className="docite-hero__dashboard-label">{copy.organizationSpace}</p><span className="docite-showcase__new-chat"><Plus size={13} /></span></div>
-              <div className="docite-showcase__workspace-link"><MessageSquare size={14} />{copy.assistant}</div>
-              <p className="docite-hero__dashboard-label docite-showcase__history-label">Lịch sử trò chuyện</p>
-              <ConversationHistory sessions={asked ? [{ id: "demo", title: "Thử việc · phiên mới", messages: [] }] : []} selectedId="demo" compact />
-            </div>
-            <div className="docite-hero__main"><div className="docite-hero__conversation">
-              {step === 0 && (
-                <div className="docite-showcase__dropzone">
-                  <span className="docite-showcase__upload-icon"><FileText size={22} aria-hidden="true" /></span>
-                  <strong>{copy.uploadPrompt}</strong>
-                  <span>{copy.uploadHint}</span>
-                  <p className="docite-showcase__quota">{copy.quotaBefore}</p>
-                </div>
-              )}
-              {step === 1 && (
-                <>
-                  <div className="docite-showcase__document-result">
-                    <FileText size={20} aria-hidden="true" />
-                    <div>
-                      <strong>{copy.fileName}</strong>
-                      <span>{copy.fileSize} · <b className="docite-showcase__ready">{copy.ready}</b></span>
-                      <small>{copy.quotaAfter}</small>
-                    </div>
-                  </div>
-                  <div className="docite-showcase__empty-chat">
-                    <Bot size={28} aria-hidden="true" />
-                    <strong>{copy.emptyChat}</strong>
-                    <span>{copy.emptyChatHint}</span>
-                    <NewConversationButton onClick={() => setStep(2)} />
-                  </div>
-                </>
-              )}
-              {asked && (
-                <>
-                  <div className="docite-showcase__messages">
-                    <MessageBubble message={{ id: "question", role: "user", content: copy.question }} />
-                    {step === 3 && <MessageBubble message={{ id: "answer", role: "assistant", content: copy.answer, citations: [CITATION] }} citationOpen={citationOpen} onCitationClick={() => setCitationOpen((open) => !open)} />}
-                  </div>
-                  <ChatInput value="" placeholder={copy.composerPlaceholder} readOnly demo />
-                </>
-              )}
-            </div></div>
-            <aside className="docite-hero__sources" aria-label={copy.relatedSources}>
-              <p className="docite-hero__dashboard-label">{copy.relatedSources}</p>
-              {step === 3
-                ? <div className="docite-hero__source-card docite-hero__source-card--active"><FileText size={15} aria-hidden="true" /><strong>{copy.fileName}</strong><span>{copy.sourceMeta}</span><small>{copy.citationExcerpt}</small></div>
-                : <div className="docite-showcase__empty-source"><FolderOpen size={22} aria-hidden="true" /><strong>{copy.emptySources}</strong><span>{copy.emptySourcesHint}</span></div>}
-            </aside>
-          </div>
+    <section className="lp-hero" data-scene="storm">
+      <div className="lp-hero__copy">
+        <h1>
+          {copy.title[0]}
+          <span className="lp-swipe"><span>{copy.title[1]}</span><span aria-hidden="true">{copy.title[1]}</span></span>
+          {copy.title[2]}
+        </h1>
+        <p className="lp-lead">{copy.lead}</p>
+        <div className="lp-actions">
+          <Link to={AUTH_LINKS.register.href} className="lp-btn lp-btn--solid">{AUTH_LINKS.register.label}</Link>
+          <Link to={AUTH_LINKS.invite.href} className="lp-btn lp-btn--line">{AUTH_LINKS.invite.label}</Link>
         </div>
+        <ul ref={answersRef} className={`lp-questions ${isLanded || !source ? "is-told" : ""}`}>
+          {LANDING_SAMPLES.map((sample, index) => (
+            <li key={sample.question}>
+              <button type="button" className="lp-question" aria-expanded={index === open} aria-controls={`lp-answer-${index}`} onClick={() => { setActiveRun(null); setView({ open: index, replay: 0 }); }}>
+                <span>{sample.question}</span>
+                <ArrowRight size={20} strokeWidth={1.8} aria-hidden="true" />
+              </button>
+              <div id={`lp-answer-${index}`} className="lp-answer" inert={index !== open}>
+                <div>
+                  <p className="lp-answer__text"><Answer sample={sample} onRun={setActiveRun} onSource={() => setView((view) => ({ ...view, replay: view.replay + 1 }))} /></p>
+                  <p className="lp-answer__source">{sample.source ? `${copy.legend} ${sample.source.filename}, trang ${sample.source.page}.` : NO_SOURCE_HINT}</p>
+                </div>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <p className="lp-origin">{copy.origin}</p>
+      </div>
+      <div className="lp-hero__paper">
+        {source && (
+          <div key={flight} ref={paperRef} className={`lp-page lp-page--${source.book} ${isLanded ? "is-landed" : ""}`}>
+            <SourcePage source={source} activeRun={activeRun} />
+          </div>
+        )}
       </div>
     </section>
   );
