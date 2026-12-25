@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import { SourcePage } from "@/components/landing/SourcePage";
 import type { LandingSample } from "@/lib/types";
 
@@ -37,10 +37,11 @@ function search(sheet: HTMLElement, book: keyof typeof SHEETS, delay: number): A
   ], { duration: 900, delay, easing: "cubic-bezier(.4, 0, .2, 1)" });
 }
 
-function Book({ name, title, detail }: { name: string; title: string; detail: string }) {
+/** Only the top book has a title: the others are covered. */
+function Book({ name, children }: { name: string; children?: ReactNode }) {
   return (
     <div className={`lp-book lp-book--${name}`} aria-hidden="true">
-      <div className="lp-book__cover"><b>{title}</b><small>{detail}</small></div>
+      <div className="lp-book__cover">{children}</div>
       <i className="lp-book__front" /><i className="lp-book__right" /><i className="lp-book__left" />
     </div>
   );
@@ -81,9 +82,9 @@ export function DocumentPile({ sample, replay }: { sample: LandingSample; replay
     <div ref={sceneRef} className={`lp-scene ${source ? "" : "is-empty"}`}>
       <div ref={worldRef} className="lp-world">
         <div className="lp-floor" aria-hidden="true" />
-        <Book name="procedure" title="Quy trình giải quyết thủ tục hành chính" detail="Bộ Nội vụ" />
-        <Book name="report" title="Chỉ tiêu kinh tế, xã hội 2025" detail="Báo cáo của Ủy ban nhân dân tỉnh" />
-        <Book name="law" title="Luật Doanh nghiệp" detail="Luật số 59/2020/QH14" />
+        <Book name="procedure" />
+        <Book name="report" />
+        <Book name="law"><b>Luật Doanh nghiệp</b><small>Luật số 59/2020/QH14</small></Book>
         <div ref={reportSheetRef} className="lp-sheet" aria-hidden="true" />
         <div ref={lawSheetRef} className="lp-sheet" aria-hidden="true" />
         {source && <div key={`${source.filename}-${replay}`} ref={pageRef} className="lp-page"><SourcePage source={source} /></div>}
