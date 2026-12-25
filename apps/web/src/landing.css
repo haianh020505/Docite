@@ -836,6 +836,7 @@ html:has(.lp) {
 }
 
 .lp-sheet--last {
+  clip-path: inset(0 0 -140px); /* its shadow falls down only */
   box-shadow: 0 40px 80px -20px rgb(4 9 34 / 55%);
 }
 
