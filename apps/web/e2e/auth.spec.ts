@@ -51,8 +51,10 @@ test("password reset is confirmed", async ({ page }) => {
 
 test("signed-in visitor skips the form", async ({ page }) => {
   await mockApi(page);
-  await page.goto("/auth");
-  await expect(page).toHaveURL("/app/chat");
+  for (const address of ["/auth", "/auth?tab=register"]) {
+    await page.goto(address);
+    await expect(page).toHaveURL("/app/chat");
+  }
   await page.goto("/auth?tab=invite");
   await expect(page.getByLabel("Mã mời", { exact: true })).toBeVisible();
   await expect(page).toHaveURL("/auth?tab=invite");

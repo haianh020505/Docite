@@ -3,7 +3,8 @@
 Usage (from evals/): python tools/render_landing_pages.py
 
 Writes apps/web/src/assets/landing/pages.webp (one cell per page, squeezed to the same shape),
-cited-<name>.webp (the two cited pages, large and in the colours of the scene) and
+cited-<name>.webp (the two cited pages, large and in the colours of the scene), a -small.webp of
+each at half the size for phones, and
 apps/web/src/content/landingPages.ts (page counts, grid, landscape pages and the place of the
 two cited passages, and of every word that an answer shares with its passage). No Groq call. Needs Pillow.
 """
@@ -137,6 +138,7 @@ def _shared_words(page: pymupdf.Page, name: str) -> list[list[float] | None]:
 
 def main() -> None:
     cells, documents, landscape = [], [], []
+    cited = {}  # written at the end: a failure must not leave new pictures beside old places
     for name, document_id in DOCUMENTS:
         with pymupdf.open(pdf_path(document_id)) as pdf:
             entry = {"name": name, "pages": len(pdf)}
@@ -154,8 +156,7 @@ def main() -> None:
                 sheet = ImageOps.colorize(
                     sheet.resize(size, Image.Resampling.LANCZOS), INK, PAPER
                 )
-                IMAGE.parent.mkdir(parents=True, exist_ok=True)
-                sheet.save(IMAGE.with_name(f"cited-{name}.webp"), quality=62, method=6)
+                cited[name] = sheet
                 entry["cited"] = {
                     "page": number,
                     "place": _place(page, first, last),
@@ -176,7 +177,20 @@ def main() -> None:
     for index, cell in enumerate(cells):
         atlas.paste(cell, (index % COLUMNS * CELL[0], index // COLUMNS * CELL[1]))
     IMAGE.parent.mkdir(parents=True, exist_ok=True)
-    atlas.save(IMAGE, quality=52, method=6)
+    pictures = {"pages": atlas} | {
+        f"cited-{name}": sheet for name, sheet in cited.items()
+    }
+    for name, picture in pictures.items():
+        picture.save(
+            IMAGE.with_name(f"{name}.webp"),
+            quality=52 if name == "pages" else 62,
+            method=6,
+        )
+        # Phones draw the pages small, and handing over a large picture blocks them.
+        small = picture.resize(
+            (picture.width // 2, picture.height // 2), Image.Resampling.LANCZOS
+        )
+        small.save(IMAGE.with_name(f"{name}-small.webp"), quality=55, method=6)
     data = {
         "count": len(cells),
         "columns": COLUMNS,

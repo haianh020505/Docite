@@ -19,7 +19,7 @@ export function KnowFirstSection() {
                   <div className="lp-measures">
                     {more.measures.map((measure) => (
                       <div key={measure.label}>
-                        <Measure {...measure} />
+                        <Measure total={measure.total} good={measure.good} />
                         <p>{measure.label}</p>
                       </div>
                     ))}

@@ -1,12 +1,17 @@
 import lawUrl from "@/assets/landing/cited-law.webp";
 import reportUrl from "@/assets/landing/cited-report.webp";
+import lawSmallUrl from "@/assets/landing/cited-law-small.webp";
+import reportSmallUrl from "@/assets/landing/cited-report-small.webp";
 import pagesUrl from "@/assets/landing/pages.webp";
+import pagesSmallUrl from "@/assets/landing/pages-small.webp";
 import { COUNT, FLIGHT_SECONDS, FLOATS, FORMATIONS, multiply, random, rotate, turn, type SceneName, type View } from "@/components/landing/stage/formations";
 import { LANDING_PAGES } from "@/content/landingPages";
 
 /** Draws the 282 pages behind the landing page. WebGL2 without a library: one quad, drawn 282 times. */
 
 const FIELD = [18, 36, 108].map((value) => value / 255); // --lp-field in landing.css
+/** The breakpoint of landing.css: one column. */
+const NARROW = "(max-width: 1100px)";
 const LENS = 1 / Math.tan((32 * Math.PI) / 360);
 const CITED = LANDING_PAGES.documents.flatMap((document) => ("cited" in document ? [document.cited] : []));
 
@@ -146,7 +151,8 @@ export async function createStage(canvas: HTMLCanvasElement, scenes: HTMLElement
   // Without a graphics card every frame would block the page: better no pages than a page that stutters.
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: true, failIfMajorPerformanceCaveat: true });
   if (!gl) return null;
-  const [shaders] = await Promise.all([program(gl), texture(gl, 0, pagesUrl), texture(gl, 1, lawUrl)]);
+  const small = matchMedia(NARROW).matches;
+  const [shaders] = await Promise.all([program(gl), texture(gl, 0, small ? pagesSmallUrl : pagesUrl), texture(gl, 1, small ? lawSmallUrl : lawUrl)]);
   gl.useProgram(shaders);
 
   const vertices = sheet(gl);
@@ -207,14 +213,16 @@ export async function createStage(canvas: HTMLCanvasElement, scenes: HTMLElement
     canvas.width = Math.round(canvas.clientWidth * density);
     canvas.height = Math.round(canvas.clientHeight * density);
     const aspect = canvas.clientWidth / canvas.clientHeight;
-    view.wide = canvas.clientWidth > 1100; // the breakpoint of landing.css
+    view.wide = !matchMedia(NARROW).matches;
     distance = view.wide ? 11 : Math.max(11, 7.6 / aspect);
     view.halfHeight = distance / LENS;
     view.halfWidth = view.halfHeight * aspect;
     gl!.viewport(0, 0, canvas.width, canvas.height);
     gl!.uniform3f(uLens, LENS / aspect, LENS, distance);
     gl!.uniform2f(uFog, distance - 1, distance + 5.5);
-    wake();
+    // At once: a resized canvas is empty until it is drawn.
+    cancelAnimationFrame(frame);
+    draw(performance.now());
   }
 
   /** Where the scroll position is between the scenes; the change happens while the next scene comes in. */
@@ -354,13 +362,18 @@ export async function createStage(canvas: HTMLCanvasElement, scenes: HTMLElement
   // The second cited page is only needed once its question is pressed; until then it flies in the small size.
   let report: Promise<void> | undefined;
   function loadReport() {
-    report ??= texture(gl!, 2, reportUrl).then(() => {
+    report ??= texture(gl!, 2, small ? reportSmallUrl : reportUrl).then(() => {
       if (!destroyed) gl!.uniform1i(uniform("uReportReady"), 1);
     }, () => {}); // the small picture stays
   }
 
   function wake() {
     if (!frame && !destroyed) frame = requestAnimationFrame(draw);
+  }
+  function stop() {
+    destroyed = true;
+    cancelAnimationFrame(frame);
+    canvas.classList.remove("is-ready");
   }
   function onPointer(event: PointerEvent) {
     if (event.pointerType !== "mouse" || still || paused) return;
@@ -376,12 +389,13 @@ export async function createStage(canvas: HTMLCanvasElement, scenes: HTMLElement
 
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
+  canvas.addEventListener("webglcontextlost", stop); // the page goes on without the pages
   addEventListener("scroll", wake, { passive: true });
   addEventListener("pointermove", onPointer, { passive: true });
   document.documentElement.addEventListener("pointerleave", onLeave);
   document.addEventListener("visibilitychange", wake);
-  resize();
   position = scenePosition();
+  resize();
 
   return {
     still,
@@ -389,7 +403,7 @@ export async function createStage(canvas: HTMLCanvasElement, scenes: HTMLElement
       if (index === citedPages[1]) loadReport();
       goal.turned = 0;
       if (still || atOnce || position > 0.5) {
-        flights = [{ index, element, progress: 1, returning: false, onLand }];
+        flights = [{ index, element, progress: 1, returning: false, onLand: () => {} }];
         onLand();
       } else {
         flights = flights.filter((flight) => flight.index !== index).map((flight) => ({ ...flight, returning: true }));
@@ -421,6 +435,7 @@ export async function createStage(canvas: HTMLCanvasElement, scenes: HTMLElement
       removeEventListener("pointermove", onPointer);
       document.documentElement.removeEventListener("pointerleave", onLeave);
       document.removeEventListener("visibilitychange", wake);
+      gl.getExtension("WEBGL_lose_context")?.loseContext(); // about 48 MB of pictures
     },
   };
 }

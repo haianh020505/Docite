@@ -623,6 +623,7 @@ html:has(.lp) {
 .lp-scene {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   min-height: 100vh;
   padding: 72px 0;
@@ -820,6 +821,12 @@ html:has(.lp) {
   background: #fff;
 }
 
+/* Laid out when it comes near: the first screen does not wait for the text below. */
+.lp-sheet > .lp-wrap {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 900px;
+}
+
 .lp-sheet + .lp-sheet {
   padding-top: 0;
 }
@@ -829,6 +836,7 @@ html:has(.lp) {
 }
 
 .lp-sheet--last {
+  clip-path: inset(0 0 -140px); /* its shadow falls down only */
   box-shadow: 0 40px 80px -20px rgb(4 9 34 / 55%);
 }
 
@@ -1192,10 +1200,6 @@ html:has(.lp) {
 
   .lp-roles .is-yes {
     background-size: 48px 28px;
-  }
-
-  .lp-roles tfoot tr {
-    display: contents;
   }
 
   .lp-roles tfoot {
