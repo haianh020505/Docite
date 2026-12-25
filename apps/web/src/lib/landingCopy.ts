@@ -1,11 +1,6 @@
 export const LANDING_COPY = {
   heroCta: "Bắt đầu với Docite →",
   headerTrialCta: "Dùng thử miễn phí",
-  heroDemoLabels: {
-    probation: "Thử việc",
-    remoteWork: "Làm việc từ xa",
-    outsideDocuments: "Ngoài tài liệu",
-  },
   howItWorks: {
     badge: "Khởi chạy nhanh chóng",
     title: "Triển khai trong 3 bước đơn giản",
