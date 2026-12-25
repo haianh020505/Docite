@@ -71,8 +71,8 @@ test("page is readable on a phone", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   for (const index of [0, 1]) {
     await question(page, index).click();
-    const smallest = await hero(page).getByRole("article").evaluate((article) => {
-      const sizes = [...article.querySelectorAll("*")]
+    const smallest = await page.evaluate(() => {
+      const sizes = [...document.querySelectorAll("#root *")]
         .filter((el) => [...el.childNodes].some((node) => node.nodeType === Node.TEXT_NODE && node.textContent!.trim()))
         .map((el) => parseFloat(getComputedStyle(el).fontSize));
       return Math.min(...sizes);
@@ -80,6 +80,17 @@ test("page is readable on a phone", async ({ page }) => {
     expect(smallest).toBeGreaterThanOrEqual(14);
     expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
   }
+});
+
+test("the pile shows under the page on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  const book = (await hero(page).locator(".lp-book--procedure .lp-book__cover").boundingBox())!;
+  const paper = (await hero(page).locator(".lp-page").boundingBox())!;
+  const scene = (await hero(page).boundingBox())!;
+  expect(book.y + book.height).toBeGreaterThan(paper.y + paper.height + 40);
+  expect(book.y + book.height).toBeLessThan(scene.y + scene.height);
 });
 
 for (const [width, height] of [[1440, 900], [375, 812]]) {
@@ -111,7 +122,7 @@ for (const width of [961, 1024, 1181, 1280]) {
 
 test("nothing moves by itself", async ({ page }) => {
   await question(page, 1).click();
-  const endless = () => hero(page).evaluate((el) => el.getAnimations({ subtree: true }).filter((animation) => animation.effect!.getTiming().iterations === Infinity).length);
+  const endless = () => page.evaluate(() => document.getAnimations().filter((animation) => animation.effect!.getTiming().iterations === Infinity).length);
   expect(await endless()).toBe(0);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await question(page, 0).click();
@@ -228,4 +239,69 @@ test("asking another organization finds nothing", async ({ page }) => {
     return [...el.querySelectorAll("*")].filter((node) => [getComputedStyle(node).color, getComputedStyle(node).borderTopColor, getComputedStyle(node).backgroundColor].includes(red)).length;
   });
   expect(danger).toBe(0);
+});
+
+const SECTIONS = ["cach-hoat-dong", "du-lieu-tach-rieng", "cau-hoi-thuong-gap"];
+
+test("six sections in order", async ({ page }) => {
+  await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText([
+    "Ba bước từ tệp PDF đến câu trả lời.",
+    "Mỗi tổ chức chỉ thấy tài liệu của mình.",
+    "Ai làm được gì trong tổ chức.",
+    "Điều cần biết trước khi tải tài liệu lên.",
+    "Câu hỏi thường gặp",
+    "Tải tài liệu đầu tiên của tổ chức bạn.",
+  ]);
+});
+
+test("every link goes somewhere", async ({ page }) => {
+  const broken = await page.evaluate(() => [...document.querySelectorAll("a")]
+    .filter((link) => {
+      const href = link.getAttribute("href");
+      return !href || (href.startsWith("#") && !document.querySelector(href));
+    })
+    .map((link) => link.outerHTML));
+  expect(broken).toEqual([]);
+});
+
+test("section links open directly", async ({ page }) => {
+  for (const id of SECTIONS) {
+    await page.goto("about:blank");
+    await page.goto(`/#${id}`);
+    const heading = page.locator(`#${id}`).getByRole("heading").first();
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual((await header(page).boundingBox())!.height);
+  }
+});
+
+test("no internal words", async ({ page }) => {
+  const text = await page.evaluate(() => document.querySelector("#root")!.textContent + [...document.querySelectorAll("[aria-label]")].map((el) => el.getAttribute("aria-label")).join(" "));
+  expect(text).not.toMatch(/tenant|RAG|guardrail|vector|HTTP|Admin|Member|truy vấn|scan/);
+});
+
+test("focus is never under the header", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("contentinfo").getByRole("link").last().focus();
+  let seen = 0;
+  for (; seen < 60; seen++) {
+    const place = await page.evaluate(() => {
+      const el = document.activeElement!;
+      const top = document.querySelector("header")!;
+      return { inHeader: top.contains(el), y: el.getBoundingClientRect().top - top.getBoundingClientRect().bottom, name: el.textContent };
+    });
+    if (place.inHeader) break;
+    expect(place.y, place.name ?? "").toBeGreaterThanOrEqual(0);
+    await page.keyboard.press("Shift+Tab");
+  }
+  expect(seen).toBeGreaterThan(15);
+  expect(seen).toBeLessThan(60);
+});
+
+test("one question is open at a time", async ({ page }) => {
+  const faq = page.locator("#cau-hoi-thuong-gap");
+  await expect(faq.getByText("Mọi thành viên của tổ chức đều đọc được nội dung")).toBeVisible();
+  await faq.getByText("Docite do ai làm?").click();
+  await expect(faq.getByText("Bạn xem mã nguồn và liên hệ qua GitHub.")).toBeVisible();
+  await expect(faq.getByText("Mọi thành viên của tổ chức đều đọc được nội dung")).toBeHidden();
 });

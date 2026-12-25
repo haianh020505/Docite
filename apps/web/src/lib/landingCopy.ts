@@ -12,6 +12,8 @@ export const SECTION_LINKS = [
   { label: "Câu hỏi thường gặp", id: "cau-hoi-thuong-gap" },
 ] as const;
 
+export const SOURCE_CODE_URL = "https://github.com/haianh020505/Docite";
+
 export const LANDING_COPY = {
   hero: {
     // Non-breaking spaces: these words must not be split over two lines.
@@ -58,63 +60,43 @@ export const LANDING_COPY = {
       },
     ],
   },
-  coreValue: {
-    heading: "Từ tài liệu thô đến câu trả lời có thể kiểm chứng.",
-    description: "Docite giúp tổ chức biến kho PDF thành một trợ lý nội bộ có giới hạn rõ ràng: chỉ dùng dữ liệu được cấp quyền và luôn chỉ ra câu trả lời đến từ đâu.",
-    libraryTitle: "Một nguồn sự thật cho cả tổ chức.",
-    libraryDescription: "Quản trị viên tải PDF lên kho riêng, theo dõi trạng thái xử lý và hạn mức trong cùng một không gian.",
-    answerTitle: "Câu trả lời không tách rời căn cứ.",
-    answerDescription: "Mỗi câu trả lời được gắn tên tài liệu và số trang. Khi kho không có thông tin, Docite nói rõ thay vì suy diễn.",
-    indexedDocuments: "Tài liệu đã lập chỉ mục",
-    quota: "7/20 tài liệu · 64 MB / 200 MB",
-    question: "Thời gian thử việc tối đa?",
-    answer: "Tối đa 60 ngày đối với vị trí cần trình độ từ cao đẳng trở lên.",
-    citation: "Quy-che-nhan-su.pdf · Trang 12",
-  },
-  trust: {
-    badge: "Bảo mật & trách nhiệm",
-    heading: "Niềm tin được xây từ những giới hạn rõ ràng.",
-    description: "Docite thiết kế cho hỏi đáp tài liệu đa tổ chức, nơi quyền truy cập và nguồn trả lời đều phải minh bạch.",
-    principlesHeading: "Các nguyên tắc cốt lõi.",
-    principles: [
-      { title: "Cách ly tổ chức tuyệt đối", description: "Dữ liệu, tệp PDF và vector chỉ truy xuất theo định danh tổ chức từ phiên đăng nhập." },
-      { title: "Dẫn nguồn từng trang", description: "Mỗi câu trả lời đều hiển thị chip tên file PDF và số trang để kiểm chứng." },
-      { title: "Không có nguồn, không trả lời bịa", description: "Khi thông tin nằm ngoài kho tài liệu, hệ thống từ chối minh bạch và không gọi mô hình ngôn ngữ để suy diễn." },
+  roles: {
+    heading: "Ai làm được gì trong tổ chức.",
+    items: [
+      { title: "Quản trị viên", link: AUTH_LINKS.register, can: ["Tải lên và xóa PDF", "Xem hạn mức của tổ chức", "Tạo và thu hồi mã mời", "Quản lý thành viên và vai trò", "Đặt câu hỏi"] },
+      { title: "Thành viên", link: AUTH_LINKS.invite, can: ["Gia nhập bằng mã mời", "Đọc mọi tài liệu và mở PDF gốc", "Đặt câu hỏi", "Giữ lịch sử chat riêng"] },
     ],
-    queryStatus: "Trạng thái truy vấn",
-    source: "Nguồn",
-    result: "Kết quả",
-    grounded: "Có căn cứ",
-    groundedSource: "PDF · Tr. 12",
-    groundedResult: "Trả lời",
-    outside: "Ngoài tài liệu",
-    outsideSource: "Không có",
-    outsideResult: "Báo rõ",
-  },
-  workspace: {
-    badge: "Không gian tổ chức",
-    heading: "Thông số không gian tổ chức & phân quyền vai trò.",
-    description: "Các giới hạn và quyền truy cập được hiển thị minh bạch để tổ chức bắt đầu đúng quy mô, không bị nhầm với bảng giá thương mại.",
-    specs: [
-      { value: "20 tài liệu PDF / tổ chức", label: "Quản lý tập trung; xóa tệp sẽ giải phóng hạn mức ngay." },
-      { value: "20 MB / tệp · Tổng 200 MB", label: "Kiểm tra và giữ chỗ hạn mức nguyên tử trước khi lập chỉ mục." },
-      { value: "Mã mời nội bộ 7 ngày", label: "Mã thành viên dùng nhiều lần, mã quản trị viên dùng một lần. Không có danh bạ tổ chức công khai." },
+    notes: [
+      "Mọi thành viên đọc được mọi tài liệu trong tổ chức. Docite chưa phân quyền theo từng tệp.",
+      "Quản trị viên không đọc được chat của thành viên.",
     ],
-    roles: [
+  },
+  knowFirst: {
+    heading: "Điều cần biết trước khi tải tài liệu lên.",
+    items: [
+      { term: "Hạn mức", text: ["Mỗi tổ chức có 20 tài liệu và 200 MB, mỗi tệp tối đa 20 MB. Xóa tài liệu là lấy lại chỗ ngay."] },
+      { term: "Dữ liệu được gửi đi đâu", text: ["Câu hỏi và các đoạn liên quan được gửi tới Groq, một dịch vụ AI bên ngoài, để viết câu trả lời. Tệp PDF gốc không được gửi đi."] },
       {
-        title: "Quản trị viên",
-        description: "Điều hành kho tài liệu và thành viên của tổ chức.",
-        permissions: ["Tải lên / xóa PDF", "Theo dõi hạn mức lưu trữ", "Tạo / thu hồi mã mời", "Quản lý danh sách thành viên"],
-        cta: "Tạo tổ chức mới",
-        href: "/auth?tab=register",
+        term: "Câu trả lời có thể sai",
+        text: [
+          "Không có trong tài liệu thì Docite nói không tìm thấy. Câu trả lời vẫn có thể sai, nên hãy mở nguồn để kiểm tra.",
+          "Chúng tôi hỏi thử 33 câu không có đáp án: 30 câu được trả lời là không tìm thấy. Trong 17 số trích dẫn đọc tay, cả 17 trỏ đúng đoạn chứng minh. Tự đo, mẫu nhỏ.",
+        ],
       },
-      {
-        title: "Thành viên",
-        description: "Tra cứu tài liệu và giữ lịch sử hỏi đáp riêng tư.",
-        permissions: ["Gia nhập bằng mã mời nội bộ", "Xem danh sách tài liệu chỉ đọc", "Đặt câu hỏi", "Quản lý lịch sử chat riêng của mình", "Quản trị viên không đọc được lịch sử chat của thành viên"],
-        cta: "Tham gia bằng mã mời",
-        href: "/auth?tab=invite",
-      },
+      { term: "Đồ án môn học", text: ["Docite là đồ án môn học (Project III)."], link: { label: "Mã nguồn và liên hệ trên GitHub", href: SOURCE_CODE_URL } },
     ],
   },
+  faq: {
+    heading: "Câu hỏi thường gặp",
+    items: [
+      { question: "Ai trong tổ chức đọc được tài liệu tôi tải lên?", answer: "Mọi thành viên của tổ chức đều đọc được nội dung và mở được PDF gốc. Nếu một tài liệu chỉ dành cho vài người, đừng tải lên. Tổ chức khác không xem được." },
+      { question: "Câu hỏi và tài liệu của tôi được gửi đi đâu?", answer: "Khi bạn hỏi, câu hỏi và tối đa năm đoạn liên quan nhất được gửi tới Groq để viết câu trả lời. Docite không gửi cả tệp PDF." },
+      { question: "Câu trả lời có đáng tin không?", answer: "Docite được yêu cầu chỉ trả lời từ tài liệu của tổ chức, nhưng vẫn có thể sai. Bấm số trong câu trả lời để đọc đoạn văn nó dựa vào trước khi dùng." },
+      { question: "Xóa tài liệu thì chuyện gì xảy ra?", answer: "Tệp và các đoạn trích của nó biến mất khỏi kho và khỏi lịch sử chat của mọi người. Phần chữ của câu trả lời cũ vẫn còn." },
+      { question: "Tôi gia nhập một tổ chức đã có như thế nào?", answer: "Xin mã mời từ quản trị viên rồi chọn Gia nhập bằng mã mời. Mỗi email chỉ thuộc một tổ chức, nên đừng tạo tổ chức mới nếu bạn đã có mã." },
+      { question: "Docite do ai làm?", answer: "Docite là đồ án môn học (Project III), không phải dịch vụ thương mại. Bạn xem mã nguồn và liên hệ qua GitHub." },
+    ],
+    closing: "Tải tài liệu đầu tiên của tổ chức bạn.",
+  },
+  footer: "Hỏi đáp trên PDF của tổ chức, kèm đoạn nguồn. Docite là đồ án môn học (Project III).",
 } as const;

@@ -161,7 +161,9 @@ html:has(.lp) {
 }
 
 .lp-logo {
+  display: flex;
   border-radius: 6px;
+  padding: 6px 0;
 }
 
 .lp-logo span {
@@ -729,7 +731,7 @@ html:has(.lp) {
   .lp-world {
     top: 470px;
     left: calc(50% - 60px);
-    scale: 1;
+    scale: none; /* not 1: that would place the pile of the phone inside .lp-world */
   }
 
   .lp-hero .lp-lead {
@@ -984,6 +986,230 @@ html:has(.lp) {
   color: var(--lp-ink-2);
 }
 
+/* Two roles, side by side. */
+.lp-roles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 64px;
+  margin-top: 44px;
+}
+
+.lp-roles article {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  border-top: 3px solid var(--lp-cobalt);
+  padding-top: 20px;
+}
+
+.lp-roles ul {
+  width: 100%;
+  margin: 12px 0 28px;
+  padding: 0;
+  list-style: none;
+}
+
+.lp-roles li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1.5px solid var(--lp-rule);
+  padding: 12px 0;
+}
+
+.lp-roles li svg {
+  flex: none;
+  color: var(--primitive-teal-700);
+}
+
+.lp-roles .lp-btn {
+  margin-top: auto;
+}
+
+.lp-roles__notes {
+  display: grid;
+  gap: 8px;
+  max-width: 46em;
+  margin-top: 56px;
+  font-weight: 600;
+}
+
+/* Terms on the left, plain words on the right. */
+.lp-facts {
+  margin: 44px 0 0;
+  border-bottom: 1.5px solid var(--lp-rule);
+}
+
+.lp-facts > div {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 8px 64px;
+  border-top: 1.5px solid var(--lp-rule);
+  padding: 24px 0;
+}
+
+.lp-facts dt {
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.lp-facts dd {
+  max-width: 68ch;
+  margin: 0;
+}
+
+.lp-facts dd > * + * {
+  margin-top: 10px;
+}
+
+.lp-link {
+  display: inline-block;
+  padding: 10px 0;
+  color: var(--lp-cobalt);
+  font-weight: 600;
+  text-decoration: underline 1.5px;
+  text-underline-offset: 4px;
+}
+
+.lp-link:hover {
+  color: var(--primitive-teal-700);
+}
+
+/* Questions: the heading stays while the answers open. */
+#cau-hoi-thuong-gap .lp-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 36px 64px;
+  align-items: start;
+}
+
+.lp-faq {
+  border-bottom: 1.5px solid var(--lp-rule);
+}
+
+.lp-faq details {
+  border-top: 1.5px solid var(--lp-rule);
+}
+
+.lp-faq summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.lp-faq summary::-webkit-details-marker {
+  display: none;
+}
+
+.lp-faq summary:hover,
+.lp-faq [open] > summary {
+  color: var(--lp-cobalt);
+}
+
+.lp-faq summary svg {
+  flex: none;
+  color: #7f92c2;
+  transition: transform .4s var(--lp-ease);
+}
+
+.lp-faq [open] > summary svg {
+  color: var(--lp-cobalt);
+  transform: rotate(180deg);
+}
+
+.lp-faq p {
+  max-width: 68ch;
+  padding-bottom: 22px;
+}
+
+.lp-closing {
+  padding: 88px 0;
+  color: #fff;
+  background: var(--lp-cobalt);
+}
+
+.lp-closing .lp-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+}
+
+.lp-closing h2 {
+  max-width: 13em;
+}
+
+.lp-closing :focus-visible {
+  outline-color: #fff;
+}
+
+.lp-btn--white {
+  color: var(--lp-cobalt);
+  background: #fff;
+}
+
+.lp-btn--white:hover {
+  background: var(--lp-field);
+}
+
+.lp-btn--outline {
+  border-color: rgb(255 255 255 / 60%);
+}
+
+.lp-btn--outline:hover {
+  border-color: #fff;
+}
+
+.lp-footer {
+  padding: 48px 0 56px;
+  background: #fff;
+}
+
+.lp-footer .lp-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 32px 64px;
+}
+
+.lp-footer p {
+  max-width: 30em;
+  margin-top: 12px;
+  color: var(--lp-ink-2);
+  font-size: .9375rem;
+}
+
+.lp-footer nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 64px;
+}
+
+.lp-footer ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lp-footer nav a {
+  display: block;
+  padding: 10px 0;
+  color: var(--lp-ink-2);
+  font-size: .9375rem;
+}
+
+.lp-footer nav a:hover {
+  color: var(--lp-cobalt);
+}
+
 @media (max-width: 960px) {
   .lp-section {
     padding: 72px 0;
@@ -1000,9 +1226,22 @@ html:has(.lp) {
     margin-left: 0;
   }
 
-  .lp-demo {
+  .lp-demo,
+  .lp-facts > div,
+  #cau-hoi-thuong-gap .lp-wrap {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lp-demo {
     gap: 36px;
+  }
+
+  .lp-roles {
+    gap: 40px;
+  }
+
+  .lp-closing {
+    padding: 64px 0;
   }
 }
 
@@ -1044,6 +1283,18 @@ html:has(.lp) {
 
   .lp-toggle button {
     flex: 1 1 100%;
+  }
+
+  .lp-roles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :is(.lp-roles, .lp-closing) .lp-btn {
+    width: 100%;
+  }
+
+  .lp-closing .lp-actions {
+    width: 100%;
   }
 }
 
