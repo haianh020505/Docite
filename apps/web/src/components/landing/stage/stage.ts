@@ -38,7 +38,7 @@ const FRAGMENT = `#version 300 es
 precision highp float;
 in vec2 vUv; in vec3 vNormal; in float vDepth;
 flat in vec2 vCell; flat in vec3 vInk;
-uniform sampler2D uPages; uniform sampler2D uLaw; uniform sampler2D uReport;
+uniform sampler2D uPages; uniform sampler2D uLaw; uniform sampler2D uReport; uniform bool uReportReady;
 uniform vec2 uGrid; uniform vec3 uField; uniform vec4 uMarks[2]; uniform vec2 uFog;
 out vec4 color;
 const vec3 PAPER = vec3(0.99, 0.985, 0.965);
@@ -49,7 +49,7 @@ void main() {
   int slot = int(vCell.y);
   vec3 law = texture(uLaw, vUv).rgb;
   vec3 report = texture(uReport, vUv).rgb;
-  vec3 paper = slot == 0 ? law : slot == 1 ? report : mix(vec3(0.09, 0.12, 0.27), PAPER, small);
+  vec3 paper = slot == 0 ? law : slot == 1 && uReportReady ? report : mix(vec3(0.09, 0.12, 0.27), PAPER, small);
   if (vInk.y > 0.0 && slot >= 0) {
     vec4 mark = uMarks[slot];
     float reach = mix(mark.x, mark.z, vInk.y);
@@ -146,7 +146,7 @@ export async function createStage(canvas: HTMLCanvasElement, scenes: HTMLElement
   // Without a graphics card every frame would block the page: better no pages than a page that stutters.
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: true, failIfMajorPerformanceCaveat: true });
   if (!gl) return null;
-  const [shaders] = await Promise.all([program(gl), texture(gl, 0, pagesUrl), texture(gl, 1, lawUrl), texture(gl, 2, reportUrl)]);
+  const [shaders] = await Promise.all([program(gl), texture(gl, 0, pagesUrl), texture(gl, 1, lawUrl)]);
   gl.useProgram(shaders);
 
   const vertices = sheet(gl);
@@ -351,6 +351,14 @@ export async function createStage(canvas: HTMLCanvasElement, scenes: HTMLElement
     if (!document.hidden && showing() && !(paused && settled)) wake();
   }
 
+  // The second cited page is only needed once its question is pressed; until then it flies in the small size.
+  let report: Promise<void> | undefined;
+  function loadReport() {
+    report ??= texture(gl!, 2, reportUrl).then(() => {
+      if (!destroyed) gl!.uniform1i(uniform("uReportReady"), 1);
+    }, () => {}); // the small picture stays
+  }
+
   function wake() {
     if (!frame && !destroyed) frame = requestAnimationFrame(draw);
   }
@@ -378,6 +386,7 @@ export async function createStage(canvas: HTMLCanvasElement, scenes: HTMLElement
   return {
     still,
     fly(index, element, onLand, atOnce) {
+      if (index === citedPages[1]) loadReport();
       goal.turned = 0;
       if (still || atOnce || position > 0.5) {
         flights = [{ index, element, progress: 1, returning: false, onLand }];
