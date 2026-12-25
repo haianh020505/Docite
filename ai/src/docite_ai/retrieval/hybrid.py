@@ -3,6 +3,8 @@
 import re
 import unicodedata
 from collections import Counter
+from collections.abc import Collection
+from functools import cached_property
 
 from rank_bm25 import BM25Okapi
 
@@ -18,6 +20,24 @@ def words(text: str) -> list[str]:
     return re.findall(r"\w+", unicodedata.normalize("NFC", text).lower())
 
 
+def fold(text: str) -> str:
+    """Drop Vietnamese accents: "Điều khoản" becomes "Dieu khoan"."""
+    # đ is a letter of its own, not d plus a mark, so NFD leaves it alone.
+    decomposed = unicodedata.normalize("NFD", text.replace("đ", "d").replace("Đ", "D"))
+    return "".join(char for char in decomposed if not unicodedata.combining(char))
+
+
+def typed_without_accents(question: str, typed: Collection[str], folded: Collection[str]) -> bool:
+    """Tell whether a question is Vietnamese typed without accents.
+
+    typed and folded are the words of the searched text, with and without accents. An English
+    question also has no accents, but its words are found as typed or not at all.
+    """
+    return fold(question) == question and any(
+        word in folded and word not in typed for word in words(question)
+    )
+
+
 def search_text(chunk: PageChunk) -> str:
     """Return the text a chunk is matched on: document title, section path, chunk text."""
     return f"{document_title(chunk.filename)} {chunk.section_path}\n{chunk.text}"
@@ -30,13 +50,22 @@ class SparseIndex:
         self._chunks = chunks
         corpus = [words(search_text(chunk)) for chunk in chunks]
         # BM25Okapi divides by the number of chunks and by their average length.
-        self._bm25 = BM25Okapi(corpus) if any(corpus) else None
+        self._typed = BM25Okapi(corpus) if any(corpus) else None
+
+    @cached_property
+    def _folded(self) -> BM25Okapi:
+        # As large as the first index, so it is built only when a question has no accents.
+        return BM25Okapi([words(fold(search_text(chunk))) for chunk in self._chunks])
 
     def search(self, query: str, top_k: int, document_ids: list[str]) -> list[RetrievedChunk]:
         """Return the matching chunks of these documents, best first; score is the BM25 score."""
-        if self._bm25 is None:
+        if self._typed is None:
             return []
-        scores = self._bm25.get_scores(words(query))
+        bm25 = self._typed
+        # The first test is repeated inside typed_without_accents; here it avoids building _folded.
+        if fold(query) == query and typed_without_accents(query, bm25.idf, self._folded.idf):
+            bm25 = self._folded
+        scores = bm25.get_scores(words(query))
         allowed = set(document_ids)
         hits = [
             RetrievedChunk(chunk, float(score))

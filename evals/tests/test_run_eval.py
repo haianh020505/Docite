@@ -204,6 +204,7 @@ def test_tenant_flag_limits_ingest_and_questions(tmp_path, monkeypatch):
         general_max_tokens=None,
         table_target_tokens=None,
         doc_type=None,
+        unaccented=False,
     )
 
     asyncio.run(run_eval._run(args, manifest, questions, {"t1-d1": 3, "t4-d1": 2}))
@@ -280,6 +281,7 @@ class _Pipeline:  # stands in for docite_ai.pipeline: no model, no Chroma
         self.hits = list(hits)
         self.ingested = []  # (filename, general_max_tokens at ingest time)
         self.doc_types = []
+        self.asked = []
 
     async def ingest_document(
         self, document_id, tenant_id, filename, data, doc_type=None
@@ -291,6 +293,7 @@ class _Pipeline:  # stands in for docite_ai.pipeline: no model, no Chroma
         return ["chunk"] * 3, 9, "legal"
 
     async def retrieve(self, text, tenant_id, document_ids):
+        self.asked.append(text)
         return self.hits
 
     async def list_document_vector_ids(self, tenant_id):
@@ -348,6 +351,7 @@ def _run_one_document(tmp_path, monkeypatch, pipeline, question=None, **override
         "general_max_tokens": None,
         "table_target_tokens": None,
         "doc_type": None,
+        "unaccented": False,
         **overrides,
     }
     asyncio.run(
@@ -372,6 +376,19 @@ def test_hits_use_page_end(tmp_path, monkeypatch):
     assert record["first_relevant_rank"] == 1  # ground-truth page 4 lies in 3..5
     [row] = _sweep_module().sweep(report["records"], {"t1-a01": _question()}, [0.5])
     assert row["recall_at_5"] == 1.0
+
+
+def test_unaccented_flag_strips_questions(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    pipeline = _Pipeline()
+    question = replace(_question(), text="Thời hạn")
+    report = _run_one_document(
+        tmp_path, monkeypatch, pipeline, question, unaccented=True
+    )
+
+    assert set(pipeline.asked) == {"Thoi han"}
+    assert report["config"]["unaccented"] is True
 
 
 def test_ingest_uses_manifest_filename(tmp_path, monkeypatch):

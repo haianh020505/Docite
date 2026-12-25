@@ -4,7 +4,14 @@ import unicodedata
 
 import pytest
 
-from docite_ai.retrieval.hybrid import SparseIndex, fuse, search_text, words
+from docite_ai.retrieval.hybrid import (
+    SparseIndex,
+    fold,
+    fuse,
+    search_text,
+    typed_without_accents,
+    words,
+)
 from docite_ai.types import PageChunk, RetrievedChunk
 
 
@@ -46,6 +53,35 @@ def test_sparse_index_without_words_finds_nothing(chunks: list[PageChunk]) -> No
 
 def test_question_without_words_finds_nothing() -> None:
     assert SparseIndex(CHUNKS).search("???", 30, ["d1"]) == []
+
+
+def test_fold_drops_accents() -> None:
+    assert fold("Điều khoản sửa đổi, HACCP") == "Dieu khoan sua doi, HACCP"
+
+
+def test_question_without_accents_finds_accented_text() -> None:
+    hits = SparseIndex(CHUNKS).search("buon lau", 30, ["d1", "d2"])
+    assert [h.chunk.text for h in hits] == ["Phạt tiền về buôn lậu"]
+
+
+def test_accented_question_does_not_match_other_accents() -> None:
+    # "bán" (sell) must not find "bạn" (friend).
+    chunks = [chunk("bạn bè", index=0), chunk("hồ sơ", index=1), chunk("thời hạn", index=2)]
+    assert SparseIndex(chunks).search("bán", 30, ["d1"]) == []
+
+
+@pytest.mark.parametrize(
+    "question, expected",
+    [
+        ("thoi han nop ho so", True),
+        ("“ho so” nop o dau?", True),  # phone keyboards type curly quotes
+        ("Thời hạn nộp hồ sơ", False),
+        ("HACCP report", False),
+    ],
+)
+def test_typed_without_accents(question: str, expected: bool) -> None:
+    typed = {"thời", "hạn", "nộp", "hồ", "sơ", "haccp", "report"}
+    assert typed_without_accents(question, typed, {fold(w) for w in typed}) is expected
 
 
 def hit(index: int) -> RetrievedChunk:

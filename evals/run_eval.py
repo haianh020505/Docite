@@ -5,13 +5,14 @@ Usage (from evals/):
                      [--threshold FLOAT] [--tenant TENANT_ID ...] [--kind KIND ...]
                      [--general-max-tokens N]
                      [--table-target-tokens N]
-                     [--doc-type TYPE]
+                     [--doc-type TYPE] [--unaccented]
 
 --tenant (repeatable) ingests and scores only those tenants; the default is all of them.
 --kind (repeatable) scores only those question kinds; the default is all of them.
 --general-max-tokens overrides AI_CONFIG.general_max_tokens (at most 448) before ingest.
 --table-target-tokens overrides AI_CONFIG.table_target_tokens (at most 448) before ingest.
 --doc-type forces one document type for every document; the default detects it per document.
+--unaccented asks every question without Vietnamese accents, as many people type.
 
 Writes reports/<label>.json (config, per-question records, summaries) and reports/<label>.md.
 The Chroma index lives in .work/chroma/<label>/ and is rebuilt unless --reuse-index;
@@ -26,6 +27,7 @@ import os
 import shutil
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import get_args
 
@@ -182,7 +184,10 @@ async def _run(
 ) -> None:
     from docite_ai import pipeline
     from docite_ai.config import AI_CONFIG
+    from docite_ai.retrieval.hybrid import fold
 
+    if args.unaccented:
+        questions = [replace(q, text=fold(q.text)) for q in questions]
     if args.threshold is not None:
         # retrieve() reads the threshold on every call; recorded in config below.
         AI_CONFIG.no_source_threshold = args.threshold
@@ -353,6 +358,7 @@ async def _run(
         "kind": args.kind,
         "with_generation": args.with_generation,
         "doc_type": args.doc_type,
+        "unaccented": args.unaccented,
         **AI_CONFIG.model_dump(mode="json"),
     }
 
@@ -407,6 +413,11 @@ def main() -> None:
         "--doc-type",
         choices=get_args(DocType),
         help="force this type for every document; default auto-detects",
+    )
+    parser.add_argument(
+        "--unaccented",
+        action="store_true",
+        help="strip the Vietnamese accents from every question",
     )
     args = parser.parse_args()
     for flag, size in (

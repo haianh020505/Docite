@@ -41,6 +41,8 @@ From `evals/`, with the `ai/` virtual environment:
   table rows are packed to in `report` documents.
 - `--doc-type TYPE` forces one document type for every document of the run; without it each
   document's type is detected.
+- `--unaccented` strips the Vietnamese accents from every question before asking it
+  (`thoi han nop ho so`) and is recorded in the report config.
 - The Chroma index for a label lives in `.work/chroma/<label>/` and is rebuilt unless
   `--reuse-index`; with it, only documents missing from the index are ingested.
   `--reuse-index` refuses to run unless `reports/<label>.json` exists with the same
