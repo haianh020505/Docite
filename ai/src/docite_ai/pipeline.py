@@ -105,6 +105,8 @@ async def retrieve(question: str, tenant_id: str, document_ids: list[str]) -> li
 # The prompt below makes the model say "không tìm thấy thông tin". Only a reply that is that one
 # sentence, without a "but", counts, so a partial answer keeps its sources. A dot inside a word
 # (TP.HCM) is allowed.
+# shortcut: known wordings only. Another not-found wording keeps its sources, and a one-sentence
+# partial answer joined by other words loses them; have the model return a flag if either shows up.
 _NOT_FOUND = re.compile(
     r"(?:tôi )?không tìm thấy thông tin(?:(?!;|nhưng|tuy nhiên)[^.!?\n]|\.(?=\S))*[.!?]?",
     re.IGNORECASE,
