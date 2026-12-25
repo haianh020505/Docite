@@ -72,11 +72,9 @@ def to_sample(book: str | None, question: str, answer, chunks: dict[str, list]) 
         sys.exit(
             f"nothing written: {len(answer.citations)} sources for {question!r}: {answer.text}"
         )
-    sample = {
-        "question": question,
-        "answer": answer.text.replace("**", ""),
-        "source": None,
-    }
+    # The model writes narrow no-break spaces, which web fonts draw so thin that words touch.
+    text = answer.text.replace("**", "").replace("\u202f", "\u00a0")
+    sample = {"question": question, "answer": text, "source": None}
     if book is None:
         return sample
     cited = answer.citations[0]

@@ -49,9 +49,9 @@ def test_to_sample_takes_the_passage_before_it_on_the_same_page():
         _chunk(2, "Điều 33. Tin"),
         _chunk(3, CITED.excerpt),
     ]
-    answer = Answer("**Vàng** [[1]].", [CITED], True)
+    answer = Answer("Theo Điều\u202f34: **vàng** [[1]].", [CITED], True)
     sample = to_sample("law", "Hỏi?", answer, {"t1-d1": chunks})
-    assert sample["answer"] == "Vàng [[1]]."
+    assert sample["answer"] == "Theo Điều\u00a034: vàng [[1]]."
     assert sample["source"] == {
         "book": "law",
         "filename": "luat.pdf",

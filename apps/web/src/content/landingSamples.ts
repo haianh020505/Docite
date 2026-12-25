@@ -4,7 +4,7 @@ import type { LandingSample } from "@/lib/types";
 export const LANDING_SAMPLES: LandingSample[] = [
   {
     "question": "Theo Luật Doanh nghiệp 2020, tài sản góp vốn gồm những loại nào?",
-    "answer": "Theo Điều 34 Luật Doanh nghiệp 2020, tài sản góp vốn bao gồm: đồng Việt Nam, ngoại tệ tự do chuyển đổi, vàng, quyền sử dụng đất, quyền sở hữu trí tuệ, công nghệ, bí quyết kỹ thuật và các tài sản khác có thể định giá được bằng đồng Việt Nam. [[1]]",
+    "answer": "Theo Điều 34 Luật Doanh nghiệp 2020, tài sản góp vốn bao gồm: đồng Việt Nam, ngoại tệ tự do chuyển đổi, vàng, quyền sử dụng đất, quyền sở hữu trí tuệ, công nghệ, bí quyết kỹ thuật và các tài sản khác có thể định giá được bằng đồng Việt Nam. [[1]]",
     "source": {
       "book": "law",
       "filename": "luat-doanh-nghiep-2020.pdf",
@@ -19,7 +19,7 @@ export const LANDING_SAMPLES: LandingSample[] = [
   },
   {
     "question": "Năm 2025 toàn tỉnh có bao nhiêu giường bệnh?",
-    "answer": "Năm 2025, toàn tỉnh có tổng cộng 6 650 giường bệnh[[1]].",
+    "answer": "Năm 2025, toàn tỉnh có tổng cộng 6 650 giường bệnh[[1]].",
     "source": {
       "book": "report",
       "filename": "chi-tieu-kinh-te-xa-hoi-2025.pdf",
