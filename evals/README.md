@@ -16,7 +16,7 @@ committed), reports (`reports/`, git-ignored) or any secret.
 | `dataset.py` | Load and validate manifest and questions |
 | `metrics/` | Page-level retrieval metrics and ROUGE-L |
 | `run_eval.py` | Runner: ingest, retrieve, score, write `reports/<label>.{json,md}` |
-| `tools/` | `build_corpus.py` (download + verify), `sample_pages.py` (question writing) |
+| `tools/` | `build_corpus.py` (download + verify), `sample_pages.py` (question writing), `capture_landing_samples.py` (the three samples of the landing page) |
 | `.work/` | Git-ignored scratch: downloads, Chroma indexes per label, logs |
 
 ## Run
@@ -45,5 +45,8 @@ From `evals/`, with the `ai/` virtual environment:
   `general_max_tokens`, `table_target_tokens` and `doc_type`, so labels built by chunker 1 (`baseline`, `phase1-e5`) cannot be reused.
 - `--with-generation` needs `GROQ_API_KEY` in the environment and calls Groq once per
   answerable/confusable question (rate-limit errors: 3 retries 20 s apart, then counted as failed).
+- `tools/capture_landing_samples.py` asks the landing page's three questions with the real pipeline
+  (3 Groq calls) and rewrites `apps/web/src/content/landingSamples.ts`. It writes nothing unless the
+  first two answers have exactly one source and the third has none. Read the result against the PDFs.
 - A report with `cross_tenant_leaks > 0` is a security defect, not a quality result.
 - Only comparisons between configurations are meaningful: the questions are written by us.
