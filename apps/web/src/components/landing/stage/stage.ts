@@ -1,12 +1,17 @@
 import lawUrl from "@/assets/landing/cited-law.webp";
 import reportUrl from "@/assets/landing/cited-report.webp";
+import lawSmallUrl from "@/assets/landing/cited-law-small.webp";
+import reportSmallUrl from "@/assets/landing/cited-report-small.webp";
 import pagesUrl from "@/assets/landing/pages.webp";
+import pagesSmallUrl from "@/assets/landing/pages-small.webp";
 import { COUNT, FLIGHT_SECONDS, FLOATS, FORMATIONS, multiply, random, rotate, turn, type SceneName, type View } from "@/components/landing/stage/formations";
 import { LANDING_PAGES } from "@/content/landingPages";
 
 /** Draws the 282 pages behind the landing page. WebGL2 without a library: one quad, drawn 282 times. */
 
 const FIELD = [18, 36, 108].map((value) => value / 255); // --lp-field in landing.css
+/** The breakpoint of landing.css: one column. */
+const NARROW = "(max-width: 1100px)";
 const LENS = 1 / Math.tan((32 * Math.PI) / 360);
 const CITED = LANDING_PAGES.documents.flatMap((document) => ("cited" in document ? [document.cited] : []));
 
@@ -146,7 +151,8 @@ export async function createStage(canvas: HTMLCanvasElement, scenes: HTMLElement
   // Without a graphics card every frame would block the page: better no pages than a page that stutters.
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: true, failIfMajorPerformanceCaveat: true });
   if (!gl) return null;
-  const [shaders] = await Promise.all([program(gl), texture(gl, 0, pagesUrl), texture(gl, 1, lawUrl)]);
+  const small = matchMedia(NARROW).matches;
+  const [shaders] = await Promise.all([program(gl), texture(gl, 0, small ? pagesSmallUrl : pagesUrl), texture(gl, 1, small ? lawSmallUrl : lawUrl)]);
   gl.useProgram(shaders);
 
   const vertices = sheet(gl);
@@ -207,7 +213,7 @@ export async function createStage(canvas: HTMLCanvasElement, scenes: HTMLElement
     canvas.width = Math.round(canvas.clientWidth * density);
     canvas.height = Math.round(canvas.clientHeight * density);
     const aspect = canvas.clientWidth / canvas.clientHeight;
-    view.wide = !matchMedia("(max-width: 1100px)").matches; // the breakpoint of landing.css
+    view.wide = !matchMedia(NARROW).matches;
     distance = view.wide ? 11 : Math.max(11, 7.6 / aspect);
     view.halfHeight = distance / LENS;
     view.halfWidth = view.halfHeight * aspect;
@@ -356,7 +362,7 @@ export async function createStage(canvas: HTMLCanvasElement, scenes: HTMLElement
   // The second cited page is only needed once its question is pressed; until then it flies in the small size.
   let report: Promise<void> | undefined;
   function loadReport() {
-    report ??= texture(gl!, 2, reportUrl).then(() => {
+    report ??= texture(gl!, 2, small ? reportSmallUrl : reportUrl).then(() => {
       if (!destroyed) gl!.uniform1i(uniform("uReportReady"), 1);
     }, () => {}); // the small picture stays
   }

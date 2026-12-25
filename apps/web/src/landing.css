@@ -623,6 +623,7 @@ html:has(.lp) {
 .lp-scene {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-items: center;
   min-height: 100vh;
   padding: 72px 0;
@@ -818,6 +819,12 @@ html:has(.lp) {
   padding: 120px 0;
   color: var(--lp-ink);
   background: #fff;
+}
+
+/* Laid out when it comes near: the first screen does not wait for the text below. */
+.lp-sheet > .lp-wrap {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 900px;
 }
 
 .lp-sheet + .lp-sheet {
