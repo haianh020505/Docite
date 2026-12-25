@@ -4,8 +4,8 @@ import unicodedata
 
 import pytest
 
-from docite_ai.retrieval.hybrid import SparseIndex, search_text, words
-from docite_ai.types import PageChunk
+from docite_ai.retrieval.hybrid import SparseIndex, fuse, search_text, words
+from docite_ai.types import PageChunk, RetrievedChunk
 
 
 def chunk(text: str, document_id: str = "d1", index: int = 0) -> PageChunk:
@@ -46,3 +46,17 @@ def test_sparse_index_without_words_finds_nothing(chunks: list[PageChunk]) -> No
 
 def test_question_without_words_finds_nothing() -> None:
     assert SparseIndex(CHUNKS).search("???", 30, ["d1"]) == []
+
+
+def hit(index: int) -> RetrievedChunk:
+    return RetrievedChunk(chunk(f"c{index}", index=index), 0.9)
+
+
+def test_fuse_adds_reciprocal_ranks() -> None:
+    fused = fuse([hit(1), hit(2), hit(3)], [hit(3), hit(4)], 3)
+    assert [h.chunk.chunk_index for h in fused] == [3, 1, 2]
+    assert fused[0].score == pytest.approx(1 / 63 + 1 / 61)
+
+
+def test_fuse_with_one_empty_list_keeps_the_other() -> None:
+    assert [h.chunk.chunk_index for h in fuse([hit(2), hit(1)], [], 12)] == [2, 1]

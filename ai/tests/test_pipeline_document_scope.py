@@ -8,6 +8,7 @@ import pytest
 from docite_ai import pipeline
 from docite_ai.config import AI_CONFIG
 from docite_ai.types import Answer, Citation, PageChunk, RetrievedChunk
+from docite_ai.vectorstore import ChromaVectorStore
 
 
 class RecordingEmbedder:
@@ -22,15 +23,25 @@ class RecordingEmbedder:
 
 
 class RecordingStore:
-    def __init__(self, results: list[Any] | None = None) -> None:
+    def __init__(
+        self, results: list[Any] | None = None, sparse_results: list[Any] | None = None
+    ) -> None:
         self.calls: list[tuple[Any, ...]] = []
+        self.sparse_calls: list[tuple[Any, ...]] = []
         self.results = results or []
+        self.sparse_results = sparse_results or []
 
     async def search(
         self, query_embedding: list[float], tenant_id: str, top_k: int, document_ids: list[str]
     ) -> list[Any]:
         self.calls.append((tenant_id, top_k, document_ids))
         return self.results
+
+    async def sparse_search(
+        self, query: str, tenant_id: str, top_k: int, document_ids: list[str]
+    ) -> list[Any]:
+        self.sparse_calls.append((query, tenant_id, top_k, document_ids))
+        return self.sparse_results
 
 
 @pytest.mark.asyncio
@@ -61,17 +72,73 @@ async def test_answer_passes_document_ids_to_search(monkeypatch) -> None:
     assert document_ids == ["d1"]
 
 
-def hit(score: float) -> RetrievedChunk:
-    return RetrievedChunk(PageChunk("text", "d1", "a.pdf", 1, 0), score)
+def hit(score: float, index: int = 0) -> RetrievedChunk:
+    return RetrievedChunk(PageChunk("text", "d1", "a.pdf", 1, index), score)
 
 
 @pytest.mark.asyncio
-async def test_retrieve_drops_hits_below_threshold(monkeypatch) -> None:
-    hits = [hit(0.9), hit(AI_CONFIG.no_source_threshold), hit(0.1)]
+@pytest.mark.parametrize("best, found", [(AI_CONFIG.no_source_threshold, [0, 1, 2]), (0.79, [])])
+async def test_best_dense_score_decides_refusal(monkeypatch, best, found) -> None:
+    store = RecordingStore([hit(best, 0), hit(0.1, 1)], [hit(7.5, 2)])
     monkeypatch.setattr(pipeline, "_embedder", RecordingEmbedder())
-    monkeypatch.setattr(pipeline, "_vector_store", RecordingStore(hits))
+    monkeypatch.setattr(pipeline, "_vector_store", store)
 
-    assert await pipeline.retrieve("q", "tenant-a", ["d1"]) == hits[:2]
+    chunks = await pipeline.retrieve("q", "tenant-a", ["d1"])
+
+    assert sorted(c.chunk.chunk_index for c in chunks) == found
+    assert len(store.sparse_calls) == (1 if found else 0)
+
+
+@pytest.mark.asyncio
+async def test_retrieve_passes_scope_to_both_searches(monkeypatch) -> None:
+    store = RecordingStore([hit(0.9)])
+    monkeypatch.setattr(pipeline, "_embedder", RecordingEmbedder())
+    monkeypatch.setattr(pipeline, "_vector_store", store)
+
+    await pipeline.retrieve("Điều 188?", "tenant-a", ["d1"])
+
+    assert store.calls == [("tenant-a", 30, ["d1"])]
+    assert store.sparse_calls == [("Điều 188?", "tenant-a", 30, ["d1"])]
+
+
+@pytest.fixture
+def ingest(monkeypatch, tmp_path):
+    """Store texts as one document through the real pipeline and store; every vector is equal."""
+    import numpy as np
+
+    class EqualEmbedder:
+        def embed(self, texts: list[str], batch_size: int = 256) -> Any:
+            return iter([np.ones(3) for _ in texts])
+
+    monkeypatch.setattr(pipeline, "_embedder", EqualEmbedder())
+    monkeypatch.setattr(pipeline, "_vector_store", ChromaVectorStore(str(tmp_path), "scope"))
+
+    async def run(tenant_id: str, document_id: str, *texts: str) -> None:
+        chunks = [PageChunk(t, document_id, "a.pdf", 1, i) for i, t in enumerate(texts)]
+        monkeypatch.setattr(pipeline, "_extract_chunks", lambda *_: (chunks, 1, "general", "A"))
+        await pipeline.ingest_document(document_id, tenant_id, "a.pdf", b"%PDF")
+
+    return run
+
+
+@pytest.mark.asyncio
+async def test_cross_tenant_retrieval(ingest) -> None:
+    await ingest("tenant-a", "a1", "hồ sơ đăng ký", "thời hạn nộp", "phí thẩm định")
+    await ingest("tenant-b", "b1", "mật khẩu két sắt", "hồ sơ mật", "thời hạn mật")
+
+    chunks = await pipeline.retrieve("mật khẩu két sắt", "tenant-a", ["a1", "b1"])
+
+    assert {c.chunk.document_id for c in chunks} == {"a1"}
+
+
+@pytest.mark.asyncio
+async def test_retrieve_with_one_short_document(ingest) -> None:
+    # BM25 gives a word found in every chunk no weight, so the vector search has to answer.
+    await ingest("tenant-a", "a1", "hồ sơ đăng ký")
+
+    [found] = await pipeline.retrieve("hồ sơ", "tenant-a", ["a1"])
+
+    assert found.chunk.text == "hồ sơ đăng ký"
 
 
 @pytest.mark.asyncio

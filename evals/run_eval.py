@@ -260,8 +260,11 @@ async def _run(
 
     # Every corpus document, so the probe also covers tenants left out by --tenant.
     all_ids = [d["document_id"] for t in manifest["tenants"] for d in t["documents"]]
-    first_tenant = next(iter(documents))
-    await pipeline.retrieve("warm-up", first_tenant, documents[first_tenant])
+    # A tenant's first search builds its BM25 index; keep that out of the latencies.
+    # A made-up text could be refused before BM25, so ask one of the tenant's questions.
+    for tenant_id, document_ids in documents.items():
+        warm_up = next(q.text for q in questions if q.tenant_id == tenant_id)
+        await pipeline.retrieve(warm_up, tenant_id, document_ids)
 
     selected = [
         q

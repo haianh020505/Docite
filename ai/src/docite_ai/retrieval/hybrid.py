@@ -1,12 +1,16 @@
-"""docite_ai/retrieval/hybrid.py — exact-word (BM25) search over one organization's chunks."""
+"""docite_ai/retrieval/hybrid.py — exact-word (BM25) search and its fusion with vector search."""
 
 import re
 import unicodedata
+from collections import Counter
 
 from rank_bm25 import BM25Okapi
 
 from docite_ai.chunking import document_title
 from docite_ai.types import PageChunk, RetrievedChunk
+
+# The usual constant of Reciprocal Rank Fusion: it keeps one first place from deciding alone.
+RRF_K = 60
 
 
 def words(text: str) -> list[str]:
@@ -40,3 +44,18 @@ class SparseIndex:
             if score > 0 and chunk.document_id in allowed
         ]
         return sorted(hits, key=lambda hit: hit.score, reverse=True)[:top_k]
+
+
+def fuse(
+    dense: list[RetrievedChunk], sparse: list[RetrievedChunk], top_k: int
+) -> list[RetrievedChunk]:
+    """Merge two best-first lists by Reciprocal Rank Fusion; score is the RRF score."""
+    chunks: dict[tuple[str, int], PageChunk] = {}
+    scores = Counter[tuple[str, int]]()
+    for hits in (dense, sparse):
+        for rank, hit in enumerate(hits, start=1):
+            key = (hit.chunk.document_id, hit.chunk.chunk_index)
+            chunks.setdefault(key, hit.chunk)
+            scores[key] += 1 / (RRF_K + rank)
+    # most_common keeps insertion order on ties, so the vector search wins them.
+    return [RetrievedChunk(chunks[key], score) for key, score in scores.most_common(top_k)]

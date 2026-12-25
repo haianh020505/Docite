@@ -18,10 +18,11 @@ class AIConfig(BaseModel):
     general_max_tokens: int = 256  # Phase 2 eval: t1–t3 Recall@5 0.948 at 256, 0.906 at 448
     # passage: + header + "\n" + a 448-token chunk + special tokens stays within e5's 512.
     header_max_tokens: int = 48
-    top_k_dense: int = 12
-    top_k_sparse: int = 12
-    top_k_rerank: int = 5
-    # e5-small, dense only; calibrated in docs/reports/phase-1-embedder.md (Phase 3: reranker).
+    top_k_dense: int = 30
+    top_k_sparse: int = 30
+    top_k_fused: int = 12  # kept after fusing both searches
+    top_k_rerank: int = 5  # passages sent to the model
+    # Lowest score of the best vector hit; calibrated in docs/reports/phase-1-embedder.md.
     no_source_threshold: float = 0.80
     embedding_model: str = "intfloat/multilingual-e5-small"
     # Vectors of different embedders cannot share a collection; bump with the embedder.

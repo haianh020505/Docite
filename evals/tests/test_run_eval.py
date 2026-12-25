@@ -165,7 +165,7 @@ def test_tenant_flag_limits_ingest_and_questions(tmp_path, monkeypatch):
 
     from metrics.retrieval import GroundTruth, Question
 
-    ingested = []
+    ingested, asked = [], []
 
     class Pipeline:  # stands in for docite_ai.pipeline: no model, no Chroma
         async def ingest_document(
@@ -175,6 +175,7 @@ def test_tenant_flag_limits_ingest_and_questions(tmp_path, monkeypatch):
             return [], 0, "general"
 
         async def retrieve(self, text, tenant_id, document_ids):
+            asked.append((tenant_id, text))
             return []
 
     monkeypatch.setattr(docite_ai, "pipeline", Pipeline(), raising=False)
@@ -189,7 +190,7 @@ def test_tenant_flag_limits_ingest_and_questions(tmp_path, monkeypatch):
     for d in ("t1-d1", "t4-d1"):
         (tmp_path / f"{d}.pdf").write_bytes(b"%PDF")
     questions = [
-        Question(f"{d[:2]}-a01", t, "?", "answerable", (GroundTruth(d, (1,)),), "r")
+        Question(f"{d[:2]}-a01", t, f"{d}?", "answerable", (GroundTruth(d, (1,)),), "r")
         for t, d in (("eval-t1", "t1-d1"), ("eval-t4", "t4-d1"))
     ]
     args = SimpleNamespace(
@@ -211,6 +212,13 @@ def test_tenant_flag_limits_ingest_and_questions(tmp_path, monkeypatch):
     assert ingested == ["t4-d1"]
     assert [r["id"] for r in report["records"]] == ["t4-a01"]
     assert list(report["summary"]["per_tenant"]) == ["eval-t4"]
+
+    # A tenant's first search builds its BM25 index, so each one is searched before the timed
+    # questions, with a real question: one below the refusal threshold never reaches BM25.
+    asked.clear()
+    args.tenant = None
+    asyncio.run(run_eval._run(args, manifest, questions, {"t1-d1": 3, "t4-d1": 2}))
+    assert asked[:2] == [("eval-t1", "t1-d1?"), ("eval-t4", "t4-d1?")]
 
 
 def test_tenant_flag_does_not_open_unselected_pdfs(tmp_path, monkeypatch):
