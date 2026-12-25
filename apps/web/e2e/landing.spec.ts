@@ -118,26 +118,114 @@ test("nothing moves by itself", async ({ page }) => {
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
 
+const header = (page: Page) => page.getByRole("banner");
+const menu = (page: Page) => page.locator("#lp-menu");
+
 test("links go where they say", async ({ page }) => {
-  const nav = page.getByRole("navigation", { name: "Điều hướng trang chủ" });
-  await expect(nav.getByRole("link", { name: "Câu hỏi thường gặp" })).toHaveAttribute("href", "#faq");
-  await expect(nav.getByRole("link", { name: "Tài liệu" })).toHaveCount(0);
-
   await page.emulateMedia({ reducedMotion: "reduce" }); // the jump itself is not under test
-  await nav.getByRole("link", { name: "Giải pháp" }).click();
-  await expect(page).toHaveURL("/#giai-phap");
-  const heading = page.locator("#giai-phap").getByRole("heading").first();
-  await expect(heading).toBeInViewport();
-  const header = (await page.locator(".docite-template-header").boundingBox())!;
-  await expect.poll(async () => (await heading.boundingBox())!.y).toBeGreaterThanOrEqual(header.height);
+  const nav = header(page).getByRole("navigation");
+  for (const [name, id] of [["Cách hoạt động", "cach-hoat-dong"], ["Dữ liệu tách riêng", "du-lieu-tach-rieng"], ["Câu hỏi thường gặp", "cau-hoi-thuong-gap"]]) {
+    await nav.getByRole("link", { name }).click();
+    await expect(page).toHaveURL(`/#${id}`);
+    await expect(nav.getByRole("link", { name })).toHaveAttribute("aria-current", "true");
+    await expect(nav.locator("[aria-current]")).toHaveCount(1);
+    const heading = page.locator(`#${id}`).getByRole("heading").first();
+    await expect(heading).toBeInViewport();
+    expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual((await header(page).boundingBox())!.height);
+  }
+  await header(page).getByRole("link", { name: "Docite" }).click();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
 
-  await page.getByRole("link", { name: "Tham gia bằng mã mời" }).click();
+  await header(page).getByRole("link", { name: "Gia nhập bằng mã mời" }).click();
   await expect(page).toHaveURL("/auth?tab=invite");
 });
 
-test("tablet menu does not overlap", async ({ page }) => {
-  await page.setViewportSize({ width: 768, height: 1024 });
-  await page.getByRole("button", { name: "Mở menu" }).click();
-  await page.getByRole("navigation", { name: "Điều hướng mobile" }).getByRole("link", { name: "Câu hỏi thường gặp" }).click(); // fails when something covers it
-  await expect(page).toHaveURL("/#faq");
+test("signed-in visitor goes to the workspace", async ({ page }) => {
+  await page.goto("/auth");
+  await mockApi(page);
+  await page.goto("/app/chat");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await page.evaluate(() => { history.pushState(null, "", "/"); dispatchEvent(new PopStateEvent("popstate")); }); // the session lives in memory only
+  await expect(header(page).getByRole("link", { name: "Vào không gian làm việc" })).toHaveAttribute("href", "/app/chat");
+  await expect(header(page).getByRole("link", { name: "Đăng nhập" })).toHaveCount(0);
+});
+
+test("skip link reaches the content", async ({ page }) => {
+  await page.keyboard.press("Tab");
+  const skip = page.getByRole("link", { name: "Bỏ qua menu" });
+  await expect(skip).toBeFocused();
+  await expect(skip).toBeInViewport();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#main-content")).toBeFocused();
+});
+
+test("menu ends on screen", async ({ page }) => {
+  await page.setViewportSize({ width: 812, height: 375 });
+  const toggle = page.getByRole("button", { name: /menu/ });
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const box = (await menu(page).boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(375);
+
+  await page.keyboard.press("Escape");
+  await expect(menu(page)).toBeHidden();
+  await expect(toggle).toBeFocused();
+
+  await toggle.click();
+  await page.mouse.click(400, 370); // outside
+  await expect(menu(page)).toBeHidden();
+  await expect(toggle).toBeFocused();
+  await expect(page).toHaveURL("/");
+
+  await toggle.click();
+  await menu(page).getByRole("link", { name: "Dữ liệu tách riêng" }).click();
+  await expect(menu(page)).toBeHidden();
+  await expect(page).toHaveURL("/#du-lieu-tach-rieng");
+
+  await toggle.click();
+  await menu(page).getByRole("link", { name: "Tạo tổ chức" }).click(); // scrolls to it, fails when something covers it
+  await expect(page).toHaveURL("/auth?tab=register");
+});
+
+test("header stays on one line", async ({ page }) => {
+  for (const width of [375, 1024, 1093, 1180, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect((await header(page).boundingBox())!.height).toBeLessThanOrEqual(72);
+    expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
+  }
+});
+
+test("steps show real pieces", async ({ page }) => {
+  const steps = page.locator("#cach-hoat-dong").getByRole("listitem");
+  await expect(steps).toHaveCount(3);
+  await expect(steps.nth(0)).toContainText("Sẵn sàng");
+  await expect(steps.nth(1)).toContainText("Hết hạn sau 7 ngày");
+  await expect(steps.nth(2)).toContainText("đồng Việt Nam. 1");
+});
+
+test("asking another organization finds nothing", async ({ page }) => {
+  const section = page.locator("#du-lieu-tach-rieng");
+  const chosen = section.getByRole("button", { name: /^Tổ chức A/ });
+  await chosen.click();
+  await expect(chosen).toHaveAttribute("aria-pressed", "true");
+  await expect(chosen.locator("svg")).toBeVisible();
+  await expect(section.getByRole("button", { name: /^Tổ chức/, pressed: true })).toHaveCount(1);
+
+  const result = section.locator('[aria-live="polite"]');
+  await expect(result).toContainText("Quy-che-nhan-su.pdf, trang 12");
+  await expect(result).toContainText("không quá 60 ngày");
+
+  await section.getByRole("button", { name: "Hỏi về tài liệu của Tổ chức B" }).click();
+  await expect(result).toContainText(REFUSAL);
+  await expect(result).toContainText("Không có nguồn nào phù hợp. Hãy thử hỏi cụ thể hơn hoặc kiểm tra kho tài liệu.");
+  await expect(result).toContainText("Không tìm trong kho của Tổ chức B.");
+  await expect(result).not.toContainText("trang");
+  const danger = await section.evaluate((el) => {
+    const probe = el.appendChild(document.createElement("i"));
+    probe.style.color = "var(--docite-danger)";
+    const red = getComputedStyle(probe).color;
+    probe.remove();
+    return [...el.querySelectorAll("*")].filter((node) => [getComputedStyle(node).color, getComputedStyle(node).borderTopColor, getComputedStyle(node).backgroundColor].includes(red)).length;
+  });
+  expect(danger).toBe(0);
 });

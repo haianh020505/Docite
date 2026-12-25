@@ -5,6 +5,13 @@ export const AUTH_LINKS = {
   login: { label: "Đăng nhập", href: "/auth" },
 } as const;
 
+/** The sections that the header and the footer link to. */
+export const SECTION_LINKS = [
+  { label: "Cách hoạt động", id: "cach-hoat-dong" },
+  { label: "Dữ liệu tách riêng", id: "du-lieu-tach-rieng" },
+  { label: "Câu hỏi thường gặp", id: "cau-hoi-thuong-gap" },
+] as const;
+
 export const LANDING_COPY = {
   hero: {
     // Non-breaking spaces: these words must not be split over two lines.
@@ -12,36 +19,42 @@ export const LANDING_COPY = {
     lead: "Tải PDF lên và hỏi bằng tiếng Việt. Mỗi con số trong câu trả lời mở ra đoạn văn Docite đã dựa vào, để bạn tự kiểm tra.",
     origin: "Câu hỏi, câu trả lời và đoạn văn lấy từ một lần chạy thật của Docite trên tài liệu công khai.",
   },
-  headerTrialCta: "Dùng thử miễn phí",
-  howItWorks: {
-    badge: "Khởi chạy nhanh chóng",
-    title: "Triển khai trong 3 bước đơn giản",
-    steps: [
+  steps: {
+    heading: "Ba bước từ tệp PDF đến câu trả lời.",
+    items: [
+      { title: "Tạo tổ chức và tải PDF", text: "Người tạo là quản trị viên. Khi tệp chuyển sang Sẵn sàng là hỏi được." },
+      { title: "Gửi mã mời", text: "Thành viên gia nhập bằng mã bạn gửi qua kênh nội bộ." },
+      { title: "Hỏi và mở nguồn", text: "Bấm số trong câu trả lời để mở đoạn văn Docite đã dựa vào." },
+    ],
+  },
+  isolation: {
+    heading: "Mỗi tổ chức chỉ thấy tài liệu của mình.",
+    lead: "Chọn một tổ chức rồi hỏi về tài liệu của tổ chức khác. Đây là minh họa với dữ liệu giả định.",
+    measured: "Qua 180 câu hỏi thử, không đoạn nào của tổ chức khác lọt vào kết quả. Tự đo, mẫu nhỏ.",
+    organizations: [
       {
-        number: "01",
-        actor: "Quản trị viên",
-        title: "Tải tài liệu PDF & Giữ chỗ hạn mức",
-        description: "Quản trị viên tải tệp PDF lên kho riêng của tổ chức. Docite kiểm tra hạn mức nguyên tử, tách trang và lập chỉ mục gắn chặt với tenant_id.",
-        quota: "7/20 tài liệu · 64 MB / 200 MB",
-        processing: "Đang xử lý",
-        ready: "Sẵn sàng",
+        name: "Tổ chức A",
+        files: ["Quy-che-nhan-su.pdf", "Chinh-sach-lam-viec-tu-xa.pdf"],
+        question: "Thời gian thử việc tối đa là bao lâu?",
+        answer: "60 ngày đối với vị trí cần trình độ từ cao đẳng trở lên, 30 ngày đối với vị trí cần trình độ trung cấp.",
+        page: 12,
+        passage: "Thời gian thử việc không quá 60 ngày đối với vị trí cần trình độ từ cao đẳng trở lên và không quá 30 ngày đối với vị trí cần trình độ trung cấp.",
       },
       {
-        number: "02",
-        actor: "Hệ thống Docite",
-        title: "Truy xuất cô lập & Chốt chặn độ liên quan",
-        description: "Thành viên đặt câu hỏi bằng tiếng Việt tự nhiên. Hệ thống chỉ tìm kiếm trên các đoạn văn bản thuộc đúng tổ chức và từ chối khi không đủ căn cứ.",
-        filter: "tenant_id",
-        check: "Kiểm tra nguồn",
-        refusal: "Từ chối nếu thiếu căn cứ",
+        name: "Tổ chức B",
+        files: ["Bieu-phi-dich-vu-2026.pdf", "Mau-hop-dong-dich-vu.pdf"],
+        question: "Mức phí tư vấn tính theo giờ tiêu chuẩn là bao nhiêu?",
+        answer: "Chuyên gia phụ trách: 350 USD/giờ, Chuyên viên cao cấp: 220 USD/giờ.",
+        page: 3,
+        passage: "Phí tư vấn theo giờ tiêu chuẩn: chuyên gia phụ trách 350 USD, chuyên viên cao cấp 220 USD.",
       },
       {
-        number: "03",
-        actor: "Thành viên",
-        title: "Trả lời gắn liền tên tệp và số trang",
-        description: "Mỗi câu trả lời đi kèm chip trích dẫn tên tệp PDF và số trang cụ thể để thành viên đối chiếu ngay lập tức, không dùng kiến thức bên ngoài.",
-        citation: "Chinh-sach-noi-bo.pdf · Trang 18",
-        excerpt: "Đoạn trích gốc để đối chiếu ngay.",
+        name: "Tổ chức C",
+        files: ["Quy-che-dao-tao-2026.pdf", "Huong-dan-hoc-vu.pdf"],
+        question: "Điều kiện xét hoàn thành chương trình đào tạo gồm những gì?",
+        answer: "Đủ tín chỉ, GPA từ 2.00 trở lên và hoàn thành chuẩn đầu ra ngoại ngữ.",
+        page: 21,
+        passage: "Người học được xét hoàn thành chương trình khi tích lũy đủ tín chỉ, có GPA từ 2.00 trở lên và hoàn thành chuẩn đầu ra ngoại ngữ.",
       },
     ],
   },

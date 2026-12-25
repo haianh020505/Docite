@@ -1,79 +1,70 @@
-import { useState } from "react";
-import { ArrowRight, Menu, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Menu, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import { DociteLogo } from "@/components/DociteLogo";
-import { LANDING_COPY } from "@/lib/landingCopy";
 import { getSession } from "@/lib/auth";
+import { AUTH_LINKS, SECTION_LINKS } from "@/lib/landingCopy";
 
-const NAV_LINKS = [
-  { label: "Giải pháp", href: "#giai-phap" },
-  { label: "Cách hoạt động", href: "#cach-hoat-dong" },
-  { label: "Bảo mật", href: "#bao-mat" },
-  { label: "Câu hỏi thường gặp", href: "#faq" },
-];
+/** The linked section that crosses a line at 40% of the screen height. */
+function useSectionInView(): string | null {
+  const [current, setCurrent] = useState<string | null>(null);
+  useEffect(() => {
+    const observer = new IntersectionObserver((entries) => {
+      for (const { isIntersecting, target } of entries) {
+        setCurrent((id) => isIntersecting ? target.id : id === target.id ? null : id);
+      }
+    }, { rootMargin: "-40% 0px -60% 0px" });
+    for (const { id } of SECTION_LINKS) {
+      const section = document.getElementById(id);
+      if (section) observer.observe(section);
+    }
+    return () => observer.disconnect();
+  }, []);
+  return current;
+}
 
 export function Header() {
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const session = getSession();
-  const closeMobile = () => setMobileOpen(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const inView = useSectionInView();
+
+  const actions = getSession() ? (
+    <Link to="/app/chat" className="lp-btn lp-btn--solid">Vào không gian làm việc</Link>
+  ) : (
+    <>
+      <Link to={AUTH_LINKS.login.href} className="lp-btn">{AUTH_LINKS.login.label}</Link>
+      <Link to={AUTH_LINKS.invite.href} className="lp-btn lp-btn--line">{AUTH_LINKS.invite.label}</Link>
+      <Link to={AUTH_LINKS.register.href} className="lp-btn lp-btn--solid">{AUTH_LINKS.register.label}</Link>
+    </>
+  );
+  function onToggle(state: string) {
+    setMenuOpen(state === "open");
+    // The browser gives the focus back after Escape, but not after a press outside.
+    if (state === "closed" && document.activeElement?.matches("body, main")) toggleRef.current!.focus();
+  }
+
+  const links = (
+    <ul>
+      {SECTION_LINKS.map(({ label, id }) => <li key={id}><a href={`#${id}`} aria-current={inView === id ? "true" : undefined}>{label}</a></li>)}
+    </ul>
+  );
 
   return (
     <>
-      <div className="docite-announcement">
-        <span>Hỏi đáp tài liệu nội bộ, rõ nguồn và tách biệt theo tổ chức</span>
-        <a href="#cach-hoat-dong">Xem cách hoạt động <ArrowRight size={16} aria-hidden="true" /></a>
-      </div>
-      <header className="docite-template-header">
-        <div className="docite-template-header__inner">
-          <div className="docite-template-header__cluster docite-template-header__cluster--brand">
-            <Link to={session ? "/app/chat" : "/"} className="docite-template-header__logo" onClick={closeMobile}>
-              <DociteLogo variant="full" size="md" />
-            </Link>
-            <nav aria-label="Điều hướng trang chủ" className="docite-template-header__nav">
-              <ul className="docite-template-header__nav-list">
-                {NAV_LINKS.map((link) => <li key={link.label}><a href={link.href} className="docite-template-header__nav-link">{link.label}</a></li>)}
-              </ul>
-            </nav>
-          </div>
-          <div className="docite-template-header__actions">
-            {session ? (
-              <Link to="/app/chat" className="docite-btn docite-btn--primary docite-btn--sm">
-                Vào Workspace
-              </Link>
-            ) : (
-              <>
-                <Link to="/auth" className="docite-btn docite-btn--ghost docite-btn--sm">Đăng nhập</Link>
-                <Link to="/auth?tab=invite" className="docite-btn docite-btn--secondary docite-btn--sm">Mã mời</Link>
-                <Link to="/auth?tab=register" className="docite-btn docite-btn--primary docite-btn--sm">{LANDING_COPY.headerTrialCta}</Link>
-              </>
-            )}
-          </div>
-          <button type="button" className="docite-template-header__toggle" aria-expanded={mobileOpen} aria-controls="landing-mobile-nav" aria-label={mobileOpen ? "Đóng menu" : "Mở menu"} onClick={() => setMobileOpen((open) => !open)}>
-            {mobileOpen ? <X size={21} /> : <Menu size={21} />}
-          </button>
+      <a href="#main-content" className="lp-skip">Bỏ qua menu</a>
+      <header className="lp-header">
+        <Link to="/" className="lp-logo" onClick={() => scrollTo({ top: 0 })}><DociteLogo /></Link>
+        <nav aria-label="Điều hướng trang chủ" className="lp-header__nav">{links}</nav>
+        <div className="lp-header__actions">{actions}</div>
+        {/* A popover: the browser closes it on Escape and on a press outside. */}
+        <button ref={toggleRef} type="button" className="lp-header__toggle" popoverTarget="lp-menu" aria-expanded={menuOpen} aria-label={menuOpen ? "Đóng menu" : "Mở menu"}>
+          {menuOpen ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
+        </button>
+        <div ref={menuRef} id="lp-menu" popover="auto" className="lp-menu" onToggle={(event) => onToggle(event.newState)}>
+          <div className="lp-menu__actions">{actions}</div>
+          <nav aria-label="Điều hướng trang chủ" onClick={() => menuRef.current!.hidePopover()}>{links}</nav>
         </div>
-        {mobileOpen && (
-          <div id="landing-mobile-nav" className="docite-template-header__drawer">
-            <nav aria-label="Điều hướng mobile">
-              <ul className="docite-template-header__drawer-list">
-                {NAV_LINKS.map((link) => <li key={link.label}><a href={link.href} onClick={closeMobile} className="docite-template-header__drawer-link">{link.label}</a></li>)}
-              </ul>
-            </nav>
-            <div className="docite-template-header__drawer-actions">
-              {session ? (
-                <Link to="/app/chat" onClick={closeMobile} className="docite-btn docite-btn--primary docite-btn--md docite-btn--full">
-                  Vào Workspace
-                </Link>
-              ) : (
-                <>
-                  <Link to="/auth" onClick={closeMobile} className="docite-btn docite-btn--secondary docite-btn--md docite-btn--full">Đăng nhập</Link>
-                  <Link to="/auth?tab=invite" onClick={closeMobile} className="docite-btn docite-btn--ghost docite-btn--md docite-btn--full">Gia nhập bằng mã mời</Link>
-                  <Link to="/auth?tab=register" onClick={closeMobile} className="docite-btn docite-btn--primary docite-btn--md docite-btn--full">{LANDING_COPY.headerTrialCta}</Link>
-                </>
-              )}
-            </div>
-          </div>
-        )}
       </header>
     </>
   );

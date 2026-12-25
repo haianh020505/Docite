@@ -10,5 +10,5 @@ import { CTABanner } from "@/components/landing/CTABanner";
 import { Footer } from "@/components/landing/Footer";
 
 export default function LandingPage() {
-  return <div className="lp min-h-screen bg-white text-[#16152a]"><Header /><main id="main-content"><HeroSection /><MarqueeSection /><CoreValueSection /><ShowcaseSection /><StepsSection /><PlansSection /><TrustSection /><IsolationDemoSection /><FAQSection /><CTABanner /></main><Footer /></div>;
+  return <div className="lp min-h-screen bg-white text-[#16152a]"><Header /><main id="main-content" tabIndex={-1}><HeroSection /><MarqueeSection /><CoreValueSection /><ShowcaseSection /><StepsSection /><PlansSection /><TrustSection /><IsolationDemoSection /><FAQSection /><CTABanner /></main><Footer /></div>;
 }

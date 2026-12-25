@@ -6,7 +6,7 @@ type FooterLink = { label: string; href?: string };
 type FooterGroup = { title: string; links: FooterLink[] };
 
 const NAV_GROUPS: FooterGroup[] = [
-  { title: "Sản phẩm", links: [{ label: "Cách hoạt động", href: "#cach-hoat-dong" }, { label: "Bảo mật đa tổ chức", href: "#bao-mat" }, { label: "Demo cách ly", href: "#demo-isolation" }, { label: "Câu hỏi thường gặp", href: "#faq" }] },
+  { title: "Sản phẩm", links: [{ label: "Cách hoạt động", href: "#cach-hoat-dong" }, { label: "Bảo mật đa tổ chức", href: "#bao-mat" }, { label: "Demo cách ly", href: "#du-lieu-tach-rieng" }, { label: "Câu hỏi thường gặp", href: "#cau-hoi-thuong-gap" }] },
   { title: "Tính năng", links: [{ label: "Trích dẫn tên file & trang" }, { label: "Hạn mức 20 file / 200 MB" }, { label: "Mã mời nội bộ" }, { label: "Báo rõ khi không có nguồn" }] },
   { title: "Truy cập", links: [{ label: "Đăng nhập tổ chức", href: "/auth" }, { label: "Tạo tổ chức mới", href: "/auth?tab=register" }, { label: "Gia nhập bằng mã mời", href: "/auth?tab=invite" }] },
   { title: "Nguyên tắc", links: [{ label: "Kho riêng theo tổ chức" }, { label: "Không suy diễn ngoài nguồn" }, { label: "Phân quyền Admin / Member" }] },

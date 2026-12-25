@@ -15,13 +15,82 @@
   line-height: 1.6;
 }
 
+html:has(.lp) {
+  scroll-padding-top: 96px; /* the sticky header, and some air */
+}
+
+.lp :is(h1, h2, h3) {
+  font-weight: 700;
+  text-wrap: balance;
+}
+
 .lp h1 {
   max-width: 13.2em;
   font-size: clamp(2.2rem, 3.9vw, 3.35rem);
-  font-weight: 700;
   letter-spacing: -.032em;
   line-height: 1.16;
-  text-wrap: balance;
+}
+
+.lp h2 {
+  max-width: 18em;
+  font-size: clamp(1.75rem, 2.8vw, 2.5rem);
+  letter-spacing: -.026em;
+  line-height: 1.2;
+}
+
+.lp h3 {
+  font-size: 1.125rem;
+  line-height: 1.4;
+}
+
+.lp p {
+  text-wrap: pretty;
+}
+
+.lp main:focus {
+  outline: none;
+}
+
+/* Pieces of the app, at the size of this page. */
+.lp :is(.docite-status, .docite-citation-number) {
+  font-size: .875rem;
+}
+
+.lp .docite-citation-number {
+  min-width: 24px;
+  height: 24px;
+  cursor: inherit;
+}
+
+.lp .docite-citation-number:hover {
+  color: var(--docite-accent);
+  background: var(--docite-accent-soft);
+}
+
+.lp .docite-invite-code {
+  color: inherit;
+  font-size: 1rem;
+}
+
+.lp-file {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lp-wrap {
+  width: min(1240px, 100% - 48px);
+  margin: 0 auto;
+}
+
+.lp-section {
+  scroll-margin-top: -40px;
+  padding: 104px 0;
+  background: #fff;
+}
+
+.lp-section--field {
+  background: var(--lp-field);
 }
 
 .lp-btn {
@@ -62,6 +131,153 @@
   gap: 12px;
 }
 
+.lp-skip {
+  position: fixed;
+  z-index: 40;
+  top: 12px;
+  left: 24px;
+  border-radius: 10px;
+  padding: 12px 18px;
+  color: #fff;
+  background: var(--lp-cobalt);
+  font-weight: 600;
+}
+
+.lp-skip:not(:focus) {
+  clip-path: inset(50%);
+}
+
+.lp-header {
+  position: sticky;
+  z-index: 30;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 40px;
+  height: 72px;
+  padding: 0 max(24px, calc((100vw - 1240px) / 2));
+  background: #fff;
+  font-size: .9375rem;
+}
+
+.lp-logo {
+  border-radius: 6px;
+}
+
+.lp-logo span {
+  font-size: 1.125rem;
+}
+
+.lp-header ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lp-header__nav ul {
+  display: flex;
+  gap: 28px;
+}
+
+.lp-header nav a {
+  display: block;
+  padding: 10px 0;
+  color: var(--lp-ink-2);
+  text-decoration: none 2px;
+  text-underline-offset: 8px;
+}
+
+.lp-header nav a:hover,
+.lp-header nav a[aria-current] {
+  color: var(--lp-cobalt);
+}
+
+.lp-header nav a[aria-current] {
+  text-decoration-line: underline;
+}
+
+.lp-header .lp-btn {
+  min-height: 44px;
+  padding: 0 16px;
+  font-size: .9375rem;
+}
+
+.lp-header .lp-btn:not(.lp-btn--line, .lp-btn--solid) {
+  font-weight: 500;
+}
+
+.lp-header .lp-btn:not(.lp-btn--line, .lp-btn--solid):hover {
+  color: var(--lp-cobalt);
+}
+
+.lp-header__actions {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.lp-header__toggle {
+  display: none;
+  width: 44px;
+  height: 44px;
+  margin: 0 -11px 0 auto; /* its icon ends where the text ends */
+  place-items: center;
+  border-radius: 10px;
+  color: var(--lp-cobalt);
+  cursor: pointer;
+}
+
+.lp-menu {
+  position: fixed;
+  inset: 72px 0 auto;
+  width: 100%;
+  max-width: none;
+  max-height: calc(100dvh - 72px);
+  overflow-y: auto;
+  padding: 8px 24px 24px;
+  border-top: 1.5px solid var(--lp-rule);
+  color: var(--lp-ink);
+  background: #fff;
+  box-shadow: 0 24px 40px -20px rgb(14 26 74 / 35%);
+}
+
+.lp-menu__actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+  padding: 12px 0;
+}
+
+.lp-menu__actions .lp-btn--solid {
+  order: -1;
+}
+
+.lp-menu__actions .lp-btn:not(.lp-btn--line, .lp-btn--solid) {
+  order: 1;
+  border-color: var(--lp-rule);
+}
+
+.lp-menu li {
+  border-top: 1.5px solid var(--lp-rule);
+}
+
+@media (max-width: 1179.98px) {
+  .lp-header__nav,
+  .lp-header__actions {
+    display: none;
+  }
+
+  .lp-header__toggle {
+    display: grid;
+  }
+}
+
+@media (min-width: 1180px) {
+  .lp-menu {
+    display: none;
+  }
+}
+
 /* Hero: the copy on the left, the pile behind it on the right. clip, not hidden: scrollIntoView would scroll a hidden box. */
 .lp-hero {
   position: relative;
@@ -87,7 +303,7 @@
   max-width: 33em;
   margin: 20px 0 26px;
   color: var(--lp-ink-2);
-  font-size: 1.09375rem;
+  font-size: 1.125rem;
 }
 
 .lp-questions {
@@ -372,7 +588,7 @@
   min-width: 0;
   color: #1b2130;
   font-family: var(--lp-print);
-  font-size: .96875rem;
+  font-size: .9375rem;
   line-height: 1.5;
 }
 
@@ -573,6 +789,261 @@
     top: auto;
     bottom: -114px;
     left: calc(50% - 376px);
+  }
+}
+
+/* Three steps: the ruled list of the hero, with one real piece of the product each. */
+.lp-steps {
+  margin: 44px 0 0;
+  border-bottom: 1.5px solid var(--lp-rule);
+  padding: 0;
+  counter-reset: step;
+  list-style: none;
+}
+
+.lp-steps > li {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 5fr) minmax(0, 6fr);
+  align-items: start;
+  border-top: 1.5px solid var(--lp-rule);
+  padding: 28px 0;
+  counter-increment: step;
+}
+
+.lp-steps > li::before {
+  color: var(--lp-cobalt);
+  content: counter(step);
+  font-size: 1.125rem;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.lp-steps p {
+  max-width: 34em;
+  margin-top: 6px;
+  color: var(--lp-ink-2);
+}
+
+.lp-piece {
+  display: flex;
+  align-items: center;
+  align-self: center;
+  gap: 12px;
+  min-width: 0;
+  margin-left: 48px;
+  border-radius: 10px;
+  padding: 18px 22px;
+  background: #f4f7fd;
+}
+
+.lp-piece > svg {
+  flex: none;
+  color: var(--lp-cobalt);
+}
+
+.lp-piece > :last-child:not(:only-child) {
+  margin-left: auto;
+}
+
+/* Separate data: the organizations as a ruled list, the answer on a sheet of paper. */
+.lp-section .lp-lead {
+  margin-bottom: 0;
+}
+
+.lp-demo {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 64px;
+  align-items: start;
+  margin-top: 44px;
+}
+
+.lp-orgs {
+  margin: 0;
+  border-bottom: 1.5px solid var(--lp-rule);
+  padding: 0;
+  list-style: none;
+}
+
+.lp-orgs button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 20px;
+  width: 100%;
+  border-top: 1.5px solid var(--lp-rule);
+  padding: 18px 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lp-orgs strong {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.lp-orgs .lp-file {
+  grid-column: 1;
+  color: var(--lp-ink-2);
+  font-size: .875rem;
+}
+
+.lp-orgs svg {
+  align-self: center;
+  color: var(--primitive-teal-700);
+}
+
+.lp-orgs button:hover strong,
+.lp-orgs button[aria-pressed="true"] strong {
+  color: var(--lp-cobalt);
+}
+
+.lp-orgs button[aria-pressed="true"] strong {
+  font-weight: 700;
+}
+
+.lp-result {
+  min-height: 384px; /* the longer answer, so the page does not jump */
+  border-radius: 3px;
+  padding: 28px 36px 32px;
+  background: #fff;
+  box-shadow: 0 30px 50px -28px rgb(14 26 74 / 40%), 0 8px 18px -10px rgb(14 26 74 / 20%);
+}
+
+.lp-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.lp-toggle button {
+  min-height: 44px;
+  border: 1.5px solid #9db0da;
+  border-radius: 10px;
+  padding: 8px 16px;
+  color: var(--lp-cobalt);
+  font-size: .9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lp-toggle button:hover {
+  border-color: var(--lp-cobalt);
+}
+
+.lp-toggle button[aria-pressed="true"] {
+  border-color: var(--lp-cobalt);
+  color: #fff;
+  background: var(--lp-cobalt);
+}
+
+.lp-result__question {
+  margin-bottom: 10px;
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.lp-result blockquote {
+  margin: 20px 0 0;
+  border-top: 1.5px solid var(--lp-rule);
+  padding-top: 18px;
+}
+
+.lp-result blockquote p {
+  color: #1b2130;
+  font-family: var(--lp-print);
+}
+
+.lp-result mark {
+  color: inherit;
+  background: var(--lp-mark);
+}
+
+.lp-result :is(footer, .lp-result__detail) {
+  margin-top: 8px;
+  color: var(--lp-ink-2);
+  font-size: .875rem;
+}
+
+.lp-result__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 20px;
+  border-top: 1.5px solid var(--lp-rule);
+  padding-top: 18px;
+}
+
+.lp-result__check svg {
+  flex: none;
+  color: var(--primitive-teal-700);
+}
+
+.lp-measured {
+  margin-top: 36px;
+  color: var(--lp-ink-2);
+}
+
+@media (max-width: 960px) {
+  .lp-section {
+    padding: 72px 0;
+    scroll-margin-top: -8px;
+  }
+
+  .lp-steps > li {
+    grid-template-columns: 2.5rem minmax(0, 1fr);
+    row-gap: 18px;
+  }
+
+  .lp-piece {
+    grid-column: 2;
+    margin-left: 0;
+  }
+
+  .lp-demo {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 36px;
+  }
+}
+
+@media (max-width: 640px) {
+  .lp-wrap {
+    width: calc(100% - 32px);
+  }
+
+  .lp-header {
+    padding: 0 16px;
+  }
+
+  .lp-menu {
+    padding-inline: 16px;
+  }
+
+  .lp-steps > li {
+    grid-template-columns: 1.75rem minmax(0, 1fr);
+  }
+
+  .lp-piece {
+    grid-column: 1 / -1;
+    gap: 8px;
+    padding: 16px 14px;
+  }
+
+  .lp-piece .lp-file {
+    font-size: .875rem;
+  }
+
+  .lp-piece > svg { /* the file name needs the room */
+    display: none;
+  }
+
+  .lp-result {
+    margin: 0 -4px;
+    padding: 20px 18px 24px;
+  }
+
+  .lp-toggle button {
+    flex: 1 1 100%;
   }
 }
 
