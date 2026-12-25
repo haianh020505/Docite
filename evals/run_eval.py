@@ -2,11 +2,13 @@
 
 Usage (from evals/):
   python run_eval.py --label <label> [--reuse-index] [--limit N] [--with-generation]
-                     [--threshold FLOAT] [--tenant TENANT_ID ...] [--general-max-tokens N]
+                     [--threshold FLOAT] [--tenant TENANT_ID ...] [--kind KIND ...]
+                     [--general-max-tokens N]
                      [--table-target-tokens N]
                      [--doc-type TYPE]
 
 --tenant (repeatable) ingests and scores only those tenants; the default is all of them.
+--kind (repeatable) scores only those question kinds; the default is all of them.
 --general-max-tokens overrides AI_CONFIG.general_max_tokens (at most 448) before ingest.
 --table-target-tokens overrides AI_CONFIG.table_target_tokens (at most 448) before ingest.
 --doc-type forces one document type for every document; the default detects it per document.
@@ -31,9 +33,8 @@ import fitz
 from docite_ai.citations import MARKER
 from docite_ai.types import DocType
 
-from dataset import ROOT, load_manifest, load_questions, pdf_path, validate
+from dataset import KIND_COUNTS, ROOT, load_manifest, load_questions, pdf_path, validate
 from metrics.retrieval import (
-    ANSWERABLE,
     Hit,
     QuestionResult,
     contains_all,
@@ -60,6 +61,8 @@ METRICS = [
     ("wrong_document_rate_confusable", "Wrong-document rate (confusable)"),
     ("no_source_accuracy", "No-source accuracy"),
     ("false_refusal_rate", "False refusal rate"),
+    ("not_found_accuracy", "Not-found accuracy (answers)"),
+    ("false_not_found_rate", "False not-found rate (answers)"),
     ("cross_tenant_leaks", "Cross-tenant leaks"),
     ("latency_p50_ms", "Latency p50 (ms)"),
     ("latency_p95_ms", "Latency p95 (ms)"),
@@ -131,8 +134,9 @@ def render_report(
 
 
 async def _generate(pipeline, question, document_ids: list[str]):
-    """Return (answer text, ROUGE-L F1, failed). A refusal scores 0.0.
+    """Return (answer text, ROUGE-L F1, failed, said not found).
 
+    A refusal scores 0.0; a question without a reference answer has no score.
     Rate limits are retried; any other Groq API error marks the question failed so
     the run keeps its results instead of aborting.
     """
@@ -145,19 +149,20 @@ async def _generate(pipeline, question, document_ids: list[str]):
             )
         except RateLimitError:
             if attempt == RATE_LIMIT_RETRIES:
-                return None, None, True
+                return None, None, True, None
             await asyncio.sleep(RATE_LIMIT_WAIT_S)
             continue
         except APIError as exc:
             print(f"generation failed: {type(exc).__name__}")
-            return None, None, True
-        score = (
-            rouge_l_f1(MARKER.sub("", answer.text), question.reference_answer)
-            if answer.has_source
-            else 0.0
-        )
-        return answer.text, score, False
-    return None, None, True
+            return None, None, True, None
+        if question.reference_answer is None:
+            score = None
+        elif answer.has_source:
+            score = rouge_l_f1(MARKER.sub("", answer.text), question.reference_answer)
+        else:
+            score = 0.0
+        return answer.text, score, False, not answer.has_source
+    return None, None, True, None
 
 
 async def cross_tenant_probe(
@@ -258,7 +263,11 @@ async def _run(
     first_tenant = next(iter(documents))
     await pipeline.retrieve("warm-up", first_tenant, documents[first_tenant])
 
-    selected = [q for q in questions if q.tenant_id in documents]
+    selected = [
+        q
+        for q in questions
+        if q.tenant_id in documents and (not args.kind or q.kind in args.kind)
+    ]
     selected = selected[: args.limit] if args.limit else selected
     results, records, generation_failed = [], [], 0
     for number, question in enumerate(selected, start=1):
@@ -286,13 +295,15 @@ async def _run(
                 and contains_all([c.chunk.text], (question.column_name,))
             ]
             complete = contains_all(shown, question.must_contain)
-        answer_text, rouge, failed = None, None, False
-        if args.with_generation and question.kind in ANSWERABLE:
-            answer_text, rouge, failed = await _generate(
+        answer_text, rouge, failed, said_not_found = None, None, False, None
+        if args.with_generation:
+            answer_text, rouge, failed, said_not_found = await _generate(
                 pipeline, question, document_ids
             )
             generation_failed += failed
-        result = QuestionResult(question, hits, latency_ms, leaked, rouge, complete)
+        result = QuestionResult(
+            question, hits, latency_ms, leaked, rouge, complete, said_not_found
+        )
         results.append(result)
         records.append(
             {
@@ -314,6 +325,7 @@ async def _run(
                 "leaked": leaked,
                 "rouge_l": rouge,
                 "answer": answer_text,
+                "said_not_found": said_not_found,
                 "generation_failed": failed,
             }
         )
@@ -335,6 +347,7 @@ async def _run(
     config = {
         "label": args.label,
         "limit": args.limit,
+        "kind": args.kind,
         "with_generation": args.with_generation,
         "doc_type": args.doc_type,
         **AI_CONFIG.model_dump(mode="json"),
@@ -370,6 +383,12 @@ def main() -> None:
     )
     parser.add_argument(
         "--tenant", action="append", help="only this tenant (repeatable); default all"
+    )
+    parser.add_argument(
+        "--kind",
+        action="append",
+        choices=KIND_COUNTS,
+        help="only this question kind (repeatable); default all",
     )
     parser.add_argument(
         "--general-max-tokens",

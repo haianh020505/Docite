@@ -47,6 +47,7 @@ class QuestionResult:
     leaked: int
     rouge_l: float | None = None
     complete: bool | None = None  # None: the question has no must_contain
+    said_not_found: bool | None = None  # None: no answer was generated
 
 
 def first_relevant_rank(hits, answers) -> int | None:
@@ -86,6 +87,10 @@ def _percentile(values: list[float], p: float) -> float | None:
     return ordered[max(1, math.ceil(p / 100 * len(ordered))) - 1]
 
 
+def _not_found_rate(results: list[QuestionResult]) -> float | None:
+    return _share([r.said_not_found for r in results if r.said_not_found is not None])
+
+
 def _wrong_top1(result: QuestionResult) -> bool:
     if not result.hits:
         return False
@@ -111,6 +116,8 @@ def summarize(results: list[QuestionResult]) -> dict[str, float | int | None]:
         "wrong_document_rate_confusable": _share([_wrong_top1(r) for r in confusable]),
         "no_source_accuracy": _share([not r.hits for r in no_answer]),
         "false_refusal_rate": _share([not r.hits for r in answerable]),
+        "not_found_accuracy": _not_found_rate(no_answer),
+        "false_not_found_rate": _not_found_rate(answerable),
         "cross_tenant_leaks": sum(r.leaked for r in results),
         "latency_p50_ms": _percentile(latencies, 50),
         "latency_p95_ms": _percentile(latencies, 95),

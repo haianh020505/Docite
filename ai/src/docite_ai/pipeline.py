@@ -5,9 +5,10 @@ fallback tenant, preventing accidental cross-tenant access.
 """
 
 import asyncio
+import re
 
 from docite_ai.chunking import build_header, chunk_document
-from docite_ai.citations import number_citations
+from docite_ai.citations import MARKER, number_citations
 from docite_ai.config import AI_CONFIG
 from docite_ai.embeddings import embedder
 from docite_ai.types import Answer, Citation, DocType, PageChunk, RetrievedChunk
@@ -84,7 +85,7 @@ async def list_document_vector_ids(tenant_id: str) -> set[str]:
 
 def _refusal() -> Answer:
     return Answer(
-        text="Tôi không tìm thấy thông tin này trong tài liệu của bạn.",
+        text="Tôi không tìm thấy thông tin này trong tài liệu của tổ chức.",
         citations=[],
         has_source=False,
     )
@@ -99,6 +100,17 @@ async def retrieve(question: str, tenant_id: str, document_ids: list[str]) -> li
         query_embedding, tenant_id, AI_CONFIG.top_k_dense, document_ids
     )
     return [item for item in retrieved if item.score >= AI_CONFIG.no_source_threshold]
+
+
+# The prompt below makes the model say "không tìm thấy thông tin". Only a reply that is that one
+# sentence, without a "but", counts, so a partial answer keeps its sources. A dot inside a word
+# (TP.HCM) is allowed.
+# shortcut: known wordings only. Another not-found wording keeps its sources, and a one-sentence
+# partial answer joined by other words loses them; have the model return a flag if either shows up.
+_NOT_FOUND = re.compile(
+    r"(?:tôi )?không tìm thấy thông tin(?:(?!;|nhưng|tuy nhiên)[^.!?\n]|\.(?=\S))*[.!?]?",
+    re.IGNORECASE,
+)
 
 
 async def answer_question(question: str, tenant_id: str, document_ids: list[str]) -> Answer:
@@ -135,6 +147,8 @@ async def answer_question(question: str, tenant_id: str, document_ids: list[str]
         ],
     )
     text, used = number_citations(response.choices[0].message.content or "", len(passages))
+    if _NOT_FOUND.fullmatch(MARKER.sub("", text).strip()):
+        return _refusal()
     # Without a valid number the source is unknown, so every passage sent is returned.
     cited = [passages[index] for index in used] or passages
     citations = [

@@ -99,6 +99,7 @@ giới này.
 
 ## Quyết định tiếp theo
 
-- Câu trả lời "không tìm thấy" vẫn kèm danh sách "Nguồn tham khảo" (spec C3). Có nên ẩn không?
+- Câu trả lời "không tìm thấy" vẫn kèm danh sách "Nguồn tham khảo" (spec C3). Có nên ẩn không? Đã quyết
+  ngày 2026-12-25: ẩn, xem [báo cáo](not-found-answer.md).
 - Có hiển thị chữ đậm và danh sách trong câu trả lời không? LLM vẫn viết `**…**` và nó hiện nguyên ký tự.
 - Có thêm `npm test` vào CI không? CI hiện chỉ chạy lint, kiểm tra kiểu và build cho web.

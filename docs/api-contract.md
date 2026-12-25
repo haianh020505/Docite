@@ -155,8 +155,10 @@ session returns 404, even in the same tenant.
   most 240 characters. A document deleted while the answer was being written is
   `{"deleted": true}` in `citations`. If no source passes
   the relevance check, `has_source` is false, `citations` is empty, and no LLM
-  call is made. If retrieval or generation fails, returns 503 with a retryable
-  Vietnamese message and stores nothing.
+  call is made. The response is the same, after an LLM call, when the model only
+  says that it found nothing; a partial answer keeps its citations. If retrieval
+  or generation fails, returns 503 with a retryable Vietnamese message and stores
+  nothing.
 
 ## Members (admin only)
 
