@@ -10,6 +10,9 @@ request body, query parameter or path parameter.
 - PostgreSQL rows carry a non-null `tenant_id` foreign key.
 - ChromaDB records carry `tenant_id` metadata.
 - Every Chroma query MUST include `where={"tenant_id": tenant_id}`.
+- The BM25 index is built per tenant from a Chroma read with the same `tenant_id`
+  filter. It lives only in the API's memory and is dropped whenever that tenant's
+  vectors are written or deleted, so a deleted document cannot be found through it.
 - File paths are generated from UUIDs below `<UPLOAD_DIR>/<tenant_id>/`; the
   original filename is display metadata only.
 - File downloads require authentication and tenant ownership checks. Any member
@@ -23,7 +26,8 @@ request body, query parameter or path parameter.
   Answer text is kept as written.
 
 ## Required security tests
-- `test_cross_tenant_retrieval`: tenant A never receives tenant B chunks.
+- `test_cross_tenant_retrieval` (`ai/tests/test_pipeline_document_scope.py`): tenant A
+  never receives tenant B chunks, through vector search or BM25.
 - `test_cross_tenant_documents`: tenant A cannot list tenant B documents.
 - `test_forbidden_role_invite`: member receives 403 for invite.
 - `test_forbidden_role_remove`: member receives 403 for member removal.

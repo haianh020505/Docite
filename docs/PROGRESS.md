@@ -29,7 +29,7 @@ Cập nhật: 2026-11-11
 | 4 | Đạt | Member/invite, chống mất admin cuối khi đồng thời, quyền đọc lại từ DB mỗi request. Xem [báo cáo tuần 4–6](reports/week-4-6-system-hardening.md) |
 | 5 | Đạt | Documents: kiểm tra chữ ký PDF, ingestion không chặn event loop, lưu chunk PostgreSQL, failed/hoàn quota, khôi phục khi khởi động, dọn vector/file |
 | 6 | Đạt | Chat user-private có test, citation có `document_id`, lỗi Groq/Chroma trả 503 |
-| 7 | Chưa làm | BM25/fusion chưa hoàn chỉnh |
+| 7 | Đạt | BM25 theo tổ chức trộn với tìm theo nghĩa bằng RRF, xử lý câu hỏi gõ không dấu. Xem [báo cáo Phase 3a](reports/phase-3a-hybrid-retrieval.md) |
 | 8 | Chưa làm | Reranking/context guardrail chưa hoàn chỉnh |
 | 9 | Chưa làm | Multi-query/chat privacy end-to-end chưa hoàn chỉnh |
 | 10 | Chưa làm | Frontend vẫn còn localStorage mock |
@@ -52,6 +52,6 @@ Skills đã dùng trong phiên: `graphify` (khởi tạo xử lý yêu cầu cod
 
 ## Quyết định tiếp theo
 
-1. Chuyển sang module AI (tuần 7–9): BM25 trên bảng `chunks`, RRF, reranking, multi-query.
+1. Phase 3b (tuần 8): reranker và ngưỡng từ chối theo điểm reranker.
 2. Tuần 1–2 vẫn dở dang: thiếu benchmark AI và migration rollback trên database disposable.
 3. Tính năng xem PDF đã tải lên chưa được chốt.

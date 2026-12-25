@@ -15,7 +15,7 @@ flowchart TD
  Extract --> Chunk[Chapter/page-aware chunks]
  Chunk --> Embed[FastEmbed local embeddings]
  Embed --> Chroma[ChromaDB single collection + tenant_id metadata]
- Chunk --> Pg[PostgreSQL chunk text for BM25/citations]
+ Chunk --> Pg[PostgreSQL chunk text for the document reader]
  Chroma --> Ready[Document ready]
  Pg --> Ready
 ```
@@ -24,21 +24,20 @@ flowchart TD
 
 ```mermaid
 flowchart TD
- Q[User question] --> MQ[3-5 multi-query variants]
- MQ --> Dense[Chroma dense search: where tenant_id]
- MQ --> Sparse[BM25 over current tenant chunks]
- Dense --> RRF[Reciprocal Rank Fusion]
- Sparse --> RRF
- RRF --> Rerank[Cross-encoder reranking]
- Rerank --> Guard{Relevant source?}
+ Q[User question] --> Dense[Chroma dense search: where tenant_id]
+ Dense --> Guard{Best vector score at least 0.80?}
  Guard -->|No, without an LLM call| Refuse[Strict no-source response]
- Guard -->|Yes| Groq[Groq gpt-oss-120b]
+ Guard -->|Yes| Sparse[BM25 over the tenant's chunk text in Chroma]
+ Sparse --> RRF[Reciprocal Rank Fusion of both lists]
+ RRF --> Rerank[Cross-encoder reranking: planned, Phase 3b]
+ Rerank --> Groq[Groq, model from GROQ_MODEL]
  Groq -->|Only says it found nothing| Refuse
  Groq -->|Answers| Cite[Answer + document/page citations]
 ```
 
 ## Storage boundary
 
-PostgreSQL stores application metadata and chunk text. ChromaDB stores vectors.
+PostgreSQL stores application metadata and chunk text. ChromaDB stores vectors and
+the same chunk text, from which each tenant's BM25 index is built in memory.
 Original PDFs are stored in the configured local upload directory. Docker,
 pgvector and OpenAI clients are intentionally not part of this project.
