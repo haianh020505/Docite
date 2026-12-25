@@ -1,9 +1,9 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import { citedPage, type SharedWord } from "@/components/landing/citedPage";
 import { SourcePage } from "@/components/landing/SourcePage";
-import { pageIndex } from "@/components/landing/stage/formations";
+import { FLIGHT_SECONDS, pageIndex } from "@/components/landing/stage/formations";
 import type { Stage } from "@/components/landing/stage/stage";
 import { LANDING_SAMPLES } from "@/content/landingSamples";
 import { AUTH_LINKS, LANDING_COPY } from "@/lib/landingCopy";
@@ -13,6 +13,9 @@ import type { LandingSample } from "@/lib/types";
 const copy = LANDING_COPY.hero;
 /** Between words, but not inside a number: "6 650" is one word. The same as in render_landing_pages.py. */
 const BETWEEN_WORDS = /(?<=\D)\s+|\s+(?=\D)/;
+
+/** Milliseconds after a question is pressed. */
+const LATEST = 3000;
 
 interface AnswerProps {
   sample: LandingSample;
@@ -63,9 +66,8 @@ function tell(answer: HTMLElement, paper: HTMLElement, words: ReadonlyArray<Shar
         { opacity: 0, transform: `translate(${dx}px, ${dy}px) scale(${size})`, ...ink },
         { opacity: 1, transform: `translate(${dx}px, ${dy}px) scale(${size})`, ...ink, offset: 0.1 },
         { opacity: 1, transform: `translate(${dx * 0.93}px, ${dy - 34}px) scale(${size * 1.35})`, ...ink, offset: 0.3, easing: "cubic-bezier(.5, 0, .15, 1)" },
-        { opacity: 1, transform: "none", ...ink, offset: 0.86 },
-        { opacity: 1, transform: "none", color: "#fff", backgroundColor: "rgb(255 226 122 / 0%)" },
-      ], { duration: 1300, delay, fill: "backwards" }),
+        { opacity: 1, transform: "none", ...ink }, // then at once white print: no half tones that nobody can read
+      ], { duration: 1200, delay, fill: "backwards" }),
     ];
   });
 }
@@ -81,15 +83,43 @@ export function HeroSection({ stage }: { stage: Stage | null | undefined }) {
   const flight = `${open}-${replay}`;
   const isLanded = landed === flight;
 
+  // Told when the page has landed and the answer is on screen: on a phone it starts below the first screen.
+  const watchRef = useRef<IntersectionObserver>(undefined);
+  const land = useCallback(() => {
+    watchRef.current?.disconnect();
+    watchRef.current = new IntersectionObserver(([entry], watch) => {
+      if (!entry.isIntersecting) return;
+      watch.disconnect();
+      setLanded(flight);
+    }, { threshold: 0.2 });
+    const answer = answersRef.current?.querySelector(".lp-answer:not([inert])");
+    if (answer) watchRef.current.observe(answer);
+  }, [flight]);
+
+  // A slow connection or machine must not hide the source, however late the stage comes.
+  const startRef = useRef(0);
   useEffect(() => {
+    startRef.current = performance.now();
+    const late = setTimeout(land, LATEST);
+    return () => {
+      clearTimeout(late);
+      watchRef.current?.disconnect();
+    };
+  }, [land]);
+
+  useEffect(() => {
+    if (stage === null) { // once the answer has opened
+      const opened = setTimeout(land, 650);
+      return () => clearTimeout(opened);
+    }
     const paper = paperRef.current?.querySelector<HTMLElement>(".lp-print-page"); // without the quotation under it
-    if (replay) paper?.scrollIntoView({ block: "nearest" });
-    if (paper && source) stage?.fly(pageIndex(source.book), paper, () => setLanded(flight));
+    if (paper && source) stage?.fly(pageIndex(source.book), paper, land, performance.now() - startRef.current > LATEST - FLIGHT_SECONDS * 1000);
     else stage?.findNothing();
-    // A slow connection or machine must not hide the source. Without a stage: once the answer has opened.
-    const late = setTimeout(() => setLanded(flight), stage === null ? 650 : 3000);
-    return () => clearTimeout(late);
-  }, [stage, source, replay, flight]);
+  }, [stage, source, land]);
+
+  useEffect(() => {
+    if (replay) paperRef.current?.querySelector(".lp-print-page")?.scrollIntoView({ block: "nearest" });
+  }, [replay]);
 
   // Layout effect: the words must not be seen in the answer before they leave the page.
   useLayoutEffect(() => {

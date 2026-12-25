@@ -168,6 +168,7 @@ for (const [width, height] of [[1440, 900], [375, 812]]) {
     await page.setViewportSize({ width, height });
     await page.reload();
     const article = hero(page).getByRole("article");
+    await question(page, 0).evaluate((el) => el.scrollIntoView({ block: "start", behavior: "instant" })); // the page waits for its answer to be seen
     await expect(landed(page)).toHaveCount(1);
     expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
     const title = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
@@ -353,6 +354,7 @@ test("no internal words", async ({ page }) => {
 });
 
 test("focus is never under the header", async ({ page }) => {
+  test.slow(); // the test browser draws the pages without a graphics card
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.getByRole("contentinfo").getByRole("link").last().focus();

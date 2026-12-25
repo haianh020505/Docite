@@ -5,6 +5,8 @@ import { LANDING_PAGES } from "../../../content/landingPages.ts";
 export const COUNT = LANDING_PAGES.count;
 /** Per page: x y z, turn (quaternion x y z w), width height bend light, tint mark. */
 export const FLOATS = 13;
+/** How long a page flies from the storm to the hero. */
+export const FLIGHT_SECONDS = 1.6;
 const TAU = Math.PI * 2;
 
 export interface View {

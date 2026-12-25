@@ -1,14 +1,13 @@
 import lawUrl from "@/assets/landing/cited-law.webp";
 import reportUrl from "@/assets/landing/cited-report.webp";
 import pagesUrl from "@/assets/landing/pages.webp";
-import { COUNT, FLOATS, FORMATIONS, multiply, random, rotate, turn, type SceneName, type View } from "@/components/landing/stage/formations";
+import { COUNT, FLIGHT_SECONDS, FLOATS, FORMATIONS, multiply, random, rotate, turn, type SceneName, type View } from "@/components/landing/stage/formations";
 import { LANDING_PAGES } from "@/content/landingPages";
 
 /** Draws the 282 pages behind the landing page. WebGL2 without a library: one quad, drawn 282 times. */
 
 const FIELD = [18, 36, 108].map((value) => value / 255); // --lp-field in landing.css
 const LENS = 1 / Math.tan((32 * Math.PI) / 360);
-const FLIGHT_SECONDS = 1.6;
 const CITED = LANDING_PAGES.documents.flatMap((document) => ("cited" in document ? [document.cited] : []));
 
 const VERTEX = `#version 300 es
@@ -77,8 +76,8 @@ interface Flight {
 export interface Stage {
   /** Reduced motion: there is nothing to pause. */
   readonly still: boolean;
-  /** Send a page to where element is on screen; the page that is out returns. */
-  fly(index: number, element: HTMLElement, onLand: () => void): void;
+  /** Send a page to where element is on screen; the page that is out returns. at once: no time left to fly. */
+  fly(index: number, element: HTMLElement, onLand: () => void, atOnce: boolean): void;
   /** Nothing found: the page that is out returns and all pages show their backs. */
   findNothing(): void;
   /** The organization in front, and whether it asks about another one. */
@@ -378,9 +377,9 @@ export async function createStage(canvas: HTMLCanvasElement, scenes: HTMLElement
 
   return {
     still,
-    fly(index, element, onLand) {
+    fly(index, element, onLand, atOnce) {
       goal.turned = 0;
-      if (still || position > 0.5) {
+      if (still || atOnce || position > 0.5) {
         flights = [{ index, element, progress: 1, returning: false, onLand }];
         onLand();
       } else {
