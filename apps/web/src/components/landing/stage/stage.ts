@@ -1,4 +1,5 @@
-import citedUrl from "@/assets/landing/cited.webp";
+import lawUrl from "@/assets/landing/cited-law.webp";
+import reportUrl from "@/assets/landing/cited-report.webp";
 import pagesUrl from "@/assets/landing/pages.webp";
 import { COUNT, FLOATS, FORMATIONS, multiply, random, rotate, turn, type SceneName, type View } from "@/components/landing/stage/formations";
 import { LANDING_PAGES } from "@/content/landingPages";
@@ -16,7 +17,7 @@ layout(location=1) in vec3 aPlace;
 layout(location=2) in vec4 aTurn;
 layout(location=3) in vec4 aShape; // width, height, bend, light
 layout(location=4) in vec2 aInk;   // tint, mark
-layout(location=5) in vec2 aCell;  // cell in the big image, slot in the cited image or -1
+layout(location=5) in vec2 aCell;  // cell in the big image, which cited page or -1
 uniform vec4 uView;
 uniform vec3 uLens;
 out vec2 vUv; out vec3 vNormal; out float vDepth;
@@ -38,7 +39,7 @@ const FRAGMENT = `#version 300 es
 precision highp float;
 in vec2 vUv; in vec3 vNormal; in float vDepth;
 flat in vec2 vCell; flat in vec3 vInk;
-uniform sampler2D uPages; uniform sampler2D uCited;
+uniform sampler2D uPages; uniform sampler2D uLaw; uniform sampler2D uReport;
 uniform vec2 uGrid; uniform vec3 uField; uniform vec4 uMarks[2]; uniform vec2 uFog;
 out vec4 color;
 const vec3 PAPER = vec3(0.99, 0.985, 0.965);
@@ -47,9 +48,9 @@ void main() {
   vec2 cell = vec2(mod(vCell.x, uGrid.x), floor(vCell.x / uGrid.x));
   float small = texture(uPages, (cell + clamp(vUv, 0.004, 0.996)) / uGrid).r;
   int slot = int(vCell.y);
-  float large = texture(uCited, vec2((float(max(slot, 0)) + clamp(vUv.x, 0.002, 0.998)) * 0.5, vUv.y)).r;
-  float ink = slot < 0 ? small : large;
-  vec3 paper = mix(vec3(0.09, 0.12, 0.27), PAPER, ink);
+  vec3 law = texture(uLaw, vUv).rgb;
+  vec3 report = texture(uReport, vUv).rgb;
+  vec3 paper = slot == 0 ? law : slot == 1 ? report : mix(vec3(0.09, 0.12, 0.27), PAPER, small);
   if (vInk.y > 0.0 && slot >= 0) {
     vec4 mark = uMarks[slot];
     float reach = mix(mark.x, mark.z, vInk.y);
@@ -60,7 +61,9 @@ void main() {
   vec3 normal = normalize(gl_FrontFacing ? vNormal : -vNormal);
   float light = 0.42 + 0.67 * max(dot(normal, normalize(vec3(-0.32, 0.42, 0.85))), 0.0);
   float fog = smoothstep(uFog.x, uFog.y, vDepth) * 0.82;
-  color = vec4(mix(uField, mix(paper * light, uField, fog), vInk.z), 1.0);
+  // Above 1 the page loses light and fog: it lands as the very picture that the hero shows.
+  vec3 seen = mix(mix(paper * light, uField, fog), paper, clamp(vInk.z - 1.0, 0.0, 1.0));
+  color = vec4(mix(uField, seen, min(vInk.z, 1.0)), 1.0);
 }`;
 
 interface Flight {
@@ -144,7 +147,7 @@ export async function createStage(canvas: HTMLCanvasElement, scenes: HTMLElement
   // Without a graphics card every frame would block the page: better no pages than a page that stutters.
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: true, failIfMajorPerformanceCaveat: true });
   if (!gl) return null;
-  const [shaders] = await Promise.all([program(gl), texture(gl, 0, pagesUrl), texture(gl, 1, citedUrl)]);
+  const [shaders] = await Promise.all([program(gl), texture(gl, 0, pagesUrl), texture(gl, 1, lawUrl), texture(gl, 2, reportUrl)]);
   gl.useProgram(shaders);
 
   const vertices = sheet(gl);
@@ -174,7 +177,8 @@ export async function createStage(canvas: HTMLCanvasElement, scenes: HTMLElement
   const uLens = uniform("uLens");
   const uFog = uniform("uFog");
   gl.uniform1i(uniform("uPages"), 0);
-  gl.uniform1i(uniform("uCited"), 1);
+  gl.uniform1i(uniform("uLaw"), 1);
+  gl.uniform1i(uniform("uReport"), 2);
   gl.uniform2f(uniform("uGrid"), LANDING_PAGES.columns, LANDING_PAGES.rows);
   gl.uniform3fv(uniform("uField"), FIELD);
   gl.uniform4fv(uniform("uMarks"), CITED.flatMap(({ place }) => place));
@@ -191,6 +195,7 @@ export async function createStage(canvas: HTMLCanvasElement, scenes: HTMLElement
   let distance = 11;
   let position = 0; // 1.5: halfway from the second to the third scene
   let time = 0;
+  let calm = 1;
   let last = 0;
   let frame = 0;
   let paused = still;
@@ -254,18 +259,16 @@ export async function createStage(canvas: HTMLCanvasElement, scenes: HTMLElement
     const t = easeInOut(flight.progress);
     next.set(rotate(back, x, y, distance - depth));
     next.set(back, 3);
-    const spin = turn(0, (1 - t) * Math.PI * 2 * (flight.returning ? 0 : 1), 0);
     const [width, height] = [element.offsetWidth * unit, element.offsetHeight * unit];
     const sign = here[3] * next[3] + here[4] * next[4] + here[5] * next[5] + here[6] * next[6] < 0 ? -1 : 1;
     for (let at = 0; at < 7; at++) here[at] += (next[at] * (at > 2 ? sign : 1) - here[at]) * t;
     const length = Math.hypot(here[3], here[4], here[5], here[6]);
     for (let at = 3; at < 7; at++) here[at] /= length;
-    here.set(multiply(here.subarray(3, 7), spin), 3);
     here[2] += Math.sin(Math.PI * t) * 0.8;
     here[7] += (width - here[7]) * t;
     here[8] += (height - here[8]) * t;
     here[9] *= 1 - t;
-    here[10] = 1;
+    here[10] = 1 + t;
   }
 
   function draw(now: number) {
@@ -277,7 +280,9 @@ export async function createStage(canvas: HTMLCanvasElement, scenes: HTMLElement
     const target = scenePosition();
     const toward = (value: number, end: number, speed: number) => still ? end : value + (end - value) * (1 - Math.exp(-seconds * speed));
     position = still ? Math.round(target) : toward(position, target, 7);
-    if (!paused) time += seconds * (1 + view.gust * 9);
+    // The storm holds its breath while a page is being read.
+    calm = toward(calm, flights.some((flight) => !flight.returning) ? 0.25 : 1, 1.5);
+    if (!paused) time += seconds * (calm + view.gust * 9);
     view.gust = toward(view.gust, 0, 1.5);
     view.turned = toward(view.turned, goal.turned, 2.6);
     view.asking = toward(view.asking, goal.asking, 4);

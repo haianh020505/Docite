@@ -19,6 +19,7 @@ export const LANDING_COPY = {
     // The middle part gets the marker. Non-breaking spaces: these words must not be split over two lines.
     title: ["Hỏi tài liệu của tổ\u00a0chức, ", "mở\u00a0đúng\u00a0đoạn", " làm\u00a0căn\u00a0cứ."],
     lead: "Tải PDF lên và hỏi bằng tiếng Việt. Mỗi con số trong câu trả lời mở ra đoạn văn Docite đã dựa vào, để bạn tự kiểm tra.",
+    legend: "Chữ in có trong nguồn, chữ nhạt do AI viết thêm.",
     origin: "Câu hỏi, câu trả lời và đoạn văn lấy từ một lần chạy thật của Docite trên 282 trang tài liệu công khai. Đó cũng là những trang giấy bạn đang thấy.",
   },
   steps: {

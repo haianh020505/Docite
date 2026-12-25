@@ -7,6 +7,7 @@ const REFUSAL = "Tôi không tìm thấy thông tin này trong tài liệu của
 
 const hero = (page: Page) => page.locator(".lp-hero");
 const question = (page: Page, index: number) => hero(page).locator("button[aria-expanded]").nth(index);
+const landed = (page: Page) => hero(page).locator(".lp-page.is-landed");
 const openQuestions = (page: Page) => hero(page).locator('button[aria-expanded="true"]');
 const sourceNumber = (page: Page) => hero(page).locator(".lp-answer:not([inert])").getByRole("button", { name: /^Nguồn 1/ });
 
@@ -24,6 +25,33 @@ test("sample question opens its page", async ({ page }) => {
   await question(page, 1).click();
   await expect(page.getByRole("article", { name: BEDS })).toContainText("6.650");
   await expect(openQuestions(page)).toHaveText("Năm 2025 toàn tỉnh có bao nhiêu giường bệnh?");
+});
+
+test("the words of the answer come from the page", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => { // every word waits at its start
+    const real = Element.prototype.animate;
+    Element.prototype.animate = function (...options) {
+      const animation = real.apply(this, options);
+      animation.pause();
+      return animation;
+    };
+  });
+  await page.reload();
+  await question(page, 1).click();
+  const answer = hero(page).locator(".lp-answer:not([inert]) .lp-answer__text");
+  await expect(answer).toHaveText("Năm 2025, toàn tỉnh có tổng cộng 6 650 giường bệnh1.");
+  await expect(answer.locator(".lp-word")).toHaveText(["Năm", "2025,", "6 650", "giường", "bệnh"]);
+  await expect(landed(page)).toHaveCount(1);
+  // One of them starts on the page, right of the text, and ends in its line.
+  const word = answer.locator(".lp-word", { hasText: "6 650" });
+  const paper = (await hero(page).locator(".lp-print-page").boundingBox())!;
+  const start = await word.evaluate((el) => { return el.getBoundingClientRect().x; });
+  expect(start).toBeGreaterThan(paper.x);
+  await page.evaluate(() => document.getAnimations().forEach((one) => { if (one.timeline instanceof DocumentTimeline) one.finish(); }));
+  expect((await word.boundingBox())!.x).toBeLessThan(paper.x);
+  await word.hover();
+  await expect(hero(page).locator(".lp-print-page__mark.is-active")).toHaveCount(1);
 });
 
 test("not found shows no page", async ({ page }) => {
@@ -60,8 +88,8 @@ test("closed answers take no focus", async ({ page }) => {
 test("the number brings the page into view", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await question(page, 1).click();
-  const article = page.getByRole("article", { name: BEDS });
-  await question(page, 0).evaluate((el) => scrollBy({ top: el.getBoundingClientRect().top - 100, behavior: "instant" }));
+  const article = page.getByRole("article", { name: BEDS }).locator(".lp-print-page");
+  await sourceNumber(page).evaluate((el) => scrollBy({ top: el.getBoundingClientRect().top - 700, behavior: "instant" }));
   await expect(article).not.toBeInViewport({ ratio: 0.9 });
   await sourceNumber(page).click();
   await expect(article).toBeInViewport({ ratio: 0.9 });
@@ -81,8 +109,6 @@ test("page is readable on a phone", async ({ page }) => {
     expect(await sidewaysScroll(page)).toBeLessThanOrEqual(0);
   }
 });
-
-const landed = (page: Page) => hero(page).locator(".lp-page.is-landed");
 
 /** The test browser has no graphics card, and the page would then leave the pages out. */
 async function withPages(page: Page) {
@@ -133,7 +159,7 @@ test("motion can be stopped", async ({ page }) => {
     const before = await picture(page);
     await page.waitForTimeout(400);
     return before.equals(await picture(page));
-  }).toBe(true);
+  }, { timeout: 20_000 }).toBe(true);
 });
 
 for (const [width, height] of [[1440, 900], [375, 812]]) {

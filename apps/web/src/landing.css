@@ -356,12 +356,19 @@ html:has(.lp) {
 }
 
 .lp-hero::before {
+  width: calc(max(32px, 50vw - 640px) + 596px); /* ends where the cited page may begin, or the page would change colour on landing */
   height: 100vh;
+  background: linear-gradient(90deg, var(--lp-field) 80%, rgb(18 36 108 / 0%));
   min-height: 860px;
 }
 
 .lp-hero h1 {
   max-width: 7.4em;
+}
+
+.lp-hero__copy {
+  position: relative;
+  z-index: 1; /* the words fly in front of the page */
 }
 
 /* The headline gets the marker that the page is about. */
@@ -455,8 +462,40 @@ html:has(.lp) {
   overflow: hidden;
 }
 
+.is-told .lp-answer:not([inert]) > div {
+  overflow: visible; /* the words come from outside */
+}
+
 .lp-answer p {
   padding-bottom: 6px;
+}
+
+.lp-answer__text {
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+
+/* The face of the print stays with the words that were printed. */
+.lp-word {
+  position: relative;
+  z-index: 3;
+  display: inline-block;
+  border-radius: 2px;
+  font-family: var(--lp-print);
+  font-size: 1.15em;
+  line-height: 1.3;
+}
+
+.lp-word:hover {
+  color: var(--lp-mark);
+}
+
+.lp-questions:not(.is-told) .lp-word {
+  opacity: 0;
+}
+
+.lp-word--ai {
+  color: var(--lp-pale);
 }
 
 .lp-answer .lp-answer__source {
@@ -470,10 +509,6 @@ html:has(.lp) {
   color: var(--lp-pale);
   font-size: .875rem;
   line-height: 1.5;
-}
-
-.lp-keep {
-  white-space: nowrap;
 }
 
 /* The number that links an answer to its passage: the colour of the marker. */
@@ -513,143 +548,75 @@ html:has(.lp) {
   align-self: start;
 }
 
-/* The cited page: hidden until its picture has flown here. */
+/* The cited page: the same picture that the stage has just brought here, so nothing changes when it appears. */
 .lp-page {
-  display: flex;
-  width: min(452px, 100%);
-  min-height: 600px;
+  width: min(100%, 560px, calc((100svh - 136px) * .707));
+  min-width: min(100%, 440px);
   margin: 0 auto;
-  scroll-margin: 88px 0 16px;
-  border-radius: 2px;
-  padding: 36px 42px 20px 60px;
-  background: #fff;
-  box-shadow: 0 50px 80px -30px rgb(4 9 34 / 80%), 0 14px 30px -12px rgb(4 9 34 / 50%);
   opacity: 0;
+}
+
+.lp-page--report {
+  width: min(100%, 680px);
 }
 
 .lp-page.is-landed {
   opacity: 1;
-  transition: opacity .16s;
 }
 
-/* Paper: set like a printed Vietnamese legal document. */
-.lp-paper {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-width: 0;
-  color: #1b2130;
-  font-family: var(--lp-print);
-  font-size: .9375rem;
-  line-height: 1.5;
-}
-
-.lp-paper__heading {
-  margin-bottom: 14px;
-  font-size: .875rem;
-  text-align: center;
-}
-
-.lp-passage {
+.lp-print-page {
   position: relative;
-  margin-bottom: 14px;
-  color: #5d6577;
+  scroll-margin: 88px 0 16px;
+  overflow: hidden;
 }
 
-.lp-passage.is-cited {
-  color: inherit;
-}
-
-.lp-passage p + p {
-  margin-top: 4px;
-}
-
-.lp-passage .lp-passage__title {
-  margin-bottom: 5px;
-  font-weight: 700;
-  line-height: 1.45;
-}
-
-.lp-passage__number {
-  position: absolute;
-  top: 0;
-  left: -35px;
-  display: grid;
-  width: 24px;
-  height: 24px;
-  place-items: center;
-  border-radius: 99px;
-  color: var(--lp-ink);
-  background: var(--lp-mark);
-  font-family: "Be Vietnam Pro", system-ui, sans-serif;
-  font-size: .875rem;
-  font-weight: 700;
-  line-height: 1;
-}
-
-/* The pen: marked from the start, so without animation nothing is missing. */
-.lp-paper mark {
-  color: inherit;
-  background: linear-gradient(var(--lp-mark), var(--lp-mark)) no-repeat 0 60% / 100% 84%;
-}
-
-.lp-paper table {
+.lp-print-page img {
+  display: block;
   width: 100%;
-  margin-top: 6px;
-  border-collapse: collapse;
-  font-size: .875rem;
-  line-height: 1.35;
+  height: 100%;
 }
 
-.lp-paper :is(th, td) {
-  border: 1px solid #9aa3b5;
-  padding: 5px 7px;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
+/* Everything but the passage goes dark. */
+.lp-print-page__light {
+  position: absolute;
+  box-shadow: 0 0 0 1600px rgb(18 36 108 / 72%);
+  transition: box-shadow .5s;
 }
 
-.lp-paper th {
-  font-weight: 700;
-  text-align: center;
+.lp-page:not(.is-landed) .lp-print-page__light {
+  box-shadow: 0 0 0 1600px rgb(18 36 108 / 0%);
 }
 
-.lp-paper :is(th, td):first-child {
-  text-align: left;
+.lp-print-page__mark {
+  position: absolute;
+  background: var(--lp-mark);
+  mix-blend-mode: multiply;
+  transform-origin: left;
+  transition: background .15s;
 }
 
-.lp-passage.is-cited td {
-  background: linear-gradient(var(--lp-mark), var(--lp-mark)) no-repeat 0 0 / 100% 100%;
+.lp-print-page__mark.is-active {
+  background: #ffb52e;
 }
 
-/* It waits, unmarked, until the page has landed. */
-.lp-page:not(.is-landed) :is(mark, td) {
-  background-size: 0% 84%;
+.lp-excerpt {
+  margin: 0;
 }
 
-.is-landed .lp-paper mark {
-  animation: lp-pen .5s cubic-bezier(.3, 0, .3, 1) calc(var(--i) * .17s + .15s) backwards;
-}
-
-.is-landed .lp-passage.is-cited td {
-  animation: lp-pen .45s ease-out calc(var(--i) * .07s + .15s) backwards;
+@media (min-width: 1101px) {
+  .lp-excerpt {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 @keyframes lp-pen {
   from {
     background-size: 0% 84%;
   }
-}
-
-.lp-paper__note,
-.lp-paper__folio {
-  color: #5d6577;
-  font-size: .875rem;
-}
-
-.lp-paper__folio {
-  margin-top: auto;
-  padding-top: 10px;
-  text-align: center;
 }
 
 /* Scenes: the text on the left, the pages behind it on the right. */
@@ -1120,7 +1087,32 @@ html:has(.lp) {
 
   .lp-hero__paper {
     position: static;
-    margin-top: 48svh;
+    padding-top: 24px;
+  }
+
+  /* The page is too small to read here: its passage follows as a quotation. */
+  .lp-excerpt {
+    margin-top: 20px;
+    border-top: 1.5px solid var(--lp-line);
+    padding-top: 16px;
+    white-space: pre-line;
+  }
+
+  .lp-excerpt table {
+    width: 100%;
+    margin-top: 8px;
+    font-size: .875rem;
+  }
+
+  .lp-excerpt :is(th, td) {
+    border-bottom: 1px solid var(--lp-line);
+    padding: 6px 4px;
+    text-align: right;
+    vertical-align: top;
+  }
+
+  .lp-excerpt :is(th, td):first-child {
+    text-align: left;
   }
 
   .lp-scene {
@@ -1162,11 +1154,6 @@ html:has(.lp) {
 
   :is(.lp-hero, .lp-closing) .lp-btn {
     flex: 1 1 100%;
-  }
-
-  .lp-page {
-    min-height: 0;
-    padding: 26px 18px 14px 46px;
   }
 
   .lp-piece {
