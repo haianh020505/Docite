@@ -50,7 +50,7 @@ export default function AuthPage() {
   const [recoveryNotice, setRecoveryNotice] = useState<string | null>(state?.message ?? null);
   // After a sign-out that failed, the old session must not come back by itself.
   // Decided once, on arrival: signing in here must not count as already signed in.
-  const [skippable] = useState(() => !searchParams.get("tab") && !searchParams.get("recovery") && (!state?.signedOut || getSession() !== null));
+  const [skippable] = useState(() => searchParams.get("tab") !== "invite" && !searchParams.get("recovery") && (!state?.signedOut || getSession() !== null));
   // Nothing can be sent until the old session is known to be gone, or it could replace the new one.
   const [restoring, setRestoring] = useState(skippable);
 

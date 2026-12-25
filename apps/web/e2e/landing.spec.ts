@@ -380,3 +380,18 @@ test("one question is open at a time", async ({ page }) => {
   await expect(faq.getByText("Bạn xem mã nguồn và liên hệ qua GitHub.")).toBeVisible();
   await expect(faq.getByText("Mọi thành viên của tổ chức đều đọc được nội dung")).toBeHidden();
 });
+
+test("unknown address says so", async ({ page }) => {
+  await page.goto("/khong-co");
+  await expect(page.getByRole("heading", { level: 1, name: "Không có trang này." })).toBeVisible();
+  await expect(page.getByText("Địa chỉ có thể đã đổi hoặc gõ nhầm.")).toBeVisible();
+  await expect(page).toHaveURL("/khong-co");
+  await page.getByRole("link", { name: "Về trang chủ" }).click();
+  await expect(page).toHaveURL("/");
+});
+
+test("a shared link says what Docite is", async ({ page }) => {
+  await expect(page).toHaveTitle("Docite: hỏi tài liệu của tổ chức, mở đúng đoạn làm căn cứ");
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", await page.title());
+  await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", (await page.locator('meta[name="description"]').getAttribute("content"))!);
+});
