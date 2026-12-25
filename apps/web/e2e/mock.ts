@@ -51,6 +51,13 @@ export function member(overrides: Record<string, unknown> = {}) {
   return { ...ACCOUNT.user, is_active: true, created_at: "2026-12-24T03:00:00Z", ...overrides };
 }
 
+/** A reply that waits for release(). */
+export function held(reply: Reply) {
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => { release = resolve; });
+  return { handler: async () => { await gate; return reply; }, release };
+}
+
 const DEFAULTS: Record<string, Handler> = {
   "POST /v1/auth/refresh": { json: { access_token: "token" } },
   "GET /v1/auth/me": { json: ACCOUNT },

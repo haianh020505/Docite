@@ -3533,6 +3533,14 @@ label {
   letter-spacing: -0.01em;
 }
 
+/* The sidebar already names the organization, and here the name runs under the account button. */
+@media (max-width: 1023.98px) {
+  .docite-app__header-divider,
+  .docite-app__header-tenant-badge {
+    display: none !important;
+  }
+}
+
 .docite-app__header-divider {
   color: var(--primitive-slate-300);
   font-weight: 300;
@@ -4407,9 +4415,14 @@ label {
 
 .docite-chat__history {
   display: flex;
-  min-height: 560px;
   flex-direction: column;
   padding: 14px;
+}
+
+@media (min-width: 1024px) {
+  .docite-chat__history {
+    min-height: 560px;
+  }
 }
 
 .docite-chat__history-head {
@@ -4634,6 +4647,7 @@ label {
 
 .docite-chat__bubble p {
   margin: 0;
+  white-space: pre-line;
 }
 
 .docite-chat__citation {
@@ -4647,7 +4661,7 @@ label {
   align-items: center;
   gap: 7px;
   margin-top: 10px;
-  color: var(--docite-danger);
+  color: var(--docite-ink-muted);
   font-size: 0.75rem;
   font-weight: 700;
 }
@@ -5463,11 +5477,6 @@ label {
   .docite-page__header {
     align-items: flex-start;
     flex-direction: column;
-  }
-
-  .docite-chat__history,
-  .docite-chat__window {
-    min-height: auto;
   }
 
   .docite-chat__window {

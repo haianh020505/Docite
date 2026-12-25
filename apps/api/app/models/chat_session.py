@@ -16,6 +16,8 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
 
+DEFAULT_TITLE = "Cuộc trò chuyện mới"
+
 
 class ChatSession(Base):
     __tablename__ = "chat_sessions"
@@ -39,8 +41,8 @@ class ChatSession(Base):
     title: Mapped[str] = mapped_column(
         String(200),
         nullable=False,
-        default="Cuộc trò chuyện mới",
-        server_default="Cuộc trò chuyện mới",
+        default=DEFAULT_TITLE,
+        server_default=DEFAULT_TITLE,
     )
     title_manually_set: Mapped[bool] = mapped_column(
         nullable=False,

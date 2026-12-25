@@ -106,15 +106,16 @@ function chatMessage(value: {
   role: "user" | "assistant";
   content: string;
   sources?: ApiCitation[];
-  has_source?: boolean;
   citations?: ApiCitation[];
 }): ChatMessage {
+  const citations = (value.citations ?? value.sources ?? []).map(citation);
   return {
     id: value.id,
     role: value.role,
     content: value.content,
-    citations: (value.citations ?? value.sources ?? []).map(citation),
-    noSource: value.has_source === false,
+    citations,
+    // An empty list and has_source: false always go together in the API; saved messages have only the list.
+    noSource: value.role === "assistant" && citations.length === 0,
   };
 }
 

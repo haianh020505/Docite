@@ -127,8 +127,11 @@ Defaults: 20 documents per tenant, 20 MB per file, 200 MB total.
 Every chat endpoint returns only the current user's sessions. Another user's
 session returns 404, even in the same tenant.
 
-- `GET /v1/chat/sessions`: list the current user's sessions.
-- `POST /v1/chat/sessions`: create a session. Returns 201.
+- `GET /v1/chat/sessions`: list the current user's sessions, most recently updated
+  first (a question or a rename).
+- `POST /v1/chat/sessions`: create a session, titled `Cuộc trò chuyện mới`.
+  Returns 201. Its first question (up to 200 characters) becomes the title. Later
+  questions do not change it, and a renamed session keeps its name.
 - `PATCH /v1/chat/sessions/{session_id}`: body `{title}`; trims and validates a
   non-empty title up to 200 characters, marks it manually renamed, and returns
   the updated session. A session owned by another user returns 404.
