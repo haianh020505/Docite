@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { Bot, Check, Copy, User } from "lucide-react";
 import CitationChip from "@/components/CitationChip";
 import CitationPreview from "@/components/chat/CitationPreview";
-import { copyText, splitAnswer } from "@/lib/reader";
+import { NO_SOURCE_HINT, copyText, splitAnswer } from "@/lib/reader";
 import type { ChatMessage, Citation } from "@/lib/types";
 
 interface MessageBubbleProps {
@@ -110,7 +110,7 @@ export default function MessageBubble({ message, citationOpen, onCitationClick }
         )}
         {message.noSource && (
           <div className="docite-chat__no-source">
-            <span>Không có nguồn nào phù hợp. Hãy thử hỏi cụ thể hơn hoặc kiểm tra kho tài liệu.</span>
+            <span>{NO_SOURCE_HINT}</span>
           </div>
         )}
         {message.role === "assistant" && (

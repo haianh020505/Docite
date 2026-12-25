@@ -4,6 +4,9 @@ export type TextBlock =
   | { kind: "text"; text: string }
   | { kind: "table"; header: string[] | null; rows: string[][] };
 
+/** Shown under an answer that has no source. */
+export const NO_SOURCE_HINT = "Không có nguồn nào phù hợp. Hãy thử hỏi cụ thể hơn hoặc kiểm tra kho tài liệu.";
+
 const MARKER = /\[\[(\d+)\]\]/g;
 
 /** Text pieces and the source numbers written between them as [[n]]. */

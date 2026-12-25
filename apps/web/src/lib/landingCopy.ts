@@ -1,5 +1,17 @@
+/** The three ways in, with the same names on the whole page. */
+export const AUTH_LINKS = {
+  register: { label: "Tạo tổ chức", href: "/auth?tab=register" },
+  invite: { label: "Gia nhập bằng mã mời", href: "/auth?tab=invite" },
+  login: { label: "Đăng nhập", href: "/auth" },
+} as const;
+
 export const LANDING_COPY = {
-  heroCta: "Bắt đầu với Docite →",
+  hero: {
+    // Non-breaking spaces: these words must not be split over two lines.
+    title: "Hỏi tài liệu của tổ\u00a0chức, mở đúng\u00a0đoạn làm\u00a0căn\u00a0cứ.",
+    lead: "Tải PDF lên và hỏi bằng tiếng Việt. Mỗi con số trong câu trả lời mở ra đoạn văn Docite đã dựa vào, để bạn tự kiểm tra.",
+    origin: "Câu hỏi, câu trả lời và đoạn văn lấy từ một lần chạy thật của Docite trên tài liệu công khai.",
+  },
   headerTrialCta: "Dùng thử miễn phí",
   howItWorks: {
     badge: "Khởi chạy nhanh chóng",
@@ -91,28 +103,5 @@ export const LANDING_COPY = {
         href: "/auth?tab=invite",
       },
     ],
-  },
-  heroShowcase: {
-    steps: ["Tải tài liệu", "Tạo đoạn chat mới", "Đặt câu hỏi", "Trả lời & Trích dẫn"],
-    organizationSpace: "Kho của tổ chức",
-    assistant: "Trợ lý hỏi đáp",
-    relatedSources: "Nguồn liên quan",
-    uploadPrompt: "Kéo thả tài liệu vào đây",
-    uploadHint: "hoặc chọn tệp PDF · Tối đa 20 MB / tệp",
-    emptyChat: "Chưa chọn phiên trò chuyện",
-    emptyChatHint: "Bấm nút “Cuộc trò chuyện mới” để bắt đầu đặt câu hỏi.",
-    composerPlaceholder: "Đặt câu hỏi về tài liệu của tổ chức…",
-    fileName: "Quy-che-nhan-su.pdf",
-    fileSize: "2.4 MB",
-    ready: "Sẵn sàng",
-    quotaBefore: "6/20 tài liệu · 61.6 MB / 200 MB",
-    quotaAfter: "7/20 tài liệu · 64 MB / 200 MB",
-    question: "Thời gian thử việc tối đa là bao lâu?",
-    answer: "Theo Quy chế Nhân sự hiện hành, thời gian thử việc tối đa là 60 ngày đối với vị trí cần trình độ từ cao đẳng trở lên và 30 ngày đối với vị trí cần trình độ trung cấp.",
-    citationSection: "Điều 8.2 - Thời gian thử việc",
-    citationExcerpt: "Điều 8.2 - Thời gian thử việc (nội dung minh họa cho luồng demo).",
-    emptySources: "Chưa có nguồn liên quan",
-    emptySourcesHint: "Nguồn sẽ xuất hiện sau khi có câu trả lời.",
-    sourceMeta: "Trang 12 · Điều 8.2",
   },
 } as const;

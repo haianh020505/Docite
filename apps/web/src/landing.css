@@ -1,0 +1,586 @@
+/* Landing page. Every class starts with lp-. Colours, geometry and timing follow
+   docs/superpowers/specs/2026-12-25-landing-prototype/. */
+.lp {
+  --lp-cobalt: var(--color-brand-primary);
+  --lp-cobalt-deep: #172c6b;
+  --lp-ink: #14204a;
+  --lp-ink-2: #46527a;
+  --lp-field: #e8eefa;
+  --lp-rule: #b9c8e8;
+  --lp-mark: #ffe27a;
+  --lp-ease: cubic-bezier(.16, 1, .3, 1);
+  --lp-print: "Times New Roman", Tinos, serif;
+  color: var(--lp-ink);
+  font-family: "Be Vietnam Pro", system-ui, sans-serif;
+  line-height: 1.6;
+}
+
+.lp h1 {
+  max-width: 13.2em;
+  font-size: clamp(2.2rem, 3.9vw, 3.35rem);
+  font-weight: 700;
+  letter-spacing: -.032em;
+  line-height: 1.16;
+  text-wrap: balance;
+}
+
+.lp-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border: 1.5px solid transparent;
+  border-radius: 10px;
+  padding: 0 22px;
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+  transition: background .2s, border-color .2s;
+}
+
+.lp-btn--solid {
+  color: #fff;
+  background: var(--lp-cobalt);
+}
+
+.lp-btn--solid:hover {
+  background: var(--lp-cobalt-deep);
+}
+
+.lp-btn--line {
+  border-color: #9db0da;
+  color: var(--lp-cobalt);
+}
+
+.lp-btn--line:hover {
+  border-color: var(--lp-cobalt);
+}
+
+.lp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* Hero: the copy on the left, the pile behind it on the right. clip, not hidden: scrollIntoView would scroll a hidden box. */
+.lp-hero {
+  position: relative;
+  min-height: 828px;
+  overflow: clip;
+  background: linear-gradient(#f4f7fd, var(--lp-field) 42%);
+}
+
+.lp-hero__copy {
+  position: relative;
+  z-index: 2;
+  width: min(1240px, 100% - 48px);
+  margin: 0 auto;
+  padding: 62px 0 48px;
+  pointer-events: none; /* its empty right half must not cover the page */
+}
+
+.lp-hero__copy > * {
+  pointer-events: auto;
+}
+
+.lp-lead {
+  max-width: 33em;
+  margin: 20px 0 26px;
+  color: var(--lp-ink-2);
+  font-size: 1.09375rem;
+}
+
+.lp-questions {
+  max-width: 508px;
+  margin: 36px 0 0;
+  border-bottom: 1.5px solid var(--lp-rule);
+  padding: 0;
+  list-style: none;
+}
+
+.lp-questions > li {
+  border-top: 1.5px solid var(--lp-rule);
+}
+
+.lp-question {
+  display: grid;
+  grid-template-columns: 1fr 20px;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 50px;
+  padding: 11px 0;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: left;
+  cursor: pointer;
+}
+
+.lp-question svg {
+  color: #7f92c2;
+  transition: transform .4s var(--lp-ease), color .2s;
+}
+
+.lp-question:hover svg {
+  color: var(--lp-cobalt);
+  transform: translateX(3px);
+}
+
+.lp-question[aria-expanded="true"],
+.lp-question[aria-expanded="true"] svg {
+  color: var(--lp-cobalt);
+}
+
+.lp-question[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+.lp-answer {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows .55s var(--lp-ease);
+}
+
+.lp-answer[inert] {
+  grid-template-rows: 0fr;
+}
+
+.lp-answer > div {
+  overflow: hidden;
+}
+
+.lp-answer p {
+  padding-bottom: 6px;
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.lp-answer .lp-answer__source {
+  padding-bottom: 16px;
+  color: var(--lp-ink-2);
+  font-size: .875rem;
+}
+
+.lp-origin {
+  max-width: 508px;
+  margin-top: 12px;
+  color: var(--lp-ink-2);
+  font-size: .875rem;
+  line-height: 1.5;
+}
+
+.lp-keep {
+  white-space: nowrap;
+}
+
+/* The number that links an answer to its passage. */
+.lp-number {
+  position: relative;
+  display: inline-grid;
+  min-width: 24px;
+  height: 24px;
+  margin: 0 2px 0 5px;
+  place-items: center;
+  border-radius: 99px;
+  padding: 0 6px;
+  color: #fff;
+  background: var(--lp-cobalt);
+  font-size: .875rem;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: 1px;
+  cursor: pointer;
+  transition: transform .25s var(--lp-ease), background .2s;
+}
+
+.lp-number::after { /* a 44px target for a finger */
+  position: absolute;
+  inset: -10px;
+  content: "";
+}
+
+.lp-number:hover {
+  background: var(--primitive-teal-700);
+  transform: scale(1.12);
+}
+
+/* The pile, in 3D. */
+.lp-scene {
+  position: absolute;
+  inset: 0;
+  perspective: 1900px;
+  perspective-origin: 68% 34%;
+}
+
+.lp-world {
+  position: absolute;
+  top: 492px;
+  left: calc(50% + 268px);
+  transform: rotateX(var(--lp-rx, 0deg)) rotateY(var(--lp-ry, 0deg));
+  transform-style: preserve-3d;
+  transition: transform .5s ease-out;
+}
+
+.lp-world > * {
+  position: absolute;
+  transform-style: preserve-3d;
+}
+
+.lp-floor {
+  top: -250px;
+  left: -330px;
+  width: 700px;
+  height: 560px;
+  background: radial-gradient(closest-side, rgb(23 44 107 / 34%), rgb(23 44 107 / 12%) 58%, transparent 76%);
+  filter: blur(10px);
+  transform: translate3d(0, 120px, 0) rotateX(58deg) rotateZ(-34deg);
+}
+
+.lp-book {
+  --w: 316px;
+  --h: 432px;
+  --d: 40px;
+  width: var(--w);
+  height: var(--h);
+  margin: calc(var(--h) / -2) 0 0 calc(var(--w) / -2);
+  transform: translate3d(var(--x), var(--y), 0) rotateX(58deg) rotateZ(var(--rz)) translateZ(var(--z));
+}
+
+.lp-book--law {
+  --c: #1e3a8a;
+  --c-dark: #14296a;
+  --x: 40px;
+  --y: 120px;
+  --z: 84px;
+  --rz: -38deg;
+}
+
+.lp-book--report {
+  --c: #0d9488;
+  --c-dark: #0a6f67;
+  --x: 26px;
+  --y: 126px;
+  --z: 42px;
+  --rz: -29deg;
+}
+
+.lp-book--procedure {
+  --c: #5e75b8;
+  --c-dark: #465c9c;
+  --x: 48px;
+  --y: 122px;
+  --z: 0px;
+  --rz: -44deg;
+}
+
+.lp-book > * {
+  position: absolute;
+  display: block;
+}
+
+.lp-book > .lp-book__cover {
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  border-radius: 3px;
+  padding: 36px 30px 30px 44px;
+  color: #fff;
+  background:
+    linear-gradient(90deg, rgb(255 255 255 / 0%) 11px, rgb(10 20 60 / 26%) 12px, rgb(255 255 255 / 10%) 15px, rgb(255 255 255 / 0%) 26px),
+    linear-gradient(140deg, rgb(255 255 255 / 17%), rgb(255 255 255 / 0%) 46%, rgb(8 16 50 / 16%)),
+    var(--c);
+  transform: translateZ(var(--d));
+}
+
+.lp-book__cover b {
+  font-size: 1.6875rem;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1.22;
+}
+
+.lp-book__cover small {
+  margin-top: 10px;
+  font-size: .875rem;
+  font-weight: 500;
+  line-height: 1.4;
+  opacity: .86;
+}
+
+.lp-book__front {
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: var(--d);
+  background: repeating-linear-gradient(#fff 0 1.5px, #d3dcec 1.5px 2.6px);
+  box-shadow: inset 0 3px 0 var(--c), inset 0 -3px 0 var(--c);
+  transform: rotateX(-90deg);
+  transform-origin: bottom;
+}
+
+.lp-book__right {
+  top: 0;
+  right: 0;
+  width: var(--d);
+  height: 100%;
+  background: repeating-linear-gradient(90deg, #f3f6fc 0 1.5px, #c2cde2 1.5px 2.6px);
+  box-shadow: inset 3px 0 0 var(--c), inset -3px 0 0 var(--c);
+  transform: rotateY(90deg);
+  transform-origin: right;
+}
+
+.lp-book__left {
+  top: 0;
+  left: 0;
+  width: var(--d);
+  height: 100%;
+  background: var(--c-dark);
+  transform: rotateY(-90deg);
+  transform-origin: left;
+}
+
+.lp-world > .lp-page,
+.lp-world > .lp-sheet {
+  width: 452px;
+  margin: -300px 0 0 -226px;
+  border-radius: 3px;
+  background: #fff;
+  transform-style: flat; /* its number and text share one plane */
+}
+
+.lp-sheet {
+  height: 600px;
+  opacity: 0;
+}
+
+/* The resting place is POSE in DocumentPile.tsx: change both. */
+.lp-page {
+  display: flex;
+  min-height: 600px;
+  scroll-margin: 88px 0 16px;
+  padding: 40px 42px 20px 60px;
+  box-shadow: 0 40px 60px -26px rgb(14 26 74 / 44%), 0 10px 22px -10px rgb(14 26 74 / 26%);
+  transform: translate3d(92px, -136px, 470px) rotateX(2deg) rotateY(-11deg) rotateZ(1.4deg) translate3d(0px, 0px, 0px) scale(.8);
+}
+
+/* Paper: set like a printed Vietnamese legal document. */
+.lp-paper {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  color: #1b2130;
+  font-family: var(--lp-print);
+  font-size: .96875rem;
+  line-height: 1.5;
+}
+
+.lp-paper__heading {
+  margin-bottom: 14px;
+  font-size: .875rem;
+  text-align: center;
+}
+
+.lp-passage {
+  position: relative;
+  margin-bottom: 14px;
+  color: #5d6577;
+}
+
+.lp-passage.is-cited {
+  color: inherit;
+}
+
+.lp-passage p + p {
+  margin-top: 4px;
+}
+
+.lp-passage .lp-passage__title {
+  margin-bottom: 5px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.lp-passage__number {
+  position: absolute;
+  top: 0;
+  left: -35px;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+  border-radius: 99px;
+  color: #fff;
+  background: var(--lp-cobalt);
+  font-family: "Be Vietnam Pro", system-ui, sans-serif;
+  font-size: .875rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* The pen: marked from the start, so without animation nothing is missing. It waits for the page to land. */
+.lp-paper mark {
+  color: inherit;
+  background: linear-gradient(var(--lp-mark), var(--lp-mark)) no-repeat 0 60% / 100% 84%;
+  animation: lp-pen .5s cubic-bezier(.3, 0, .3, 1) calc(var(--i) * .17s + 1.05s) backwards;
+}
+
+.lp-paper table {
+  width: 100%;
+  margin-top: 6px;
+  border-collapse: collapse;
+  font-size: .875rem;
+  line-height: 1.35;
+}
+
+.lp-paper :is(th, td) {
+  border: 1px solid #9aa3b5;
+  padding: 5px 7px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.lp-paper th {
+  font-weight: 700;
+  text-align: center;
+}
+
+.lp-paper :is(th, td):first-child {
+  text-align: left;
+}
+
+.lp-passage.is-cited td {
+  background: linear-gradient(var(--lp-mark), var(--lp-mark)) no-repeat 0 0 / 100% 100%;
+  animation: lp-pen .45s ease-out calc(var(--i) * .07s + 1.05s) backwards;
+}
+
+@keyframes lp-pen {
+  from {
+    background-size: 0% 84%;
+  }
+}
+
+.lp-paper__note,
+.lp-paper__folio {
+  color: #5d6577;
+  font-size: .875rem;
+}
+
+.lp-paper__folio {
+  margin-top: auto;
+  padding-top: 10px;
+  text-align: center;
+}
+
+/* Small laptops: a smaller pile, so that the page is whole beside the questions. */
+@media (max-width: 1340px) {
+  .lp-world {
+    left: calc(50% + 225px);
+    scale: .9;
+  }
+}
+
+@media (max-width: 1180px) {
+  .lp-hero .lp-lead {
+    max-width: 508px;
+  }
+
+  .lp-world {
+    left: calc(50% + 160px);
+    scale: .82;
+  }
+}
+
+/* Below this width the pile goes under the text. */
+@media (max-width: 960px) {
+  .lp-hero {
+    min-height: 0;
+    padding-bottom: 40px;
+  }
+
+  .lp-hero__copy {
+    padding-bottom: 0;
+  }
+
+  .lp-scene {
+    position: relative;
+    height: 800px;
+    margin-top: 10px;
+    perspective-origin: 50% 40%;
+  }
+
+  .lp-world {
+    top: 470px;
+    left: calc(50% - 60px);
+    scale: 1;
+  }
+
+  .lp-hero .lp-lead {
+    max-width: 33em;
+  }
+}
+
+/* Phones: the page lies flat and as wide as the screen, so its text keeps its size. The pile shows below it. */
+@media (max-width: 640px) {
+  .lp-hero__copy {
+    width: calc(100% - 32px);
+    padding-top: 36px;
+  }
+
+  .lp-hero .lp-btn {
+    flex: 1;
+  }
+
+  .lp-scene {
+    display: flex;
+    flex-direction: column;
+    height: auto;
+    margin-top: 26px;
+    padding: 0 16px 132px;
+    perspective: none;
+  }
+
+  .lp-scene.is-empty {
+    padding-bottom: 292px;
+  }
+
+  .lp-world {
+    position: static;
+    transform: none;
+    transform-style: flat;
+  }
+
+  .lp-world > .lp-page {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 26px 18px 14px 46px;
+    transform: rotate(-.6deg);
+  }
+
+  .lp-world > .lp-book,
+  .lp-world > .lp-floor,
+  .lp-world > .lp-sheet {
+    bottom: -50px;
+    left: calc(50% - 26px);
+    scale: .56;
+  }
+
+  .lp-world > .lp-floor {
+    top: auto;
+    bottom: -114px;
+    left: calc(50% - 376px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp *,
+  .lp *::before,
+  .lp *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}
