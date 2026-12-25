@@ -127,6 +127,7 @@ export default function ChatPage() {
     setPending({ sessionId: id, question });
     setDraft(id, "");
     setFailure(null);
+    setLoadError(null);
     startedRef.current = true;
     try {
       if (!id) {

@@ -126,6 +126,7 @@ export default function DocumentsPage() {
     if (!documentToDelete) return;
     backendDeleteDocument(documentToDelete.id).then(() => {
       dropPendingLists();
+      setDocs((items) => items.filter((item) => item.id !== documentToDelete.id));
       refresh();
       setReading((open) => (open?.id === documentToDelete.id ? null : open));
       setNotice(`Đã xóa tài liệu "${documentToDelete.name}" và giải phóng ${documentToDelete.sizeText}.`);
@@ -162,7 +163,9 @@ export default function DocumentsPage() {
     }
 
     setUploading(file.name);
-    backendUploadDocument(file, uploadType).then(() => {
+    backendUploadDocument(file, uploadType).then((created) => {
+      dropPendingLists();
+      setDocs((items) => [created, ...items]);
       refresh();
       setPage(1);
       setNotice(`Đã tải lên "${file.name}". Trạng thái sẽ tự cập nhật khi xử lý xong.`);
@@ -367,7 +370,8 @@ export default function DocumentsPage() {
           ))}
         </div>
 
-        {!reading && filtered.length > 0 && <div className="hidden xl:block overflow-x-auto">
+        {/* Hidden, not removed, beside the reader: closing it gives the focus back to the name here. */}
+        {filtered.length > 0 && <div className={reading ? "hidden" : "hidden xl:block overflow-x-auto"}>
           <table className="docite-table">
             <thead>
               <tr>

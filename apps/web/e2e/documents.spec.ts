@@ -70,9 +70,10 @@ test("replies slower than the polling still arrive", async ({ page }) => {
 
 test("late list is ignored", async ({ page }) => {
   const late = held(PROCESSING);
+  const after = held(EMPTY); // the late list arrives before the one asked for after the delete
   let lists = 0;
   await open(page, {
-    "GET /v1/documents": () => { lists += 1; return lists === 1 ? PROCESSING : lists === 2 ? late.handler() : EMPTY; },
+    "GET /v1/documents": () => { lists += 1; return lists === 1 ? PROCESSING : lists === 2 ? late.handler() : after.handler(); },
     "DELETE /v1/documents/:id": { status: 204 },
   });
   await expect(status(page)).toBeVisible();
@@ -86,6 +87,33 @@ test("late list is ignored", async ({ page }) => {
   late.release();
   await answered;
   await page.clock.runFor(100);
+  await expect(status(page)).toHaveCount(0);
+  after.release();
+  await expect(page.getByText("Chưa có tài liệu nào")).toBeVisible();
+});
+
+test("upload stays visible when the list fails", async ({ page }) => {
+  const replies: Reply[] = [EMPTY, { status: 500, json: {} }];
+  await open(page, {
+    "GET /v1/documents": () => replies.shift() ?? READY,
+    "POST /v1/documents": { status: 201, json: document({ status: "processing" }) },
+  });
+  await expect(page.getByText("Chưa có tài liệu nào")).toBeVisible();
+  await fileInput(page).setInputFiles(pdf("quy-che.pdf"));
+  await expect(status(page)).toHaveText("Đang xử lý");
+  await page.clock.runFor(3000);
+  await expect(status(page)).toHaveText("Sẵn sàng");
+});
+
+test("deleted document goes even when the list fails", async ({ page }) => {
+  let deleted = false;
+  await open(page, {
+    "GET /v1/documents": () => (deleted ? { status: 500, json: {} } : READY),
+    "DELETE /v1/documents/:id": () => { deleted = true; return { status: 204 }; },
+  });
+  await page.getByRole("button", { name: "Xóa tài liệu quy-che.pdf" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Xóa tài liệu" }).click();
+  await expect(page.getByText(/^Đã xóa tài liệu/)).toBeVisible();
   await expect(status(page)).toHaveCount(0);
 });
 

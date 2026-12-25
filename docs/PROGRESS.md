@@ -42,6 +42,7 @@ Cập nhật: 2026-11-11
 
 - Hoàn thiện module hệ thống tuần 4–6; chi tiết trong [week-4-6-system-hardening.md](reports/week-4-6-system-hardening.md).
 - Xóa mock/scaffold frontend không còn dùng (`apps/web/src/api/`, `apps/web/src/lib/api.ts`).
+- 2026-12-25: sửa 22 mục trong đợt audit giao diện và thêm test trình duyệt vào CI; chi tiết trong [ui-fixes.md](reports/ui-fixes.md).
 
 ## Skills/plugins khả dụng trong phiên
 

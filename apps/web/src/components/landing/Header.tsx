@@ -9,7 +9,7 @@ const NAV_LINKS = [
   { label: "Giải pháp", href: "#giai-phap" },
   { label: "Cách hoạt động", href: "#cach-hoat-dong" },
   { label: "Bảo mật", href: "#bao-mat" },
-  { label: "Tài liệu", href: "#faq" },
+  { label: "Câu hỏi thường gặp", href: "#faq" },
 ];
 
 export function Header() {

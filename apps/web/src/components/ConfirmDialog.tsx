@@ -33,7 +33,8 @@ export function ConfirmDialog({
     if (!dialog) return;
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
-  }, [open]);
+    // busy: a second Escape closes the dialog natively during a request, and it must return with the result.
+  }, [open, busy]);
 
   return (
     <dialog

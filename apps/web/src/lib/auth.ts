@@ -242,11 +242,14 @@ export function getSession(): Session | null {
   return session;
 }
 
-export async function logout(): Promise<void> {
+/** False when the server did not end the session: its cookie still opens the account on this device. */
+export async function logout(): Promise<boolean> {
   try {
     await request<void>("/v1/auth/logout", { method: "POST" });
+    return true;
   } catch (error) {
     console.warn("Logout request failed:", error);
+    return false;
   } finally {
     accessToken = null;
     session = null;

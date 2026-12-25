@@ -3,6 +3,7 @@ import { Building2, ChevronDown, FolderOpen, LogOut, MessageSquare, Settings, Us
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { DociteLogo } from "@/components/DociteLogo";
 import { AUTH_SESSION_CHANGED_EVENT, getSession, logout, restoreSession, type AuthState } from "@/lib/auth";
+import { focusFirstItem, onMenuKeyDown } from "@/lib/menu";
 import type { Session } from "@/lib/types";
 
 const NAV_ITEMS = [
@@ -85,15 +86,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }, [location.pathname, navigate, session?.role]);
 
+  function closeAccount() {
+    accountTriggerRef.current?.focus();
+    setAccountOpen(false);
+  }
+
   async function signOut() {
-    try {
-      await logout();
-    } catch (error) {
-      console.warn("Logout error:", error);
-    } finally {
-      setSession(null);
-      navigate("/auth", { replace: true, state: { signedOut: true } satisfies AuthState });
+    const state: AuthState = { signedOut: true };
+    if (!(await logout())) {
+      state.message = "Chưa đăng xuất được hoàn toàn. Phiên vẫn còn mở trên thiết bị này. Khi có mạng, hãy vào lại và đăng xuất lần nữa.";
     }
+    setSession(null);
+    navigate("/auth", { replace: true, state });
   }
 
   if (loading) {
@@ -147,12 +151,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             session={session}
             open={accountOpen}
             onToggle={() => setAccountOpen((open) => !open)}
+            onClose={closeAccount}
             onSettings={() => {
-              setAccountOpen(false);
+              closeAccount();
               navigate("/app/settings");
             }}
             onLogout={() => {
-              setAccountOpen(false);
+              closeAccount();
               void signOut();
             }}
           />
@@ -187,9 +192,10 @@ const AccountMenu = forwardRef<HTMLDivElement, {
   session: Session;
   open: boolean;
   onToggle: () => void;
+  onClose: () => void;
   onSettings: () => void;
   onLogout: () => void;
-}>(function AccountMenu({ triggerRef, session, open, onToggle, onSettings, onLogout }, ref) {
+}>(function AccountMenu({ triggerRef, session, open, onToggle, onClose, onSettings, onLogout }, ref) {
   const displayName = session.display_name?.trim() || session.email;
   const initials = displayName.slice(0, 1).toUpperCase();
   const roleLabel = session.role === "admin" ? "Quản trị viên" : "Thành viên";
@@ -213,7 +219,7 @@ const AccountMenu = forwardRef<HTMLDivElement, {
         <ChevronDown size={16} aria-hidden="true" className={open ? "is-open" : ""} />
       </button>
       {open && (
-        <div className="docite-account-menu__popover" role="menu">
+        <div ref={focusFirstItem} className="docite-account-menu__popover" role="menu" onKeyDown={(event) => onMenuKeyDown(event, onClose)}>
           <div className="docite-account-menu__summary">
             <strong>{displayName}</strong>
             <span>{session.email}</span>
