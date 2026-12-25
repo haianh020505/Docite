@@ -1,6 +1,6 @@
 # Báo cáo: làm lại trang chủ
 
-Cập nhật: 2026-12-25. Trạng thái: code xong trên ba nhánh nối tiếp, người dùng đã duyệt giao diện, chưa push.
+Cập nhật: 2026-12-25. Trạng thái: code xong trên ba nhánh nối tiếp, người dùng đã duyệt giao diện.
 
 Plan: `docs/superpowers/plans/2026-12-25-landing-redesign.md`. Mã F1 đến F123 là mã phát hiện trong bản
 critique ngày 2026-12-25 (17/36 điểm, lưu cục bộ).
@@ -11,7 +11,7 @@ critique ngày 2026-12-25 (17/36 điểm, lưu cục bộ).
   những chữ của câu trả lời có trong đoạn nguồn bay ra từ đúng vị trí của chúng trên trang PDF.
 - Mọi con số và câu trả lời mẫu lấy từ một lần chạy thật; mọi lời hứa đã đối chiếu với `PRODUCT.md`.
 - Lighthouse di động: hiệu năng 95 (trung vị 5 lần, có GPU), khả năng tiếp cận 100.
-- **Phải merge `fix/not-found-answer` trước PR 2.** Câu mẫu thứ ba và con số 30/33 mô tả hành vi của bản sửa đó.
+- Câu mẫu thứ ba và con số 30/33 mô tả hành vi của bản sửa `fix/not-found-answer`, đã merge ở PR #9.
 
 ## Mục tiêu
 
@@ -64,7 +64,7 @@ Số trên trang: 30/33 câu không có đáp án được trả lời là khôn
 
 Một người review độc lập đọc cả nhánh: 0 lỗi nghiêm trọng, 2 lỗi quan trọng, 13 lỗi nhỏ. Lỗi quan trọng trong
 mã (điện thoại nhỏ bấm số nguồn thì trang nguồn trống) và 12 lỗi nhỏ đã sửa hoặc đã có quyết định. Lỗi quan
-trọng còn lại là thứ tự merge ở trên.
+trọng còn lại là thứ tự merge: `fix/not-found-answer` phải vào trước, và đã vào ở PR #9.
 
 ## Phát hiện của bản critique
 
@@ -89,6 +89,5 @@ trọng còn lại là thứ tự merge ở trên.
 
 ## Quyết định tiếp theo
 
-1. Push và mở ba PR, sau khi `fix/not-found-answer` được merge.
-2. Có chạy lại critique bằng hai agent hay không.
-3. Cập nhật con số 30/33 khi Phase 3 đo lại.
+1. Có chạy lại critique bằng hai agent hay không.
+2. Cập nhật con số 30/33 khi Phase 3 đo lại.
