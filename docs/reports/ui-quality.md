@@ -1,25 +1,29 @@
 # Báo cáo: nâng chất lượng giao diện sau đợt audit 26/12/2026
 
-Cập nhật: 2026-12-26. Trạng thái: code xong trên ba nhánh nối tiếp nhau, chưa push. Trang đăng nhập và
+Cập nhật: 2026-12-26. Trạng thái: code xong trên bốn nhánh nối tiếp nhau, chưa push. Trang đăng nhập và
 khung ứng dụng mới chưa được chủ dự án duyệt bằng mắt.
 
 Plan: `docs/superpowers/plans/2026-12-26-ui-quality.md`.
 
 ## Kết luận
 
-**Điểm 15/20 (mức Tốt), trước là 13/20. Chưa đạt đích 18.** Điểm do một agent độc lập chấm, không được cho
-biết điểm cũ và đích.
+**Điểm độc lập gần nhất là 16/20 (mức Tốt), trước khi làm là 13/20. Chưa đạt đích 18.** Ba agent khác nhau
+chấm ở ba thời điểm. Không agent nào được cho biết điểm cũ và đích. Các lỗi của lần chấm cuối đã sửa sau đó
+nhưng chưa chấm lại.
 
-| Mục | Trước | Sau | Lý do |
-|---|---|---|---|
-| Trợ năng | 3 | 3 | Còn ba lỗi mức AA hẹp và vài chỗ mất focus |
-| Hiệu năng | 3 | 3 | Chat gọi một yêu cầu cho mỗi cuộc trò chuyện khi mở |
-| Màu và token | 3 | 3 | Còn vài màu và bo góc viết cứng |
-| Điện thoại | 2 | 3 | Không tràn từ 320 px; trang chủ vỡ khi phóng riêng cỡ chữ 200% |
-| Nhất quán | 2 | 3 | Mạch lạc, đúng sản phẩm; còn trạng thái "trống" sai lúc đang tải |
+| Mục | Ban đầu | Lần 1 | Lần 2 | Lần 3 |
+|---|---|---|---|---|
+| Trợ năng | 3 | 3 | 3 | 3 |
+| Hiệu năng | 3 | 3 | 4 | 4 |
+| Màu và token | 3 | 3 | 3 | 3 |
+| Điện thoại | 2 | 3 | 4 | 3 |
+| Nhất quán | 2 | 3 | 3 | 3 |
+| **Tổng** | **13** | **15** | **17** | **16** |
 
-Dấu hiệu "AI slop": trang chủ không, đăng nhập không đến nhẹ, ứng dụng nhẹ. Trước là đăng nhập rõ, ứng dụng vừa.
+Lần 3 thấp hơn lần 2 dù mã đã sửa thêm. Người chấm khác nhau cho kết quả lệch nhau 1 đến 2 điểm, vì mỗi
+người tìm ra một nhóm lỗi khác. Vì vậy không chấm lại nhiều lần cho tới khi gặp số đẹp.
 
+Dấu hiệu "AI slop": trang chủ không, đăng nhập không, ứng dụng nhẹ. Trước là đăng nhập rõ, ứng dụng vừa.
 
 - 11 lỗi của đợt audit đã xử lý, cộng thêm các lỗi tìm ra trong lúc làm.
 - Trang đăng nhập cho xem một câu trả lời thật và đoạn nguồn trên trang PDF thật, thay cho khẩu hiệu và ba
@@ -38,12 +42,13 @@ Dấu hiệu "AI slop": trang chủ không, đăng nhập không đến nhẹ, �
 | `fix/ui-defects` | Nút "Gửi" không tràn từ 320 px, chữ đạt tương phản 4,5:1, mỗi trang một tiêu đề, vùng bấm 44 px trên màn cảm ứng, số thập phân kiểu Việt, `robots.txt` |
 | `feat/sign-in-source` | Be Vietnam Pro cho cả sản phẩm, trang đăng nhập mới, trang không xê dịch khi phông tới muộn |
 | `feat/app-declutter` | Bỏ thanh trên ở máy tính, nút tài khoản ở cuối thanh bên, khung chat đầy cửa sổ, câu chữ mới, một thang cỡ chữ, bề mặt phẳng |
+| `fix/ui-audit-round-2` | Mười điểm còn thiếu của lần chấm 1 và các lỗi của lần 2, lần 3: focus không bị mất hay bị che, viền ô đạt 3:1, trạng thái đang tải đúng, câu trả lời được đọc cho trình đọc màn hình, ô hỏi nhiều dòng, mở chat chỉ tải cuộc đang xem, mất mạng thì có nút "Thử lại", tên dài và cỡ chữ lớn không làm vỡ trang |
 
 ## Kiểm chứng
 
 | | Trước | Sau |
 |---|---|---|
-| Test trình duyệt (Chromium) | 99 | 146, đều đạt |
+| Test trình duyệt (Chromium) | 99 | 193, đều đạt |
 | Lỗi axe (WCAG A, AA), 27 màn × 4 bề rộng | 2 loại, ở thẻ thành viên đã vô hiệu hóa | 0 |
 | Cảnh báo của bộ dò mỗi màn ứng dụng | 3 đến 15 | 0 đến 3 |
 | Tương phản chữ gợi ý | 3,2:1 | 5,3:1 |
@@ -74,21 +79,10 @@ Dấu hiệu "AI slop": trang chủ không, đăng nhập không đến nhẹ, �
 - Chữ số của Be Vietnam Pro không đều bề rộng, nên số trong bảng không thẳng cột tuyệt đối.
 - Các màn ứng dụng được kiểm với API giả. Chưa đi hết luồng với API thật sau đợt này.
 
-Phần thiếu để lên 18 (agent chấm điểm đã xác nhận trên giao diện đang chạy, trừ mục ghi khác):
-
-1. Dưới 1024 px, phím Tab đi vào phần nằm sau trình đọc tài liệu (WCAG 2.4.11).
-2. Viền ô nhập chỉ đạt 1,59:1, chuẩn là 3:1 (WCAG 1.4.11).
-3. Viền focus ở trang đăng nhập chỉ đạt 1,89:1 (WCAG 1.4.11).
-4. Lúc đang tải hoặc tải lỗi, màn Thành viên và lịch sử chat báo "Chưa có…".
-5. Focus rơi về đầu trang sau vài thao tác: quên mật khẩu, đăng nhập sai, xóa tài liệu hoặc cuộc trò chuyện.
-6. Câu trả lời mới không được đọc lên cho người dùng trình đọc màn hình.
-7. Mất mạng lúc mở ứng dụng thì về trang đăng nhập mà không có lời giải thích.
-8. Ô hỏi chỉ một dòng dù cho phép 2.000 ký tự.
-9. Mở chat với 60 cuộc trò chuyện thì gọi 60 yêu cầu.
-10. Trang chủ tràn ngang khi chỉ phóng cỡ chữ 200% (phóng trang bằng trình duyệt thì ổn).
+Chưa xử lý, có chủ ý: mọi trang nằm trong một file JavaScript 122 KB nén (đã đo, tách ra không tăng điểm), và
+Safari cùng Firefox chỉ thử bằng công cụ, chưa thử trên máy thật.
 
 ## Quyết định tiếp theo
 
-- Có làm tiếp mười mục trên để lên 18 hay không.
 - Chủ dự án duyệt trang đăng nhập và khung ứng dụng mới.
-- Push ba nhánh và mở ba PR theo thứ tự trên.
+- Push bốn nhánh và mở bốn PR theo thứ tự trên.
