@@ -34,7 +34,7 @@ export default function DocumentReader({ documentId, filename, citation, onClose
     let active = true;
     backendDocumentChunks(documentId)
       .then((items) => { if (active) setLoaded({ id: documentId, chunks: items, error: null }); })
-      .catch((error) => { if (active) setLoaded({ id: documentId, chunks: [], error: errorText(error, "Tài liệu đã bị xoá") }); });
+      .catch((error) => { if (active) setLoaded({ id: documentId, chunks: [], error: errorText(error, "Tài liệu đã bị xóa") }); });
     return () => { active = false; };
     // Every click on a source reloads: the document may have been re-chunked, deleted or failed to load.
   }, [documentId, citation]);
@@ -45,8 +45,26 @@ export default function DocumentReader({ documentId, filename, citation, onClose
       if (!panelRef.current?.contains(event.target as Node)) lastOutside = event.target as Element;
     }
     document.addEventListener("focusin", remember);
+
+    // Below 1024px the reader covers the page, so nothing behind it may take the focus.
+    const covering = window.matchMedia("(max-width: 1023.98px)");
+    let hidden: Element[] = [];
+    function hideTheRest() {
+      hidden.forEach((element) => element.removeAttribute("inert"));
+      hidden = [];
+      if (!covering.matches) return;
+      for (let node: Element | null = panelRef.current; node && node !== document.body; node = node.parentElement) {
+        hidden.push(...[...node.parentElement!.children].filter((other) => other !== node && !other.hasAttribute("inert")));
+      }
+      hidden.forEach((element) => element.setAttribute("inert", ""));
+    }
+    hideTheRest();
+    covering.addEventListener("change", hideTheRest);
+
     return () => {
       document.removeEventListener("focusin", remember);
+      covering.removeEventListener("change", hideTheRest);
+      hidden.forEach((element) => element.removeAttribute("inert"));
       if (lastOutside instanceof HTMLElement) lastOutside.focus({ preventScroll: true });
     };
   }, []);

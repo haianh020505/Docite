@@ -26,3 +26,14 @@ export function onMenuKeyDown(event: KeyboardEvent<HTMLElement>, close: () => vo
   event.preventDefault();
   items[next]?.focus();
 }
+
+/** For a row of tabs: the arrows choose the next one, and Tab leaves the row. */
+export function onTabKeyDown(event: KeyboardEvent<HTMLElement>): void {
+  const tabs = [...event.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')];
+  const current = tabs.indexOf(document.activeElement as HTMLElement);
+  const next = { ArrowRight: (current + 1) % tabs.length, ArrowLeft: (current || tabs.length) - 1, Home: 0, End: tabs.length - 1 }[event.key];
+  if (next === undefined) return;
+  event.preventDefault();
+  tabs[next].focus();
+  tabs[next].click();
+}

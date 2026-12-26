@@ -9,6 +9,8 @@ import {
 import { apiErrorMessage, getSession } from "@/lib/auth";
 import { LIMITS } from "@/config/limits";
 import { formatMB } from "@/lib/format";
+import { glide } from "@/lib/scroll";
+import { useKeepFocus } from "@/lib/useKeepFocus";
 import type { DocItem, DocType, Session } from "@/lib/types";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import DocumentReader from "@/components/DocumentReader";
@@ -55,6 +57,7 @@ export default function DocumentsPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
   const docsTableRef = useRef<HTMLElement>(null);
+  useKeepFocus(docsTableRef);
   const [error, setError] = useState<string | null>(null); // the last action failed
   const [loadError, setLoadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState<string | null>(null); // file name
@@ -92,6 +95,12 @@ export default function DocumentsPage() {
     const timer = window.setTimeout(refresh, 0);
     return () => window.clearTimeout(timer);
   }, []);
+
+  // The list can be long: the message about a row stands above it.
+  const errorRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ behavior: glide(), block: "nearest" });
+  }, [error]);
 
   const processing = docs.some((d) => d.status === "Processing");
   useEffect(() => {
@@ -191,7 +200,7 @@ export default function DocumentsPage() {
         value={d.docType ?? ""}
         onChange={(e) => changeDocumentType(d, (e.target.value || null) as DocType | null)}
         aria-label={`Loại tài liệu của ${d.name}`}
-        className="docite-field pointer-fine:!min-h-[38px] !py-1.5 !px-3 text-xs max-w-[12rem]"
+        className="docite-field docite-field--compact max-w-[12rem]"
       >
         {/* The automatic option names the type detection applied. */}
         <DocTypeOptions autoLabel={d.docType === null ? docTypeText(d) : docTypeLabel(null)} />
@@ -207,7 +216,7 @@ export default function DocumentsPage() {
 
   return (
     <div className="docite-page">
-      <div className="docite-page__header !pb-3">
+      <div className="docite-page__header">
         <div className="docite-page__header-copy">
           <h1 className="docite-page__title">Kho tài liệu</h1>
           <p className="docite-page__description">
@@ -229,14 +238,14 @@ export default function DocumentsPage() {
           <div>
             <p className="docite-quota__label">Dung lượng <strong>{formatMB(summary.totalMB)} / {maxTotalMB} MB</strong></p>
             <div className="docite-quota__track" role="progressbar" aria-label="Hạn mức dung lượng lưu trữ" aria-valuemin={0} aria-valuemax={maxTotalMB} aria-valuenow={summary.totalMB}>
-              <div className="docite-quota__fill docite-quota__fill--teal" style={{ width: `${mbPercent}%` }} />
+              <div className="docite-quota__fill docite-quota__fill--storage" style={{ width: `${mbPercent}%` }} />
             </div>
           </div>
         </section>
       )}
 
       {(error ?? loadError) && (
-        <div className="docite-notice docite-notice--error mb-3" role="alert">
+        <div ref={errorRef} className="docite-notice docite-notice--error mb-3" role="alert">
           <AlertCircle size={18} aria-hidden="true" />
           <span>{error ?? loadError}</span>
         </div>
@@ -257,11 +266,11 @@ export default function DocumentsPage() {
             }}
             onDragLeave={() => setIsDragging(false)}
             onDrop={onDrop}
-            className={`docite-upload !min-h-[110px] !p-4 flex-1 ${isDragging && !uploading ? "is-dragging" : ""} ${uploading ? "!cursor-progress opacity-70" : ""}`}
+            className={`docite-upload flex-1 ${isDragging && !uploading ? "is-dragging" : ""} ${uploading ? "is-busy" : ""}`}
           >
-            <span className="docite-upload__icon !w-9 !h-9 !mb-1.5"><UploadCloud size={20} aria-hidden="true" /></span>
+            <span className="docite-upload__icon"><UploadCloud size={20} aria-hidden="true" /></span>
             <span className="docite-upload__title text-sm [overflow-wrap:anywhere]" role="status">{uploading ? `Đang tải lên ${uploading}…` : "Kéo-thả tệp PDF vào đây hoặc bấm để chọn tệp"}</span>
-            <span className="docite-upload__copy !mt-0.5 text-xs">
+            <span className="docite-upload__copy">
               Mỗi tệp tối đa {maxFileMB} MB.
             </span>
             <input type="file" accept=".pdf" disabled={uploading !== null} onChange={onFileInput} className="sr-only" />
@@ -313,7 +322,7 @@ export default function DocumentsPage() {
       </div>
 
       <div className={reading ? "grid items-start gap-5 lg:grid-cols-12" : undefined}>
-      {(loaded || !loadError) && <section ref={docsTableRef} className="docite-panel docite-table-shell scroll-mt-6 min-w-0 lg:col-span-7" aria-labelledby="documents-table-title">
+      {(loaded || !loadError) && <section ref={docsTableRef} tabIndex={-1} className="docite-panel docite-table-shell scroll-mt-6 min-w-0 lg:col-span-7" aria-labelledby="documents-table-title">
         <h2 id="documents-table-title" className="sr-only">Danh sách tài liệu</h2>
 
         {/* Cards: below 1280px, and beside the reader */}

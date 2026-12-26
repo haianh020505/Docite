@@ -127,3 +127,46 @@ test.describe("touch", () => {
     expect(opacity).toBe(1);
   });
 });
+
+for (const width of [375, 768]) {
+  test(`Tab stays in the reader that covers the page, ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await mockApi(page, { "GET /v1/documents": { json: documentList(document()) }, "GET /v1/documents/:id/chunks": { json: { items: [{ chunk_index: 0, page_number: 1, section_path: null, content: "Nội dung." }] } } });
+    await page.goto("/app/documents");
+    const name = page.getByRole("button", { name: "quy-che.pdf", exact: true }).locator("visible=true");
+    await name.focus();
+    await page.keyboard.press("Enter");
+    const reader = page.locator(".docite-reader");
+    await expect(reader).toBeFocused();
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press("Tab");
+      expect(await page.evaluate(() => { const at = globalThis.document.activeElement!; return at === globalThis.document.body || at.closest(".docite-reader") !== null; })).toBe(true);
+    }
+    // Grown to a column beside the list, the page is usable again.
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect.poll(() => page.locator("[inert]").count()).toBe(0);
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.locator("[inert]").count()).toBeGreaterThan(0);
+    await page.getByRole("button", { name: "Đóng tài liệu" }).click();
+    await expect(name).toBeFocused();
+    expect(await page.locator("[inert]").count()).toBe(0);
+  });
+}
+
+for (const [name, path, first, second, last] of [["sign-in", "/auth", "Đăng nhập", "Tạo tổ chức", "Mã mời"], ["members", "/app/members", "Mã mời", "Thành viên", "Thành viên"]]) {
+  test(`tabs work with the arrows, ${name}`, async ({ page }) => {
+    await mockApi(page, name === "sign-in" ? { "POST /v1/auth/refresh": { status: 401, json: {} } } : MEMBERS);
+    await page.goto(path);
+    const tab = (text: string) => page.getByRole("tab", { name: text });
+    await tab(first).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(tab(second)).toBeFocused();
+    await expect(tab(second)).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tabpanel", { name: second })).toBeVisible();
+    await page.keyboard.press("Home");
+    await expect(tab(first)).toBeFocused();
+    await page.keyboard.press("ArrowLeft"); // wraps
+    await expect(tab(last)).toBeFocused();
+    await expect(page.locator("[role=tab][tabindex='0']")).toHaveCount(1); // one stop for the whole row
+  });
+}

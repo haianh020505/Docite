@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import SignInSource from "@/components/auth/SignInSource";
 import OtpInput from "@/components/OtpInput";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
@@ -17,6 +17,7 @@ import {
   type AuthState,
 } from "@/lib/auth";
 import { LIMITS } from "@/config/limits";
+import { onTabKeyDown } from "@/lib/menu";
 
 type Tab = "login" | "register" | "invite";
 type RecoveryStep = "email" | "otp" | "password" | null;
@@ -62,11 +63,26 @@ export default function AuthPage() {
       if (!active) return;
       if (restored) navigate(state?.from ?? "/app/chat", { replace: true });
       else setRestoring(false);
+    }).catch(() => {
+      if (active) setRestoring(false); // the form tells about the connection when it is sent
     });
     return () => {
       active = false;
     };
   }, [navigate, skippable, state?.from]);
+
+  // Each step takes the focus to its first field, and a failed request back to the field to correct: the button in use is gone or was disabled.
+  const cardRef = useRef<HTMLElement>(null);
+  const shownStep = useRef(recoveryStep);
+  useLayoutEffect(() => { // before the button that was busy gets the focus back
+    const fields = [...cardRef.current!.querySelectorAll<HTMLInputElement>("form input")];
+    if (shownStep.current !== recoveryStep) {
+      shownStep.current = recoveryStep;
+      fields[0]?.focus();
+    } else if (error && !submitting && document.activeElement === document.body) {
+      (recoveryStep === "otp" ? fields[0] : fields.at(-1))?.focus();
+    }
+  }, [error, recoveryStep, submitting]);
 
   const passwordTooShort = password.length > 0 && password.length < LIMITS.minPasswordLength;
   const passwordMessageId = "auth-password-message";
@@ -83,7 +99,10 @@ export default function AuthPage() {
   );
   const activeTab = tabs.find((item) => item.id === tab) ?? tabs[0];
   const description = recoveryStep ? "Khôi phục quyền truy cập ngay trong cùng một cửa sổ." : activeTab.description;
-  const fieldClass = (field: string, base = "auth-field") => invalidFields.includes(field) ? `${base} auth-field--error` : base;
+  const fieldState = (field: string) => {
+    const invalid = invalidFields.includes(field);
+    return { className: `auth-field ${invalid ? "auth-field--error" : ""}`, "aria-invalid": invalid || undefined };
+  };
 
   useEffect(() => {
     if (!resendAt) return;
@@ -372,7 +391,7 @@ export default function AuthPage() {
           </div>
         </section>
 
-        <section className="docite-auth__card" aria-labelledby="auth-form-title">
+        <section ref={cardRef} className="docite-auth__card" aria-labelledby="auth-form-title">
           <div className="docite-auth__card-head">
             <h1 id="auth-form-title">
               {recoveryStep ? (
@@ -405,13 +424,16 @@ export default function AuthPage() {
             </>
           ) : (
             <>
-              <div className="docite-auth__tabs" role="tablist" aria-label="Chọn cách truy cập">
+              <div className="docite-auth__tabs" role="tablist" aria-label="Chọn cách truy cập" onKeyDown={onTabKeyDown}>
                 {tabs.map((item) => (
                   <button
                     key={item.id}
                     type="button"
                     role="tab"
+                    id={`auth-tab-${item.id}`}
                     aria-selected={tab === item.id}
+                    aria-controls="auth-panel"
+                    tabIndex={tab === item.id ? 0 : -1}
                     onClick={() => selectTab(item.id)}
                     className={`docite-auth__tab ${tab === item.id ? "is-active" : ""}`}
                   >
@@ -420,201 +442,203 @@ export default function AuthPage() {
                 ))}
               </div>
 
-              {error && (
-                <div className="docite-auth__error" role="alert">
-                  <span className="docite-auth__error-mark">!</span>
-                  <span>{error}</span>
-                </div>
-              )}
-
-              {notice}
-
-              {tab === "login" && (
-                <form onSubmit={onLogin} className="docite-auth__form">
-                  <div className="auth-field-group">
-                    <label htmlFor="login-email">Email</label>
-                    <input
-                      id="login-email"
-                      className={fieldClass("email")}
-                      type="email"
-                      required
-                      autoComplete="email"
-                      value={email}
-                      onChange={(event) => setEmail(event.target.value)}
-                      placeholder="ten.ban@tochuc.vn"
-                    />
+              <div id="auth-panel" role="tabpanel" aria-labelledby={`auth-tab-${tab}`}>
+                {error && (
+                  <div className="docite-auth__error" role="alert">
+                    <span className="docite-auth__error-mark">!</span>
+                    <span>{error}</span>
                   </div>
+                )}
 
-                  <div className="auth-field-group">
-                    <label htmlFor="login-password">Mật khẩu</label>
-                    <div className="relative">
+                {notice}
+
+                {tab === "login" && (
+                  <form onSubmit={onLogin} className="docite-auth__form">
+                    <div className="auth-field-group">
+                      <label htmlFor="login-email">Email</label>
                       <input
-                        id="login-password"
-                        className={fieldClass("password")}
-                        type={showPassword ? "text" : "password"}
+                        id="login-email"
+                        {...fieldState("email")}
+                        type="email"
                         required
-                        autoComplete="current-password"
-                        value={password}
-                        onChange={(event) => setPassword(event.target.value)}
-                        placeholder="Nhập mật khẩu của bạn"
+                        autoComplete="email"
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                        placeholder="ten.ban@tochuc.vn"
                       />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((prev) => !prev)}
-                        className="docite-settings__password-toggle"
-                        aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                      >
-                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </div>
+
+                    <div className="auth-field-group">
+                      <label htmlFor="login-password">Mật khẩu</label>
+                      <div className="relative">
+                        <input
+                          id="login-password"
+                          {...fieldState("password")}
+                          type={showPassword ? "text" : "password"}
+                          required
+                          autoComplete="current-password"
+                          value={password}
+                          onChange={(event) => setPassword(event.target.value)}
+                          placeholder="Nhập mật khẩu của bạn"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((prev) => !prev)}
+                          className="docite-settings__password-toggle"
+                          aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                        >
+                          {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
+                      <button type="button" className="auth-forgot-link auth-link-button" onClick={enterRecovery}>
+                        Quên mật khẩu?
                       </button>
                     </div>
-                    <button type="button" className="auth-forgot-link auth-link-button" onClick={enterRecovery}>
-                      Quên mật khẩu?
+
+                    <button
+                      type="submit"
+                      disabled={submitting || restoring}
+                      className="docite-btn docite-btn--primary docite-btn--full docite-btn--md"
+                    >
+                      {submitting ? "Đang xử lý…" : "Đăng nhập"}
                     </button>
-                  </div>
+                  </form>
+                )}
 
-                  <button
-                    type="submit"
-                    disabled={submitting || restoring}
-                    className="docite-btn docite-btn--primary docite-btn--full docite-btn--md"
-                  >
-                    {submitting ? "Đang xử lý…" : "Đăng nhập"}
-                  </button>
-                </form>
-              )}
-
-              {tab === "register" && (
-                <form onSubmit={onRegister} className="docite-auth__form">
-                  <div className="auth-field-group">
-                    <label htmlFor="register-tenant">Tên tổ chức</label>
-                    <input
-                      id="register-tenant"
-                      className={fieldClass("tenant")}
-                      required
-                      autoComplete="organization"
-                      value={tenantName}
-                      onChange={(event) => setTenantName(event.target.value)}
-                      placeholder="Ví dụ: Tập đoàn Alpha"
-                    />
-                  </div>
-
-                  <div className="auth-field-group">
-                    <label htmlFor="register-email">Email quản trị viên</label>
-                    <input
-                      id="register-email"
-                      className={fieldClass("email")}
-                      type="email"
-                      required
-                      autoComplete="email"
-                      value={email}
-                      onChange={(event) => setEmail(event.target.value)}
-                      placeholder="admin@tochuc.vn"
-                    />
-                  </div>
-
-                  <div className="auth-field-group">
-                    <label htmlFor="register-password">Mật khẩu</label>
-                    <div className="relative">
+                {tab === "register" && (
+                  <form onSubmit={onRegister} className="docite-auth__form">
+                    <div className="auth-field-group">
+                      <label htmlFor="register-tenant">Tên tổ chức</label>
                       <input
-                        id="register-password"
-                        className={fieldClass("password")}
-                        type={showPassword ? "text" : "password"}
+                        id="register-tenant"
+                        {...fieldState("tenant")}
                         required
-                        minLength={LIMITS.minPasswordLength}
-                        autoComplete="new-password"
-                        aria-invalid={passwordTooShort || undefined}
-                        aria-describedby={passwordTooShort ? passwordMessageId : undefined}
-                        value={password}
-                        onChange={(event) => setPassword(event.target.value)}
-                        placeholder={`Tối thiểu ${LIMITS.minPasswordLength} ký tự`}
+                        autoComplete="organization"
+                        value={tenantName}
+                        onChange={(event) => setTenantName(event.target.value)}
+                        placeholder="Ví dụ: Tập đoàn Alpha"
                       />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((prev) => !prev)}
-                        className="docite-settings__password-toggle"
-                        aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                      >
-                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                      </button>
                     </div>
-                    {passwordHint}
-                  </div>
 
-                  <button
-                    type="submit"
-                    disabled={submitting || restoring}
-                    className="docite-btn docite-btn--primary docite-btn--full docite-btn--md"
-                  >
-                    {submitting ? "Đang tạo tổ chức…" : "Tạo tổ chức và bắt đầu"}
-                  </button>
-                </form>
-              )}
-
-              {tab === "invite" && (
-                <form onSubmit={onInvite} className="docite-auth__form">
-                  <div className="auth-field-group">
-                    <label htmlFor="invite-code">Mã mời</label>
-                    <input
-                      id="invite-code"
-                      className={fieldClass("code")}
-                      required
-                      autoComplete="off"
-                      value={inviteCode}
-                      onChange={(event) => setInviteCode(event.target.value)}
-                      placeholder="Dán mã mời của bạn"
-                    />
-                  </div>
-
-                  <div className="auth-field-group">
-                    <label htmlFor="invite-email">Email của bạn</label>
-                    <input
-                      id="invite-email"
-                      className={fieldClass("email")}
-                      type="email"
-                      required
-                      autoComplete="email"
-                      value={email}
-                      onChange={(event) => setEmail(event.target.value)}
-                      placeholder="ten.ban@tochuc.vn"
-                    />
-                  </div>
-
-                  <div className="auth-field-group">
-                    <label htmlFor="invite-password">Mật khẩu</label>
-                    <div className="relative">
+                    <div className="auth-field-group">
+                      <label htmlFor="register-email">Email quản trị viên</label>
                       <input
-                        id="invite-password"
-                        className={fieldClass("password")}
-                        type={showPassword ? "text" : "password"}
+                        id="register-email"
+                        {...fieldState("email")}
+                        type="email"
                         required
-                        minLength={LIMITS.minPasswordLength}
-                        autoComplete="new-password"
-                        aria-invalid={passwordTooShort || undefined}
-                        aria-describedby={passwordTooShort ? passwordMessageId : undefined}
-                        value={password}
-                        onChange={(event) => setPassword(event.target.value)}
-                        placeholder={`Tối thiểu ${LIMITS.minPasswordLength} ký tự`}
+                        autoComplete="email"
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                        placeholder="admin@tochuc.vn"
                       />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((prev) => !prev)}
-                        className="docite-settings__password-toggle"
-                        aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
-                      >
-                        {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                      </button>
                     </div>
-                    {passwordHint}
-                  </div>
 
-                  <button
-                    type="submit"
-                    disabled={submitting || restoring}
-                    className="docite-btn docite-btn--primary docite-btn--full docite-btn--md"
-                  >
-                    {submitting ? "Đang xử lý…" : "Gia nhập bằng mã mời"}
-                  </button>
-                </form>
-              )}
+                    <div className="auth-field-group">
+                      <label htmlFor="register-password">Mật khẩu</label>
+                      <div className="relative">
+                        <input
+                          id="register-password"
+                          {...fieldState("password")}
+                          type={showPassword ? "text" : "password"}
+                          required
+                          minLength={LIMITS.minPasswordLength}
+                          autoComplete="new-password"
+                          aria-invalid={passwordTooShort || invalidFields.includes("password") || undefined}
+                          aria-describedby={passwordTooShort ? passwordMessageId : undefined}
+                          value={password}
+                          onChange={(event) => setPassword(event.target.value)}
+                          placeholder={`Tối thiểu ${LIMITS.minPasswordLength} ký tự`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((prev) => !prev)}
+                          className="docite-settings__password-toggle"
+                          aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                        >
+                          {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
+                      {passwordHint}
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={submitting || restoring}
+                      className="docite-btn docite-btn--primary docite-btn--full docite-btn--md"
+                    >
+                      {submitting ? "Đang tạo tổ chức…" : "Tạo tổ chức và bắt đầu"}
+                    </button>
+                  </form>
+                )}
+
+                {tab === "invite" && (
+                  <form onSubmit={onInvite} className="docite-auth__form">
+                    <div className="auth-field-group">
+                      <label htmlFor="invite-code">Mã mời</label>
+                      <input
+                        id="invite-code"
+                        {...fieldState("code")}
+                        required
+                        autoComplete="off"
+                        value={inviteCode}
+                        onChange={(event) => setInviteCode(event.target.value)}
+                        placeholder="Dán mã mời của bạn"
+                      />
+                    </div>
+
+                    <div className="auth-field-group">
+                      <label htmlFor="invite-email">Email của bạn</label>
+                      <input
+                        id="invite-email"
+                        {...fieldState("email")}
+                        type="email"
+                        required
+                        autoComplete="email"
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                        placeholder="ten.ban@tochuc.vn"
+                      />
+                    </div>
+
+                    <div className="auth-field-group">
+                      <label htmlFor="invite-password">Mật khẩu</label>
+                      <div className="relative">
+                        <input
+                          id="invite-password"
+                          {...fieldState("password")}
+                          type={showPassword ? "text" : "password"}
+                          required
+                          minLength={LIMITS.minPasswordLength}
+                          autoComplete="new-password"
+                          aria-invalid={passwordTooShort || invalidFields.includes("password") || undefined}
+                          aria-describedby={passwordTooShort ? passwordMessageId : undefined}
+                          value={password}
+                          onChange={(event) => setPassword(event.target.value)}
+                          placeholder={`Tối thiểu ${LIMITS.minPasswordLength} ký tự`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((prev) => !prev)}
+                          className="docite-settings__password-toggle"
+                          aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                        >
+                          {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
+                      {passwordHint}
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={submitting || restoring}
+                      className="docite-btn docite-btn--primary docite-btn--full docite-btn--md"
+                    >
+                      {submitting ? "Đang xử lý…" : "Gia nhập bằng mã mời"}
+                    </button>
+                  </form>
+                )}
+              </div>
             </>
           )}
 

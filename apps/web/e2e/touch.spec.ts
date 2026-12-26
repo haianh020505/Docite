@@ -26,7 +26,11 @@ async function sticksOut(page: Page, screen: string) {
 
 test("touch targets are 44px and stay in their panel", async ({ page }) => {
   const small: string[] = [];
-  const check = async (screen: string) => { small.push(...await smallControls(page, screen), ...await sticksOut(page, screen)); };
+  const check = async (screen: string) => {
+    // A dialog grows while it opens. Endless animations are not waited for.
+    await page.evaluate(() => Promise.all(globalThis.document.getAnimations().filter((one) => one.effect?.getComputedTiming().endTime !== Infinity).map((one) => one.finished)));
+    small.push(...await smallControls(page, screen), ...await sticksOut(page, screen));
+  };
 
   await mockApi(page, { "POST /v1/auth/refresh": { status: 401, json: {} } });
   for (const url of ["/auth", "/auth?tab=register", "/auth?tab=invite", "/auth?recovery=1"]) {

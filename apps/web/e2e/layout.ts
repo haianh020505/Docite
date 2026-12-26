@@ -33,3 +33,24 @@ export async function contrast(control: Locator, pseudo?: "::placeholder"): Prom
     return (Math.max(front, behind) + 0.05) / (Math.min(front, behind) + 0.05);
   }, pseudo);
 }
+
+/** WCAG contrast of a control's border against the surface around the control. */
+export async function borderContrast(control: Locator): Promise<number> {
+  const border = await control.evaluate((element) => {
+    const context = globalThis.document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+    const luminance = () => {
+      const [r, g, b] = [...context.getImageData(0, 0, 1, 1).data].map((value) => value / 255).map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const paint = (color: string) => { context.fillStyle = color; context.fillRect(0, 0, 1, 1); };
+    paint("#fff");
+    const chain: Element[] = [];
+    for (let node = element.parentElement; node; node = node.parentElement) chain.unshift(node);
+    for (const node of chain) paint(getComputedStyle(node).backgroundColor);
+    const around = luminance();
+    paint(getComputedStyle(element).borderTopColor);
+    const line = luminance();
+    return (Math.max(line, around) + 0.05) / (Math.min(line, around) + 0.05);
+  });
+  return border;
+}

@@ -224,6 +224,7 @@ export async function registerWithInvite(
   return session;
 }
 
+/** null: nobody is signed in. Throws when the server could not be asked. */
 export async function restoreSession(): Promise<Session | null> {
   if (session) return session;
   try {
@@ -231,10 +232,11 @@ export async function restoreSession(): Promise<Session | null> {
     const payload = await request<AuthPayload>("/v1/auth/me");
     session = toSession({ ...payload, access_token: accessToken ?? "" });
     return session;
-  } catch {
+  } catch (error) {
     accessToken = null;
     session = null;
-    return null;
+    if (error instanceof ApiError && error.status === 401) return null;
+    throw error;
   }
 }
 

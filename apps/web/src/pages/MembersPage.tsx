@@ -12,7 +12,8 @@ import {
   backendRevokeInvite,
 } from "@/lib/backendApi";
 import { AUTH_SESSION_CHANGED_EVENT, apiErrorMessage, getSession } from "@/lib/auth";
-import { focusFirstItem, onMenuKeyDown } from "@/lib/menu";
+import { focusFirstItem, onMenuKeyDown, onTabKeyDown } from "@/lib/menu";
+import { useKeepFocus } from "@/lib/useKeepFocus";
 import type { Invite, Member, Role, Session } from "@/lib/types";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Pagination } from "@/components/Pagination";
@@ -41,10 +42,13 @@ export default function MembersPage() {
   const [tab, setTab] = useState<Tab>("invites");
   const [invites, setInvites] = useState<Invite[]>([]);
   const [members, setMembers] = useState<Member[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [done, setDone] = useState(""); // the last change, for screen readers
   const [role, setRole] = useState<Role>("member");
   const [invitePage, setInvitePage] = useState(1);
   const [memberPage, setMemberPage] = useState(1);
   const invitesTableRef = useRef<HTMLElement>(null);
+  useKeepFocus(invitesTableRef);
   const membersTableRef = useRef<HTMLElement>(null);
   const [memberQuery, setMemberQuery] = useState("");
   const [memberRoleFilter, setMemberRoleFilter] = useState<MemberRoleFilter>("all");
@@ -74,6 +78,7 @@ export default function MembersPage() {
       .then(([nextInvites, nextMembers]) => {
         setInvites(nextInvites);
         setMembers(nextMembers);
+        setLoaded(true);
         setError(null);
       })
       .catch((err) => setError(apiErrorMessage(err)));
@@ -106,6 +111,9 @@ export default function MembersPage() {
     });
   }, [memberQuery, memberRoleFilter, memberStatusFilter, members]);
 
+  const notReady = loaded ? null : <p className="docite-empty" role="status">{error ? "Chưa tải được danh sách." : "Đang tải…"}</p>;
+  const spoken = copiedCode && copiedCode !== createdCode ? "Đã sao chép mã mời."
+    : done || (createdCode ? `Đã tạo mã mời mới${copiedCode === createdCode ? " và sao chép" : ""}.` : "");
   const hasMemberFilters = Boolean(memberQuery.trim()) || memberRoleFilter !== "all" || memberStatusFilter !== "all";
   const inviteCounts = useMemo(() => {
     const counts = { active: 0, used: 0, expired: 0, revoked: 0 };
@@ -194,6 +202,7 @@ export default function MembersPage() {
     setDialogError(null);
     try {
       await backendRevokeInvite(inviteToRevoke.id);
+      setDone("Đã thu hồi mã mời.");
       refresh();
       setInviteToRevoke(null);
     } catch (err) {
@@ -272,6 +281,7 @@ export default function MembersPage() {
       setInvites((current) => [created, ...current]);
       setInvitePage(1);
       setCreatedCode(created.code ?? null);
+      setDone("");
       setPendingInviteRole(null);
       setError(null);
       if (created.code) {
@@ -297,6 +307,7 @@ export default function MembersPage() {
       } else {
         await backendReactivateMember(pendingMemberAction.member.id);
       }
+      setDone(`${{ role: "Đã đổi vai trò của", deactivate: "Đã vô hiệu hóa", reactivate: "Đã kích hoạt lại" }[pendingMemberAction.type]} ${pendingMemberAction.member.name}.`);
       setPendingMemberAction(null);
       setOpenMemberMenu(null);
       setMemberMenuAnchor(null);
@@ -314,7 +325,7 @@ export default function MembersPage() {
 
   return (
     <div className="docite-page">
-      <div className="docite-page__header !pb-3">
+      <div className="docite-page__header">
         <div className="docite-page__header-copy">
           <h1 className="docite-page__title">Thành viên và mã mời</h1>
           <p className="docite-page__description">
@@ -323,33 +334,34 @@ export default function MembersPage() {
         </div>
       </div>
 
-      <div className="mb-4 flex flex-wrap gap-2 border-b border-[var(--docite-rule)]" role="tablist" aria-label="Quản lý thành viên và mã mời">
-        <button id="invite-tab" type="button" role="tab" aria-selected={tab === "invites"} aria-controls="invite-panel" onClick={() => setTab("invites")} className={`border-b-2 px-4 py-2 text-sm font-semibold transition ${tab === "invites" ? "border-[var(--docite-accent)] text-[var(--docite-accent)]" : "border-transparent text-[var(--docite-ink-muted)] hover:text-[var(--docite-ink)]"}`}>
+      <div className="mb-4 flex flex-wrap gap-2 border-b border-[var(--docite-rule)]" role="tablist" aria-label="Quản lý thành viên và mã mời" onKeyDown={onTabKeyDown}>
+        <button id="invite-tab" type="button" role="tab" aria-selected={tab === "invites"} tabIndex={tab === "invites" ? 0 : -1} aria-controls="invite-panel" onClick={() => setTab("invites")} className={`border-b-2 px-4 py-2 text-sm font-semibold transition ${tab === "invites" ? "border-[var(--docite-accent)] text-[var(--docite-accent)]" : "border-transparent text-[var(--docite-ink-muted)] hover:text-[var(--docite-ink)]"}`}>
           Mã mời
         </button>
-        <button id="members-tab" type="button" role="tab" aria-selected={tab === "members"} aria-controls="members-panel" onClick={() => setTab("members")} className={`border-b-2 px-4 py-2 text-sm font-semibold transition ${tab === "members" ? "border-[var(--docite-accent)] text-[var(--docite-accent)]" : "border-transparent text-[var(--docite-ink-muted)] hover:text-[var(--docite-ink)]"}`}>
-          Thành viên ({members.length})
+        <button id="members-tab" type="button" role="tab" aria-selected={tab === "members"} tabIndex={tab === "members" ? 0 : -1} aria-controls="members-panel" onClick={() => setTab("members")} className={`border-b-2 px-4 py-2 text-sm font-semibold transition ${tab === "members" ? "border-[var(--docite-accent)] text-[var(--docite-accent)]" : "border-transparent text-[var(--docite-ink-muted)] hover:text-[var(--docite-ink)]"}`}>
+          Thành viên{loaded && ` (${members.length})`}
         </button>
       </div>
 
+      <p className="sr-only" role="status">{spoken}</p>
       {error && <div className="docite-notice docite-notice--error mb-4" role="alert"><AlertCircle size={17} aria-hidden="true" /><span>{error}</span></div>}
 
       {tab === "invites" && (
         <div id="invite-panel" role="tabpanel" aria-labelledby="invite-tab" className="grid gap-3.5 sm:gap-4 [&>*]:min-w-0">
           {session?.role === "admin" ? (
-            <section className="docite-panel docite-invite-panel !p-3.5 sm:!p-4" aria-labelledby="invite-generator-title">
+            <section className="docite-panel docite-invite-panel" aria-labelledby="invite-generator-title">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="min-w-0">
                     <h2 id="invite-generator-title" className="docite-invite-panel__title text-base font-bold">Tạo mã mời nội bộ mới</h2>
-                    <p className="docite-invite-panel__copy !mt-0.5 text-xs text-[var(--docite-ink-muted)]">Mã Thành viên dùng nhiều lần, mã Quản trị viên dùng 1 lần (hạn 7 ngày).</p>
+                    <p className="docite-invite-panel__copy">Mã Thành viên dùng nhiều lần, mã Quản trị viên dùng 1 lần (hạn 7 ngày).</p>
                   </div>
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <select
                     value={role}
                     onChange={(e) => setRole(e.target.value as Role)}
-                    className="docite-field pointer-fine:!min-h-[38px] !py-1.5 !px-3 text-xs min-w-0 max-w-full"
+                    className="docite-field docite-field--compact min-w-0 max-w-full"
                     aria-label="Phân quyền vai trò"
                   >
                     <option value="member">Thành viên, dùng nhiều lần</option>
@@ -369,19 +381,19 @@ export default function MembersPage() {
                 <div className="mt-3 flex flex-wrap items-center gap-2.5 rounded-lg border border-[var(--docite-rule)] bg-[var(--docite-surface-tinted)] p-2.5 text-xs">
                   <span className="font-semibold text-[var(--docite-ink)]">Mã mời mới:</span>
                   <strong className="docite-invite-code text-[var(--docite-ink)] font-bold">{createdCode}</strong>
-                  <button type="button" onClick={() => void handleCopy(createdCode)} className="docite-btn docite-btn--secondary docite-btn--sm !py-1 !px-2.5 ml-auto sm:ml-0">
+                  <button type="button" onClick={() => void handleCopy(createdCode)} className="docite-btn docite-btn--secondary docite-btn--sm ml-auto sm:ml-0">
                     {copiedCode === createdCode ? <><Check size={13} aria-hidden="true" /> Đã sao chép</> : <><Copy size={13} aria-hidden="true" /> Sao chép mã</>}
                   </button>
                 </div>
               )}
-              <span className="docite-invite-panel__hint !mt-2 block text-xs text-[var(--docite-ink-muted)]">Bạn có thể xem lại hoặc sao chép mã trong 7 ngày.</span>
+              <span className="docite-invite-panel__hint block">Bạn có thể xem lại hoặc sao chép mã trong 7 ngày.</span>
             </section>
           ) : <div className="docite-notice docite-notice--warning"><Shield size={17} aria-hidden="true" /><span>Chỉ quản trị viên mới có quyền tạo và thu hồi mã mời của tổ chức.</span></div>}
 
           {copyFailedCode && <div className="docite-notice docite-notice--error" role="alert"><AlertCircle size={17} aria-hidden="true" /><div className="grid min-w-0 flex-1 gap-2"><span>Không thể sao chép tự động. Hãy chọn và sao chép mã thủ công:</span><input readOnly value={copyFailedCode} aria-label="Mã mời cần sao chép thủ công" onFocus={(e) => e.currentTarget.select()} className="docite-field docite-invite-code-field" /></div><button type="button" onClick={() => setCopyFailedCode(null)} className="docite-btn docite-btn--ghost docite-btn--sm">Đóng</button></div>}
 
-          <section ref={invitesTableRef} className="docite-panel docite-table-shell scroll-mt-6" aria-labelledby="invites-title">
-            <div className="docite-panel__header mx-4 mt-3.5 sm:mx-5"><div><h2 id="invites-title" className="docite-panel__title">Lịch sử mã mời</h2><p className="mt-1 text-xs text-[var(--docite-ink-muted)]">{invites.length === 0 ? "Chưa có mã mời" : [inviteCounts.active && `${inviteCounts.active} đang hoạt động`, inviteCounts.used && `${inviteCounts.used} đã dùng`, inviteCounts.expired && `${inviteCounts.expired} hết hạn`, inviteCounts.revoked && `${inviteCounts.revoked} đã thu hồi`].filter(Boolean).join(" · ")}</p></div><span className="docite-panel__muted">{invites.length} mã đã tạo</span></div>
+          <section ref={invitesTableRef} tabIndex={-1} className="docite-panel docite-table-shell scroll-mt-6" aria-labelledby="invites-title">
+            <div className="docite-panel__header mx-4 mt-3.5 sm:mx-5"><div><h2 id="invites-title" className="docite-panel__title">Lịch sử mã mời</h2><p className="mt-1 text-xs text-[var(--docite-ink-muted)]">{!loaded ? null : invites.length === 0 ? "Chưa có mã mời" : [inviteCounts.active && `${inviteCounts.active} đang hoạt động`, inviteCounts.used && `${inviteCounts.used} đã dùng`, inviteCounts.expired && `${inviteCounts.expired} hết hạn`, inviteCounts.revoked && `${inviteCounts.revoked} đã thu hồi`].filter(Boolean).join(" · ")}</p></div>{loaded && <span className="docite-panel__muted">{invites.length} mã đã tạo</span>}</div>
             <div className="hidden overflow-x-auto min-[1360px]:block"><table className="docite-table"><thead><tr><th>Mã mời</th><th>Vai trò &amp; Loại mã</th><th>Lượt dùng</th><th>Trạng thái</th><th>Ngày tạo</th><th>Hết hạn</th><th className="text-right">Thao tác</th></tr></thead><tbody>{paginatedInvites.map((invite) => {
               const isRevealed = Boolean(revealedCodes[invite.id] || invite.code);
               const displayCode = revealedCodes[invite.id] || invite.code;
@@ -418,7 +430,7 @@ export default function MembersPage() {
                   <td className="text-right">{session?.role === "admin" && invite.status === "active" && <button type="button" onClick={() => setInviteToRevoke(invite)} className="docite-table__action docite-table__action--danger"><Ban size={13} aria-hidden="true" /> Thu hồi</button>}</td>
                 </tr>
               );
-            })}{invites.length === 0 && <tr><td colSpan={7}><div className="docite-empty"><KeyRound size={24} aria-hidden="true" /><strong>Chưa có mã mời</strong><span>Tạo mã đầu tiên để mời thành viên vào tổ chức.</span></div></td></tr>}</tbody></table></div>
+            })}{notReady && <tr><td colSpan={7}>{notReady}</td></tr>}{loaded && invites.length === 0 && <tr><td colSpan={7}><div className="docite-empty"><KeyRound size={24} aria-hidden="true" /><strong>Chưa có mã mời</strong><span>Tạo mã đầu tiên để mời thành viên vào tổ chức.</span></div></td></tr>}</tbody></table></div>
             <div className="divide-y divide-[var(--docite-rule)] min-[1360px]:hidden">{paginatedInvites.map((invite) => {
               const isRevealed = Boolean(revealedCodes[invite.id] || invite.code);
               const displayCode = revealedCodes[invite.id] || invite.code;
@@ -455,7 +467,7 @@ export default function MembersPage() {
                   </div>
                 </div>
               );
-            })}{invites.length === 0 && <div className="docite-empty p-8"><KeyRound size={24} aria-hidden="true" /><strong>Chưa có mã mời</strong><span>Tạo mã đầu tiên để mời thành viên vào tổ chức.</span></div>}</div>
+            })}{notReady}{loaded && invites.length === 0 && <div className="docite-empty p-8"><KeyRound size={24} aria-hidden="true" /><strong>Chưa có mã mời</strong><span>Tạo mã đầu tiên để mời thành viên vào tổ chức.</span></div>}</div>
             <Pagination
               currentPage={safeInvitePage}
               totalPages={totalInvitePages}
@@ -470,8 +482,8 @@ export default function MembersPage() {
       )}
 
       {tab === "members" && (
-        <section id="members-panel" ref={membersTableRef} role="tabpanel" aria-labelledby="members-tab" className="docite-panel docite-members-panel scroll-mt-6 !p-3.5 sm:!p-5">
-          <div className="docite-members-panel__head flex-wrap !mb-3"><div className="flex min-w-0 items-center gap-[9px]"><Users size={18} aria-hidden="true" /><h2 id="members-title" className="docite-members-panel__title">Thành viên trong tổ chức</h2></div>{hasMemberFilters && <button type="button" onClick={clearMemberFilters} className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-[var(--docite-danger)] hover:text-[var(--docite-danger)]"><X size={14} aria-hidden="true" />Xóa bộ lọc</button>}</div>
+        <section id="members-panel" ref={membersTableRef} role="tabpanel" aria-labelledby="members-tab" className="docite-panel docite-members-panel scroll-mt-6">
+          <div className="docite-members-panel__head flex-wrap"><div className="flex min-w-0 items-center gap-[9px]"><Users size={18} aria-hidden="true" /><h2 id="members-title" className="docite-members-panel__title">Thành viên trong tổ chức</h2></div>{hasMemberFilters && <button type="button" onClick={clearMemberFilters} className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-[var(--docite-danger)] hover:text-[var(--docite-danger)]"><X size={14} aria-hidden="true" />Xóa bộ lọc</button>}</div>
           <div className="docite-filter-bar mb-3">
             <div className="docite-filter-bar__search">
               <Search size={16} aria-hidden="true" />
@@ -518,10 +530,10 @@ export default function MembersPage() {
               </select>
             </div>
           </div>
-          <p className="mb-2 text-xs text-[var(--docite-ink-muted)]">Hiển thị {visibleMembers.length} / {members.length} thành viên</p>
+          {loaded && <p className="mb-2 text-xs text-[var(--docite-ink-muted)]">Hiển thị {visibleMembers.length} / {members.length} thành viên</p>}
           <div className="hidden xl:block"><div className="docite-members-table-scroll"><table className="docite-table docite-members-table"><thead><tr><th>Thành viên</th><th>Vai trò</th><th>Trạng thái</th><th>Ngày tham gia</th><th className="text-right">Thao tác</th></tr></thead><tbody>{paginatedMembers.map((member) => <tr key={member.id}><td><div className="docite-members-table__identity"><strong>{member.name}</strong>{member.name !== member.email && <span className="block text-xs text-[var(--docite-ink-muted)]">{member.email}</span>}</div></td><td><span className={`docite-role ${member.role === "admin" ? "docite-role--admin" : ""}`}>{member.role === "admin" ? <Shield size={13} aria-hidden="true" /> : <User size={13} aria-hidden="true" />} {memberRoleLabel(member.role)}</span></td><td><span className={`docite-status ${member.active === false ? "" : "docite-status--ready"}`}>{member.active === false ? "Đã vô hiệu hóa" : "Đang hoạt động"}</span></td><td>{member.createdAt ?? "Không rõ"}</td>{session?.role === "admin" && <td className="text-right"><div className="relative inline-block"><button type="button" aria-label={`Thao tác với ${member.email}`} aria-haspopup="menu" aria-controls={`member-menu-${member.id}`} aria-expanded={openMemberMenu === member.id} onClick={(event) => toggleMemberMenu(member.id, event.currentTarget)} className="docite-table__action"><MoreHorizontal size={17} aria-hidden="true" /></button></div></td>}</tr>)}</tbody></table></div></div>
-          <div className="xl:hidden">{paginatedMembers.map((member) => <div key={member.id} className="docite-member-card"><div className="min-w-0"><div><p className="docite-member-card__name">{member.name}</p>{member.name !== member.email && <p className="docite-member-card__email">{member.email}</p>}</div><p className="mt-2 text-xs text-[var(--docite-ink-muted)]"><span className={`docite-role ${member.role === "admin" ? "docite-role--admin" : ""}`}>{memberRoleLabel(member.role)}</span> <span className={`docite-status ${member.active === false ? "" : "docite-status--ready"}`}>{member.active === false ? "Đã vô hiệu hóa" : "Đang hoạt động"}</span> · Tham gia {member.createdAt ?? "Không rõ"}</p></div>{session?.role === "admin" && <div className="relative"><button type="button" aria-label={`Thao tác với ${member.email}`} aria-haspopup="menu" aria-controls={`member-menu-${member.id}`} aria-expanded={openMemberMenu === member.id} onClick={(event) => toggleMemberMenu(member.id, event.currentTarget)} className="docite-table__action"><MoreHorizontal size={17} aria-hidden="true" /></button></div>}</div>)} </div>
-          {visibleMembers.length === 0 && <div className="docite-empty"><Users size={24} aria-hidden="true" /><strong>{members.length === 0 ? "Chưa có thành viên" : "Không tìm thấy thành viên phù hợp"}</strong><span>{members.length === 0 ? "Danh sách thành viên của tổ chức sẽ hiển thị tại đây." : "Thử thay đổi từ khóa hoặc bộ lọc."}</span>{hasMemberFilters && <button type="button" onClick={clearMemberFilters} className="docite-btn docite-btn--secondary docite-btn--sm">Xóa bộ lọc</button>}</div>}
+          <div className="xl:hidden">{paginatedMembers.map((member) => <div key={member.id} className="docite-member-card"><div className="min-w-0"><div><p className="docite-member-card__name">{member.name}</p>{member.name !== member.email && <p className="docite-member-card__email">{member.email}</p>}</div><p className="mt-2 text-xs text-[var(--docite-ink-muted)]"><span className={`docite-role ${member.role === "admin" ? "docite-role--admin" : ""}`}>{memberRoleLabel(member.role)}</span> <span className={`docite-status ${member.active === false ? "" : "docite-status--ready"}`}>{member.active === false ? "Đã vô hiệu hóa" : "Đang hoạt động"}</span> <span className="mt-1 block">Tham gia {member.createdAt ?? "Không rõ"}</span></p></div>{session?.role === "admin" && <div className="relative"><button type="button" aria-label={`Thao tác với ${member.email}`} aria-haspopup="menu" aria-controls={`member-menu-${member.id}`} aria-expanded={openMemberMenu === member.id} onClick={(event) => toggleMemberMenu(member.id, event.currentTarget)} className="docite-table__action"><MoreHorizontal size={17} aria-hidden="true" /></button></div>}</div>)} </div>
+          {notReady}{loaded && visibleMembers.length === 0 && <div className="docite-empty"><Users size={24} aria-hidden="true" /><strong>{members.length === 0 ? "Chưa có thành viên" : "Không tìm thấy thành viên phù hợp"}</strong><span>{members.length === 0 ? "Danh sách thành viên của tổ chức sẽ hiển thị tại đây." : "Thử thay đổi từ khóa hoặc bộ lọc."}</span>{hasMemberFilters && <button type="button" onClick={clearMemberFilters} className="docite-btn docite-btn--secondary docite-btn--sm">Xóa bộ lọc</button>}</div>}
           <Pagination
             currentPage={safeMemberPage}
             totalPages={totalMemberPages}

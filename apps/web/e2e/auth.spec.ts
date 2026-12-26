@@ -56,7 +56,7 @@ test("signed-in visitor skips the form", async ({ page }) => {
     await expect(page).toHaveURL("/app/chat");
   }
   await page.goto("/auth?tab=invite");
-  await expect(page.getByLabel("Mã mời", { exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Mã mời" })).toBeVisible();
   await expect(page).toHaveURL("/auth?tab=invite");
 });
 
@@ -88,11 +88,10 @@ test("session returns once the server is back", async ({ page }) => {
   let up = false;
   await mockApi(page, { "POST /v1/auth/refresh": () => (up ? { json: { access_token: "token" } } : { status: 500, json: {} }) });
   await page.goto("/app/documents");
-  await expect(page).toHaveURL("/auth");
-  await expect(submit(page)).toBeEnabled();
+  await expect(page.getByRole("alert")).toContainText("Máy chủ gặp lỗi. Vui lòng thử lại.");
   up = true;
   await page.reload();
-  await expect(page).toHaveURL("/app/documents");
+  await expect(page.getByRole("heading", { level: 1, name: "Kho tài liệu" })).toBeVisible();
 });
 
 for (const tab of ["register", "invite"]) {
@@ -194,4 +193,19 @@ test("the way back is whole on the smallest phone", async ({ page }) => {
   await page.evaluate(() => document.fonts.ready);
   const link = (await page.getByRole("link", { name: "Quay lại trang chủ" }).boundingBox())!;
   expect(link.x + link.width).toBeLessThanOrEqual(304); // the page's own margin
+});
+
+test("sign-in shows the same solid focus ring as the app", async ({ page }) => {
+  await mockApi(page, ANONYMOUS);
+  await page.goto("/auth");
+  await page.keyboard.press("Tab"); // keyboard mode, so that focus-visible applies
+  for (const control of [page.getByRole("tab", { name: "Đăng nhập" }), page.getByRole("button", { name: "Quên mật khẩu?" })]) {
+    await control.focus();
+    await expect(control).toHaveCSS("outline-color", "rgb(30, 58, 138)");
+  }
+  await page.goto("/auth?recovery=1");
+  const back = page.getByRole("button", { name: "Quay lại đăng nhập" });
+  await page.keyboard.press("Tab");
+  await back.focus();
+  await expect(back).toHaveCSS("outline-color", "rgb(30, 58, 138)");
 });

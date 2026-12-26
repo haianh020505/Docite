@@ -55,7 +55,8 @@ export interface ChatSession {
   id: string;
   tenant_id?: string;
   title: string;
-  messages: ChatMessage[];
+  /** null until the conversation is opened. */
+  messages: ChatMessage[] | null;
 }
 
 export interface Invite {

@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type Ref } from "react";
 import { MessageSquare, MoreHorizontal, Pencil, Search, Trash2 } from "lucide-react";
 import { focusFirstItem, onMenuKeyDown } from "@/lib/menu";
 import type { ChatSession } from "@/lib/types";
 
 interface ConversationHistoryProps {
+  ref?: Ref<HTMLElement>;
   sessions: ChatSession[];
+  /** Shown in place of the list while it is not there. */
+  notReady?: string;
   selectedId?: string | null;
   onSelect?: (id: string) => void;
   onRename?: (session: ChatSession) => void;
@@ -19,7 +22,9 @@ function showMenu(menu: HTMLElement | null) {
 }
 
 export default function ConversationHistory({
+  ref,
   sessions,
+  notReady,
   selectedId = null,
   onSelect,
   onRename,
@@ -55,10 +60,10 @@ export default function ConversationHistory({
   }, [closeMenu, openMenuId]);
 
   return (
-    <aside className={`docite-panel docite-chat__history ${className}`.trim()} aria-label="Lịch sử trò chuyện">
+    <aside ref={ref} tabIndex={-1} className={`docite-panel docite-chat__history ${className}`.trim()} aria-label="Lịch sử trò chuyện">
       <div className="docite-chat__history-head">
         <p className="docite-chat__history-label">Lịch sử trò chuyện</p>
-        <span className="docite-chat__history-count">{sessions.length}</span>
+        {!notReady && <span className="docite-chat__history-count">{sessions.length}</span>}
       </div>
       <label className="docite-chat__history-search">
         <Search size={14} aria-hidden="true" />
@@ -66,7 +71,7 @@ export default function ConversationHistory({
         <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm cuộc trò chuyện…" />
       </label>
       <div className="docite-chat__sessions">
-        {filtered.length === 0 ? (
+        {notReady ? <p className="docite-empty flex-1" role="status">{notReady}</p> : filtered.length === 0 ? (
           <div className="docite-empty min-h-0 flex-1 px-2 py-8">
             <MessageSquare size={22} aria-hidden="true" />
             <strong>{sessions.length ? "Không tìm thấy cuộc trò chuyện" : "Chưa có cuộc trò chuyện"}</strong>
