@@ -1,6 +1,8 @@
 """Cross-encoder reranking: score each passage together with the question."""
 
+import re
 from functools import cache
+from time import monotonic
 
 from fastembed.common.model_description import ModelSource
 from fastembed.rerank.cross_encoder import TextCrossEncoder
@@ -18,20 +20,44 @@ from docite_ai.types import RetrievedChunk
 # With passages sorted by length, batches of 4 avoid most padding: 2.0 s against 3.2 s for 12
 # passages in one batch.
 BATCH_SIZE = 4
+# A load that cannot reach the download host takes 18 to 45 s, so it is not tried on every question.
+RETRY_SECONDS = 300
+_retry_at = 0.0
+
+# Punctuation inside the question, not at its end.
+_CLAUSE_BREAK = re.compile(r"[,.;:!?…]\s|\n")
 
 
 @cache
 def reranker() -> TextCrossEncoder:
     """Return the process-wide reranking model; the first call loads it, or downloads it.
 
-    A load that fails is not cached, so the next call tries again.
+    After a failed load, calls fail at once until RETRY_SECONDS have passed.
     """
+    global _retry_at
+    if monotonic() < _retry_at:
+        raise RuntimeError("the reranker failed to load and will be retried later")
     name = AI_CONFIG.reranker_model
     if all(m["model"] != name for m in TextCrossEncoder.list_supported_models()):
         TextCrossEncoder.add_custom_model(
             model=name, sources=ModelSource(hf=name), model_file="onnx/model_quint8_avx2.onnx"
         )
-    return TextCrossEncoder(name)
+    try:
+        return TextCrossEncoder(name)
+    except Exception:
+        _retry_at = monotonic() + RETRY_SECONDS
+        raise
+
+
+def may_refuse(question: str) -> bool:
+    """Tell whether a low score may refuse this question: only when it is one clause.
+
+    A greeting or some context before the question lowers every score, so the threshold would
+    refuse questions whose passage was found. The threshold is calibrated on one-clause questions.
+    shortcut: a long preamble without punctuation can still cause a false refusal (2 of 37 tried);
+    score the question alone if people report it.
+    """
+    return not _CLAUSE_BREAK.search(question.strip())
 
 
 def rerank(question: str, hits: list[RetrievedChunk]) -> list[RetrievedChunk]:

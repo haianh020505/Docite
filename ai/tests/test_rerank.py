@@ -8,7 +8,7 @@ from fastembed.rerank.cross_encoder import TextCrossEncoder
 from docite_ai.config import AIConfig
 from docite_ai.retrieval import rerank as module
 from docite_ai.retrieval.hybrid import fold, search_text
-from docite_ai.retrieval.rerank import rerank
+from docite_ai.retrieval.rerank import may_refuse, rerank
 from docite_ai.types import PageChunk, RetrievedChunk
 
 
@@ -68,21 +68,47 @@ def test_rerank_without_hits_does_not_load_the_model(monkeypatch) -> None:
     assert rerank("q", []) == []
 
 
-def test_failed_load_can_be_retried(monkeypatch) -> None:
-    failures = [OSError("offline")]
+def test_failed_load_is_retried_after_a_pause(monkeypatch) -> None:
+    # A load that cannot reach the download host takes 18 to 45 s; not every question may wait.
+    loads: list[str] = []
 
     def load(self, name: str) -> None:
-        if failures:
-            raise failures.pop()
+        loads.append(name)
+        if len(loads) == 1:
+            raise OSError("offline")
 
+    now = [1000.0]
     monkeypatch.setattr(TextCrossEncoder, "__init__", load)
+    monkeypatch.setattr(module, "monotonic", lambda: now[0])
+    monkeypatch.setattr(module, "_retry_at", 0.0)
     module.reranker.cache_clear()
     try:
         with pytest.raises(OSError, match="offline"):
             module.reranker()
+        with pytest.raises(RuntimeError, match="retried"):
+            module.reranker()
+        assert len(loads) == 1
+
+        now[0] += module.RETRY_SECONDS
         assert isinstance(module.reranker(), TextCrossEncoder)
     finally:
         module.reranker.cache_clear()
+
+
+@pytest.mark.parametrize(
+    "question, expected",
+    [
+        ("Thời hạn nộp hồ sơ là bao lâu?", True),
+        ("  Thời hạn nộp hồ sơ là bao lâu ?\n", True),
+        ("Mức phạt 50.000.000 đồng áp dụng cho ai?", True),
+        ("Em là nhân viên mới. Thời hạn nộp hồ sơ là bao lâu?", False),
+        ("Mình đang làm báo cáo, thời hạn nộp hồ sơ là bao lâu?", False),
+        ("Chào bạn\nThời hạn nộp hồ sơ là bao lâu", False),
+        ("Thời hạn nộp hồ sơ là bao lâu? Em cảm ơn ạ!", False),
+    ],
+)
+def test_only_a_question_of_one_clause_may_be_refused(question, expected) -> None:
+    assert may_refuse(question) is expected
 
 
 def test_reranker_model_ignores_environment(monkeypatch) -> None:

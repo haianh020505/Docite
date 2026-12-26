@@ -1,6 +1,9 @@
 """answer_question searches only the documents the API marks as ready."""
 
+import asyncio
 import logging
+import time
+import unicodedata
 from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
@@ -100,6 +103,55 @@ async def test_best_score_decides_refusal(monkeypatch, best, found) -> None:
     chunks = await pipeline.retrieve("q", "tenant-a", ["d1"])
 
     assert [c.chunk.chunk_index for c in chunks] == found
+
+
+@pytest.mark.asyncio
+async def test_question_with_context_is_not_refused(monkeypatch) -> None:
+    monkeypatch.setattr(pipeline, "_embedder", RecordingEmbedder())
+    monkeypatch.setattr(pipeline, "_vector_store", RecordingStore([hit(0.9)]))
+    monkeypatch.setattr(pipeline, "rerank", lambda _question, _hits: [hit(-9.0)])
+
+    chunks = await pipeline.retrieve("Em là nhân viên mới. Hạn nộp?", "tenant-a", ["d1"])
+
+    assert len(chunks) == 1
+
+
+@pytest.mark.asyncio
+async def test_decomposed_question_is_composed(monkeypatch) -> None:
+    # Some Vietnamese keyboards type "ạ" as "a" and a separate mark; stored text is composed.
+    asked = []
+    embedder, store = RecordingEmbedder(), RecordingStore([hit(0.9)])
+    monkeypatch.setattr(pipeline, "_embedder", embedder)
+    monkeypatch.setattr(pipeline, "_vector_store", store)
+    monkeypatch.setattr(pipeline, "rerank", lambda q, hits: asked.append(q) or hits)
+
+    await pipeline.retrieve(unicodedata.normalize("NFD", "hạn nộp"), "tenant-a", ["d1"])
+
+    assert asked == ["hạn nộp"]
+    assert embedder.calls == [["query: hạn nộp"]]
+    assert store.sparse_calls[0][0] == "hạn nộp"
+
+
+@pytest.mark.asyncio
+async def test_simultaneous_questions_are_reranked_one_at_a_time(monkeypatch) -> None:
+    running, most = 0, 0
+
+    def slow(_question: str, hits: list[RetrievedChunk]) -> list[RetrievedChunk]:
+        nonlocal running, most
+        running += 1
+        most = max(most, running)
+        time.sleep(0.05)
+        running -= 1
+        return hits
+
+    monkeypatch.setattr(pipeline, "_embedder", RecordingEmbedder())
+    monkeypatch.setattr(pipeline, "_vector_store", RecordingStore([hit(0.9)]))
+    monkeypatch.setattr(pipeline, "rerank", slow)
+
+    results = await asyncio.gather(*(pipeline.retrieve("q", "tenant-a", ["d1"]) for _ in range(4)))
+
+    assert [len(chunks) for chunks in results] == [1, 1, 1, 1]
+    assert most == 1
 
 
 @pytest.mark.asyncio

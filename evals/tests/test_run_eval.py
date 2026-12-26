@@ -156,6 +156,13 @@ def test_sweep_refuses_on_best_score():
     assert (low["no_source_accuracy"], low["false_refusal_rate"]) == (1.0, 0.0)
     assert (high["recall_at_5"], high["false_refusal_rate"]) == (0.0, 1.0)
 
+    # retrieve() never refuses a question of several clauses.
+    questions["a"] = Question(
+        "a", "t", "Chào bạn, x?", "answerable", questions["a"].answers, "r"
+    )
+    [row] = sweep_module.sweep(records, questions, [0.85])
+    assert row["false_refusal_rate"] == 0.0
+
 
 def test_tenant_flag_limits_ingest_and_questions(tmp_path, monkeypatch):
     import asyncio

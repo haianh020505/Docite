@@ -13,6 +13,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from docite_ai.retrieval.rerank import may_refuse
+
 from dataset import ROOT, load_questions
 from metrics.retrieval import Hit, Question, QuestionResult, summarize
 
@@ -28,7 +30,7 @@ def _hit(record_hit: list) -> Hit:
 def sweep(
     records: list[dict], questions: dict[str, Question], thresholds: list[float]
 ) -> list[dict]:
-    """Per threshold, refuse when the best hit scores below it (as retrieve() does); summarize."""
+    """Per threshold, refuse the questions that retrieve() would refuse, and summarize."""
     rows = []
     for threshold in thresholds:
         results = [
@@ -36,6 +38,7 @@ def sweep(
                 questions[r["id"]],
                 tuple(map(_hit, r["hits"]))
                 if any(hit[-1] >= threshold for hit in r["hits"])
+                or not may_refuse(questions[r["id"]].text)
                 else (),
                 r.get("latency_ms", 0.0),
                 r.get("leaked", 0),

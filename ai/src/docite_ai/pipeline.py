@@ -7,13 +7,14 @@ fallback tenant, preventing accidental cross-tenant access.
 import asyncio
 import logging
 import re
+import unicodedata
 
 from docite_ai.chunking import build_header, chunk_document
 from docite_ai.citations import MARKER, number_citations
 from docite_ai.config import AI_CONFIG
 from docite_ai.embeddings import embedder
 from docite_ai.retrieval.hybrid import fuse
-from docite_ai.retrieval.rerank import rerank
+from docite_ai.retrieval.rerank import may_refuse, rerank
 from docite_ai.types import Answer, Citation, DocType, PageChunk, RetrievedChunk
 from docite_ai.vectorstore import ChromaVectorStore
 
@@ -31,6 +32,9 @@ EMBED_BATCH_SIZE = 8
 logger = logging.getLogger(__name__)
 
 _embedder = embedder()
+# One question at a time: simultaneous first questions would each load the model (about 500 MB),
+# and parallel reranking needs more memory without being faster on one CPU.
+_rerank_lock = asyncio.Lock()
 _vector_store = ChromaVectorStore(
     path=str(AI_CONFIG.chroma_dir), collection_name=AI_CONFIG.chroma_collection
 )
@@ -99,10 +103,12 @@ def _refusal() -> Answer:
 async def retrieve(question: str, tenant_id: str, document_ids: list[str]) -> list[RetrievedChunk]:
     """Return the tenant's best chunks by meaning and by exact words, in the reranker's order.
 
-    Empty when the reranker scores even the best chunk below the relevance threshold.
+    Empty when the reranker scores even the best chunk below the relevance threshold, unless the
+    question has several clauses.
     """
     if not document_ids:
         return []
+    question = unicodedata.normalize("NFC", question)  # stored text is NFC
     query_embedding = next(_embedder.embed([QUERY_PREFIX + question.lower()])).tolist()
     dense = await _vector_store.search(
         query_embedding, tenant_id, AI_CONFIG.top_k_dense, document_ids
@@ -114,12 +120,14 @@ async def retrieve(question: str, tenant_id: str, document_ids: list[str]) -> li
     if not fused:
         return []
     try:
-        ranked = await asyncio.to_thread(rerank, question, fused)
+        async with _rerank_lock:
+            ranked = await asyncio.to_thread(rerank, question, fused)
     except Exception:
         # A fused score says nothing about relevance, so the model decides whether to answer.
         logger.exception("reranking failed; using the fused order")
         return fused
-    return ranked if ranked[0].score >= AI_CONFIG.no_source_threshold else []
+    refused = ranked[0].score < AI_CONFIG.no_source_threshold and may_refuse(question)
+    return [] if refused else ranked
 
 
 # The prompt below makes the model say "không tìm thấy thông tin". Only a reply that is that one
