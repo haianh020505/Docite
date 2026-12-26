@@ -370,7 +370,7 @@ export default function MembersPage() {
                   <span className="font-semibold text-[var(--docite-ink)]">Mã mời mới:</span>
                   <strong className="docite-invite-code text-[var(--docite-ink)] font-bold">{createdCode}</strong>
                   <button type="button" onClick={() => void handleCopy(createdCode)} className="docite-btn docite-btn--secondary docite-btn--sm !py-1 !px-2.5 ml-auto sm:ml-0">
-                    {copiedCode === createdCode ? <><Check size={13} aria-hidden="true" /> Đã copy</> : <><Copy size={13} aria-hidden="true" /> Sao chép mã</>}
+                    {copiedCode === createdCode ? <><Check size={13} aria-hidden="true" /> Đã sao chép</> : <><Copy size={13} aria-hidden="true" /> Sao chép mã</>}
                   </button>
                 </div>
               )}
@@ -544,12 +544,13 @@ export default function MembersPage() {
 
 function MemberMenu({ anchor, member, busy, onClose, onRole, onDeactivate, onReactivate }: { anchor: HTMLElement; member: Member; busy: boolean; onClose: () => void; onRole: (role: Role) => void; onDeactivate: () => void; onReactivate: () => void }) {
   const [position, setPosition] = useState({ left: 8, top: 8 });
-  const menuWidth = 192;
-  const menuHeight = 188;
+  const menuRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
+    focusFirstItem(menuRef.current);
     function updatePosition() {
       const rect = anchor.getBoundingClientRect();
+      const { offsetWidth: menuWidth, offsetHeight: menuHeight } = menuRef.current!; // taller on touch screens
       const left = Math.max(8, Math.min(rect.right - menuWidth, window.innerWidth - menuWidth - 8));
       const openAbove = rect.bottom + menuHeight > window.innerHeight;
       const top = openAbove ? Math.max(8, rect.top - menuHeight - 8) : rect.bottom + 8;
@@ -565,7 +566,7 @@ function MemberMenu({ anchor, member, busy, onClose, onRole, onDeactivate, onRea
   }, [anchor]);
 
   return createPortal(
-    <div id={`member-menu-${member.id}`} ref={focusFirstItem} className="docite-member-menu" style={position} role="menu" aria-label={`Thao tác với ${member.email}`} onKeyDown={(event) => onMenuKeyDown(event, onClose)}>
+    <div id={`member-menu-${member.id}`} ref={menuRef} className="docite-member-menu" style={position} role="menu" aria-label={`Thao tác với ${member.email}`} onKeyDown={(event) => onMenuKeyDown(event, onClose)}>
       <label className="px-2 py-1 text-xs font-semibold text-[var(--docite-ink-muted)]">Đổi vai trò</label>
       <button type="button" role="menuitem" disabled={busy || member.role === "admin"} onClick={() => onRole("admin")} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-[var(--docite-surface-tinted)] disabled:opacity-40"><Shield size={16} aria-hidden="true" /><span>Cho làm quản trị viên</span></button>
       <button type="button" role="menuitem" disabled={busy || member.role === "member"} onClick={() => onRole("member")} className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm hover:bg-[var(--docite-surface-tinted)] disabled:opacity-40"><User size={16} aria-hidden="true" /><span>Cho làm thành viên</span></button>

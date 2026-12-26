@@ -177,3 +177,12 @@ for (const width of [375, 1024, 1440]) {
     expect(await page.evaluate(() => (globalThis as unknown as { moved: number }).moved)).toBeLessThanOrEqual(0.05);
   });
 }
+
+test("a long password stops before the eye", async ({ page }) => {
+  await mockApi(page, ANONYMOUS);
+  await page.goto("/auth");
+  const eye = (await page.getByRole("button", { name: "Hiện mật khẩu" }).boundingBox())!;
+  const field = (await password(page).boundingBox())!;
+  const padding = await password(page).evaluate((el) => Number.parseFloat(getComputedStyle(el).paddingRight));
+  expect(field.x + field.width - padding).toBeLessThanOrEqual(eye.x);
+});

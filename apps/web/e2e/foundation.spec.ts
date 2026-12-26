@@ -23,7 +23,7 @@ test("fonts come from the site", async ({ page }) => {
   const faces = await page.evaluate(() => [...document.fonts].map((face) => ({ family: face.family.replaceAll('"', ""), loaded: face.status === "loaded" })));
   expect([...new Set(faces.map(({ family }) => family))]).toEqual(["Be Vietnam Pro", "Be Vietnam Pro Fallback"]);
   expect(faces.some(({ loaded }) => loaded)).toBe(true);
-  await expect(page.locator("body")).toHaveCSS("font-family", /^"Be Vietnam Pro"/);
+  await expect(page.locator("body")).toHaveCSS("font-family", /^"?Be Vietnam Pro"?,/);
 });
 
 test("focus ring shows on the dark sidebar", async ({ page }) => {

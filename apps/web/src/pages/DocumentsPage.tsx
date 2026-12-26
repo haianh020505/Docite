@@ -333,22 +333,20 @@ export default function DocumentsPage() {
                 </span>
               </div>
               {d.status === "Failed" && d.errorMessage && <p className="text-xs text-[var(--docite-danger)]">{d.errorMessage}</p>}
-              <div className="flex items-center justify-between text-xs text-[var(--docite-ink-muted)] pt-1">
-                {session?.role === "admin" && (
-                  <>
-                    <span>{d.sizeText} · {d.uploadDate}</span>
-                    <button
-                      type="button"
-                      onClick={() => setDocumentToDelete(d)}
-                      aria-label={`Xóa tài liệu ${d.name}`}
-                      className="docite-table__action docite-table__action--danger"
-                    >
-                      <Trash2 size={13} aria-hidden="true" />
-                      <span>Xóa</span>
-                    </button>
-                  </>
-                )}
-              </div>
+              {session?.role === "admin" && (
+                <div className="flex items-center justify-between text-xs text-[var(--docite-ink-muted)] pt-1">
+                  <span>{d.sizeText} · {d.uploadDate}</span>
+                  <button
+                    type="button"
+                    onClick={() => setDocumentToDelete(d)}
+                    aria-label={`Xóa tài liệu ${d.name}`}
+                    className="docite-table__action docite-table__action--danger"
+                  >
+                    <Trash2 size={13} aria-hidden="true" />
+                    <span>Xóa</span>
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </div>

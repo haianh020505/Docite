@@ -186,7 +186,7 @@ function AccountMenu({ session, onSettings, onLogout }: { session: Session; onSe
       </button>
       {open && (
         <div ref={focusFirstItem} className="docite-account-menu__popover" role="menu" onKeyDown={(event) => onMenuKeyDown(event, close)}>
-          {displayName !== session.email && <p className="docite-account-menu__email">{session.email}</p>}
+          <p className="docite-account-menu__email">{session.email}</p>
           <button type="button" role="menuitem" onClick={() => { close(); onSettings(); }}>
             <Settings size={16} aria-hidden="true" />
             <span>Cài đặt tài khoản</span>

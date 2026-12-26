@@ -272,3 +272,10 @@ test("history search shows focus", async ({ page }) => {
   await expect(page.locator(".docite-chat__history-search")).toHaveCSS("outline-style", "solid");
   await expect(page.locator(".docite-chat__history-search")).toHaveCSS("outline-width", "2px");
 });
+
+test("a long link stays in its bubble on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openChats(page, SENT, { "GET /v1/chat/sessions/:id/messages": { json: { items: [ask("a1", "Câu cũ của A"), message({ content: `https://congty.vn/${"tai-lieu-noi-bo-".repeat(8)}.pdf`.replaceAll("-", "_") })] } } });
+  const bubble = page.locator(".docite-chat__bubble").last();
+  expect(await bubble.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+});
