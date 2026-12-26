@@ -1,15 +1,16 @@
 /* Landing page. Every class starts with lp-. One field of cobalt, white paper and the yellow of a marker.
    The 282 pages of components/landing/stage/ move behind everything that has no background of its own. */
 .lp {
-  --lp-field: #12246c; /* FIELD in stage.ts: change both */
-  --lp-field-deep: #0d1b54;
+  --lp-field: var(--primitive-cobalt-900); /* FIELD in stage.ts: change both */
+  --lp-field-deep: var(--primitive-cobalt-950);
   --lp-cobalt: var(--color-brand-primary);
-  --lp-ink: #14204a;
-  --lp-ink-2: #46527a;
-  --lp-pale: #c5d1f2;
+  --lp-ink: var(--primitive-ink-950);
+  --lp-ink-2: var(--primitive-ink-600);
+  --lp-pale: #c9e6ea;
   --lp-line: rgb(255 255 255 / 24%);
-  --lp-rule: #cbd5ec;
-  --lp-mark: #ffe27a;
+  --lp-rule: var(--primitive-slate-200);
+  --lp-accent: var(--primitive-aqua-300);
+  --lp-mark: var(--primitive-marker); /* sources only */
   --lp-ease: cubic-bezier(.16, 1, .3, 1);
   --lp-print: "Times New Roman", Tinos, serif;
   position: relative;
@@ -21,7 +22,7 @@
 
 html:has(.lp) {
   scroll-padding-top: 96px; /* the sticky header, and some air */
-  background: #12246c;
+  background: var(--primitive-cobalt-900);
 }
 
 .lp ::selection {
@@ -55,7 +56,7 @@ html:has(.lp) {
 }
 
 .lp :focus-visible {
-  outline: 3px solid var(--lp-mark);
+  outline: 3px solid var(--lp-accent);
   outline-offset: 3px;
 }
 
@@ -111,7 +112,7 @@ html:has(.lp) {
 
 .lp-btn--solid {
   color: var(--lp-ink);
-  background: var(--lp-mark);
+  background: var(--lp-accent);
 }
 
 .lp-btn--solid:hover {
@@ -176,7 +177,7 @@ html:has(.lp) {
   border-radius: 10px;
   padding: 12px 18px;
   color: var(--lp-ink);
-  background: var(--lp-mark);
+  background: var(--lp-accent);
   font-weight: 600;
 }
 
@@ -223,7 +224,7 @@ html:has(.lp) {
   display: block;
   padding: 10px 0;
   color: var(--lp-pale);
-  text-decoration: none 3px var(--lp-mark);
+  text-decoration: none 3px var(--lp-accent);
   text-underline-offset: 8px;
 }
 
@@ -243,7 +244,7 @@ html:has(.lp) {
 }
 
 .lp-header .lp-btn:not(.lp-btn--line, .lp-btn--solid):hover {
-  color: var(--lp-mark);
+  color: var(--lp-accent);
 }
 
 .lp-header__nav {
@@ -267,7 +268,7 @@ html:has(.lp) {
 }
 
 .lp-header__icon:hover {
-  color: var(--lp-mark);
+  color: var(--lp-accent);
 }
 
 .lp-header__toggle {
@@ -437,7 +438,7 @@ html:has(.lp) {
 .lp-question:hover,
 .lp-question[aria-expanded="true"],
 .lp-question:is(:hover, [aria-expanded="true"]) svg {
-  color: var(--lp-mark);
+  color: var(--lp-accent);
 }
 
 .lp-question:hover svg {
@@ -662,7 +663,7 @@ html:has(.lp) {
 
 .lp-steps h3::before {
   display: block;
-  color: var(--lp-mark);
+  color: var(--lp-accent);
   content: counter(step);
 }
 
@@ -718,8 +719,8 @@ html:has(.lp) {
 }
 
 .lp-orgs button[aria-pressed="true"] {
-  border-color: var(--lp-mark);
-  color: var(--lp-mark);
+  border-color: var(--lp-accent);
+  color: var(--lp-accent);
 }
 
 .lp-result {
@@ -874,7 +875,7 @@ html:has(.lp) {
 }
 
 .lp-roles .is-yes {
-  background: linear-gradient(var(--lp-mark), var(--lp-mark)) no-repeat 50% 50% / 64px 30px;
+  background: linear-gradient(var(--lp-accent), var(--lp-accent)) no-repeat 50% 50% / 64px 30px;
 }
 
 .lp-roles .is-yes svg {
