@@ -112,12 +112,12 @@
 @font-face {
   font-family: "Be Vietnam Pro Fallback";
   font-weight: 400 500;
-  src: local("Arial");
+  src: local("Arial"), local("Liberation Sans"), local("Roboto"); /* Linux, Android */
   size-adjust: 108.6%;
 }
 @font-face {
   font-family: "Be Vietnam Pro Fallback";
   font-weight: 600 700;
-  src: local("Arial Bold");
+  src: local("Arial Bold"), local("Liberation Sans Bold"), local("Roboto Bold");
   size-adjust: 104.2%;
 }
