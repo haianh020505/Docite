@@ -1892,14 +1892,14 @@ label {
 }
 
 .docite-table th {
-  padding: 13px 18px;
+  padding: 13px 14px;
   border-bottom: 1px solid var(--docite-rule);
   font-weight: 750;
   white-space: nowrap;
 }
 
 .docite-table td {
-  padding: 14px 18px;
+  padding: 14px;
   border-bottom: 1px solid rgb(216 234 236 / 72%);
   color: var(--docite-ink-soft);
   font-size: 0.8125rem;
