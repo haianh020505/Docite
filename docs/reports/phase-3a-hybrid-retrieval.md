@@ -24,7 +24,9 @@ Plan: `docs/superpowers/plans/2026-12-25-phase-3a-hybrid-retrieval.md`.
   Rank Fusion (k = 60, mỗi bên 30 đoạn, giữ 12).
 - `ChromaVectorStore.sparse_search`: tạo index BM25 theo từng tổ chức từ chữ đã lưu trong Chroma ở lần hỏi
   đầu tiên, giữ trong bộ nhớ cho 8 tổ chức gần nhất, bỏ đi mỗi khi tổ chức đó có vector được ghi hoặc xóa.
-- Câu hỏi không có dấu, và có từ chỉ xuất hiện trong tài liệu sau khi bỏ dấu, được so với bản không dấu.
+  Nhiều người hỏi cùng lúc thì dùng chung một lần tạo.
+- Câu hỏi không có dấu, và có từ chỉ xuất hiện trong nội dung tài liệu sau khi bỏ dấu, được so với bản không
+  dấu. Tên file không được tính, vì người ta hay đặt tên file không dấu.
 - Luật từ chối giữ nguyên: đoạn gần nghĩa nhất dưới 0,80 thì từ chối.
 - Bỏ `sentence-transformers` khỏi `ai/pyproject.toml`: không có code nào dùng, và nó kéo theo PyTorch.
 - Khác plan hai điểm:
@@ -57,6 +59,9 @@ mọi lần chạy.
   phải, chưa chắc chắn.
 - Đoạn đúng nằm trong 12 đoạn đầu ở 147/147 câu. Reranker của Phase 3b có thể đưa nó lên cao hơn.
 - MRR của t2 giảm nhẹ, từ 0,873 xuống 0,859.
+- Đo lại sau khi sửa lỗi của lần review: mọi số về chất lượng giữ nguyên, trừ MRR dao động 0,839–0,840. Chroma
+  tìm gần đúng nên đôi khi bỏ sót một đoạn, và một câu (`t6-a10`) có thứ tự khác nhau giữa các lần chạy.
+- Thời gian ở bảng trên đo lúc máy rảnh. Khi máy đang mở trình duyệt, cùng bản đo ra 79 / 313 ms.
 
 ### Cùng câu hỏi, bỏ hết dấu
 
@@ -67,7 +72,8 @@ mọi lần chạy.
 | Từ chối nhầm | không đo | 1/147 (t4) |
 
 - Luật nhận diện chạy ở 155/155 câu tiếng Việt bỏ dấu, 0/25 câu tiếng Anh và 0/180 câu như đã viết.
-- Câu không dấu vẫn kém câu có dấu: đoạn đầu tiên thuộc sai tài liệu ở 18,4% số câu.
+- Câu không dấu vẫn kém câu có dấu: đoạn đầu tiên thuộc sai tài liệu ở 18,4% số câu, và 30,3% ở nhóm câu dễ
+  nhầm. Hai số này vượt ngưỡng cảnh báo D4 (10% và 20%).
 
 ### Câu hỏi đầu tiên của một tổ chức
 
@@ -82,12 +88,19 @@ dùng. Lần này gọi thẳng pipeline, không qua trình duyệt.
 
 ## Kiểm tra
 
-- Test và Ruff của `ai`, `evals`, API đều qua.
+- Test của `ai` (193), `evals` (64), API (128) đều qua, Ruff sạch ở các file đã sửa.
+- Một lần review độc lập xác nhận phần cách ly tổ chức, và tìm ra hai lỗi đã sửa kèm test: tên file không dấu làm
+  câu không dấu không được nhận ra; năm người hỏi cùng lúc tạo năm index (khoảng 305 MB).
 - Làm hỏng có chủ ý năm chỗ trong phần giữ index (không bỏ index khi ghi, giữ index cũ, bỏ lọc tổ chức, không
   giới hạn số lượng, không dùng lại): test bắt được cả năm.
 
 ## Rủi ro còn lại
 
+- Chưa đo lại câu trả lời của mô hình trên cả bộ câu hỏi. Đoạn gửi cho mô hình đã thay đổi, nên Phase 3b đo lại.
+- Bộ nhớ: một tổ chức lớn (3.700 đoạn) tốn khoảng 50 MB, 85 MB nếu có câu không dấu. Tám tổ chức cỡ đó cần
+  khoảng 680 MB (suy ra, chưa đo).
+- Câu không dấu chỉ gồm những âm tiết mà tài liệu cũng có chỗ viết không dấu thì không được nhận ra, ví dụ
+  "do thi hoa viet nam".
 - Bộ câu hỏi do dự án tự viết và có thể dùng lại từ của tài liệu, điều này có lợi cho BM25.
 - Câu hỏi đầu tiên sau khi khởi động lại hoặc sau khi tải tài liệu lên chậm hơn khoảng 1 giây.
 - Câu tiếng Anh trong tổ chức chỉ có tài liệu tiếng Việt có thể bị xem là câu không dấu.
