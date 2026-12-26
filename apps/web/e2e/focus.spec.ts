@@ -86,6 +86,7 @@ test("an answer is read aloud", async ({ page }) => {
   });
   await page.goto("/app/chat");
   const region = page.locator("[role=status].sr-only");
+  await expect(page.getByText("Câu trả lời.", { exact: true })).toBeVisible(); // nothing can be sent before
   await expect(region).toHaveCount(1); // there before anything happens, or its first change is not read
   await expect(region).toHaveText("");
   await page.getByRole("textbox", { name: /^Đặt câu hỏi/ }).fill("Phụ cấp?");
