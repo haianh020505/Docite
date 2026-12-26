@@ -356,16 +356,14 @@ export default function AuthPage() {
   }
 
   return (
-    <main className="docite-auth docite-ambient-bg">
-      <div className="docite-auth__orb docite-auth__orb--one" aria-hidden="true" />
-      <div className="docite-auth__orb docite-auth__orb--two" aria-hidden="true" />
+    <main className="docite-auth">
       <div className="docite-auth__layout">
         <section className="docite-auth__intro" aria-labelledby="auth-title">
           <Link to="/" className="docite-auth__back">
             <ArrowLeft size={16} aria-hidden="true" /> Quay lại trang chủ
           </Link>
           <div className="docite-auth__brand">
-            <DociteLogo variant="full" size="lg" />
+            <DociteLogo variant="full" size="lg" theme="dark" />
           </div>
           <div className="docite-auth__intro-copy">
             <p className="docite-auth__eyebrow"><Sparkles size={15} aria-hidden="true" /> Không gian tài liệu có căn cứ</p>

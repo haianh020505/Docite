@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { mockApi } from "./mock.ts";
 
+const FIELD = "rgb(18, 36, 108)";
+const AQUA = "rgb(133, 206, 209)";
+
 test("Tailwind text utilities work on buttons", async ({ page }) => {
   await mockApi(page);
   await page.goto("/app/members");
@@ -29,5 +32,18 @@ test("focus ring shows on the dark sidebar", async ({ page }) => {
   await page.keyboard.press("Tab"); // keyboard mode, so that focus-visible applies
   await link.focus();
   await expect(link).toHaveCSS("outline-style", "solid");
-  await expect(link).toHaveCSS("outline-color", "rgb(191, 219, 254)"); // 12:1 on the sidebar; the default cobalt has 1.7:1
+  await expect(link).toHaveCSS("outline-color", AQUA); // 7.9:1 on the sidebar; the default cobalt has 1.4:1
+});
+
+test("the landing page, sign-in and the app share their colours", async ({ page }) => {
+  await mockApi(page, { "POST /v1/auth/refresh": { status: 401, json: {} } });
+  await page.goto("/");
+  await expect(page.locator(".lp")).toHaveCSS("background-color", FIELD);
+  await expect(page.locator(".lp-hero .lp-btn--solid")).toHaveCSS("background-color", AQUA);
+  await page.goto("/auth");
+  await expect(page.locator(".docite-auth")).toHaveCSS("background-color", FIELD);
+  await mockApi(page);
+  await page.goto("/app/documents");
+  await expect(page.locator(".docite-app__sidebar")).toHaveCSS("background-image", new RegExp(FIELD.replace(/[()]/g, "\\$&")));
+  await expect(page.locator(".docite-app__sidebar .is-active")).toHaveCSS("color", AQUA);
 });
