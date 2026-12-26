@@ -6,7 +6,7 @@ const ANONYMOUS = { "POST /v1/auth/refresh": SIGNED_OUT };
 const UPDATED = "Mật khẩu đã được cập nhật. Vui lòng đăng nhập lại.";
 const OK = { json: { message: "ok" } };
 
-const submit = (page: Page) => page.getByRole("button", { name: "Đăng nhập vào không gian làm việc" });
+const submit = (page: Page) => page.getByRole("button", { name: "Đăng nhập", exact: true });
 const password = (page: Page) => page.getByLabel("Mật khẩu", { exact: true });
 
 test("password change is confirmed", async ({ page }) => {
@@ -113,4 +113,48 @@ test("show password by keyboard", async ({ page }) => {
   await password(page).focus();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Hiện mật khẩu" })).toBeFocused();
+});
+
+test("sign-in shows a real source", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockApi(page, ANONYMOUS);
+  await page.goto("/auth");
+  await expect(page.getByText("Theo Luật Doanh nghiệp 2020, tài sản góp vốn gồm những loại nào?")).toBeVisible();
+  await expect(page.getByText(/^Theo Điều\s34 Luật Doanh nghiệp 2020/)).toBeVisible();
+  const figure = page.getByRole("figure", { name: "luat-doanh-nghiep-2020.pdf, trang 25" });
+  await expect(figure).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => figure.locator("img").evaluate((picture: HTMLImageElement) => picture.complete && picture.naturalWidth)).toBeGreaterThan(0);
+  const frame = (await figure.locator(".docite-auth__page").boundingBox())!;
+  const mark = (await figure.locator("mark").boundingBox())!;
+  expect(mark.x).toBeGreaterThanOrEqual(frame.x);
+  expect(mark.y).toBeGreaterThanOrEqual(frame.y);
+  expect(mark.x + mark.width).toBeLessThanOrEqual(frame.x + frame.width);
+  expect(mark.y + mark.height).toBeLessThanOrEqual(frame.y + frame.height);
+});
+
+test.describe("sign-in on a phone", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 667 } });
+
+  test("phones get only the form", async ({ page }) => {
+    const pictures: string[] = [];
+    page.on("request", (request) => { if (request.resourceType() === "image" && request.url().includes("cited")) pictures.push(request.url()); });
+    await mockApi(page, ANONYMOUS);
+    await page.goto("/auth");
+    await expect(submit(page)).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("#login-email")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("figure")).toBeHidden();
+    await page.waitForLoadState("networkidle");
+    expect(pictures).toEqual([]);
+  });
+});
+
+test("the heading names the task", async ({ page }) => {
+  await mockApi(page, ANONYMOUS);
+  await page.goto("/auth");
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText("Đăng nhập");
+  await page.getByRole("tab", { name: "Tạo tổ chức" }).click();
+  await expect(heading).toHaveText("Tạo tổ chức mới");
+  await page.goto("/auth?recovery=1");
+  await expect(heading).toHaveText("Quên mật khẩu?");
 });

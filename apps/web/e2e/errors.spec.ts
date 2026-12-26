@@ -5,9 +5,9 @@ const SIGNED_OUT = { status: 401, json: { detail: "Phiên đăng nhập không h
 const NO_CONNECTION = "Không thể kết nối máy chủ.";
 
 async function logIn(page: Page) {
-  await page.getByLabel("Email doanh nghiệp").fill("admin@example.com");
+  await page.getByLabel("Email", { exact: true }).fill("admin@example.com");
   await page.getByLabel("Mật khẩu", { exact: true }).fill("mat-khau-thu");
-  await page.getByRole("button", { name: "Đăng nhập vào không gian làm việc" }).click();
+  await page.getByRole("button", { name: "Đăng nhập", exact: true }).click();
 }
 
 /** Opens the library, lets the access token expire, then changes the type of a document. */
