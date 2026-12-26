@@ -317,7 +317,7 @@ export default function AuthPage() {
             <button
               type="button"
               onClick={() => setShowPassword((prev) => !prev)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus-visible:outline-2 focus-visible:outline-[var(--docite-accent)] rounded p-1 transition-colors cursor-pointer"
+              className="docite-settings__password-toggle"
               aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
             >
               {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -341,7 +341,7 @@ export default function AuthPage() {
             <button
               type="button"
               onClick={() => setShowConfirmPassword((prev) => !prev)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus-visible:outline-2 focus-visible:outline-[var(--docite-accent)] rounded p-1 transition-colors cursor-pointer"
+              className="docite-settings__password-toggle"
               aria-label={showConfirmPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
             >
               {showConfirmPassword ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -480,7 +480,7 @@ export default function AuthPage() {
                       <button
                         type="button"
                         onClick={() => setShowPassword((prev) => !prev)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus-visible:outline-2 focus-visible:outline-[var(--docite-accent)] rounded p-1 transition-colors cursor-pointer"
+                        className="docite-settings__password-toggle"
                         aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                       >
                         {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -549,7 +549,7 @@ export default function AuthPage() {
                       <button
                         type="button"
                         onClick={() => setShowPassword((prev) => !prev)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus-visible:outline-2 focus-visible:outline-[var(--docite-accent)] rounded p-1 transition-colors cursor-pointer"
+                        className="docite-settings__password-toggle"
                         aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                       >
                         {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -616,7 +616,7 @@ export default function AuthPage() {
                       <button
                         type="button"
                         onClick={() => setShowPassword((prev) => !prev)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 focus-visible:outline-2 focus-visible:outline-[var(--docite-accent)] rounded p-1 transition-colors cursor-pointer"
+                        className="docite-settings__password-toggle"
                         aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
                       >
                         {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}

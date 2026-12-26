@@ -258,3 +258,28 @@ test("chat without documents, member", async ({ page }) => {
   await expect(page.getByText("Liên hệ quản trị viên để tải tài liệu lên.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Tải tài liệu lên" })).toHaveCount(0);
 });
+
+for (const width of [320, 360, 375]) {
+  test(`send button stays in the chat at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openChats(page, SENT);
+    await input(page).fill("Phụ cấp công tác ".repeat(20));
+    const form = (await page.locator(".docite-chat__composer form").boundingBox())!;
+    const button = (await send(page).boundingBox())!;
+    expect(button.x + button.width).toBeLessThanOrEqual(form.x + form.width + 0.5);
+  });
+}
+
+test("history icons keep their size", async ({ page }) => {
+  const title = "Quy trình xin nghỉ phép dài ngày của nhân viên chính thức";
+  await openChats(page, SENT, { "GET /v1/chat/sessions": { json: { items: [{ id: "a", title }] } } });
+  expect((await chat(page, title).locator("svg").boundingBox())!.width).toBeCloseTo(14, 1);
+});
+
+test("history search shows focus", async ({ page }) => {
+  await openChats(page, SENT);
+  await page.keyboard.press("Tab"); // keyboard mode, so that focus-visible applies
+  await page.getByRole("textbox", { name: "Tìm kiếm cuộc trò chuyện" }).focus();
+  await expect(page.locator(".docite-chat__history-search")).toHaveCSS("outline-style", "solid");
+  await expect(page.locator(".docite-chat__history-search")).toHaveCSS("outline-width", "2px");
+});

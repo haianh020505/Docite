@@ -110,14 +110,14 @@ export default function MessageBubble({ message, onCitationClick }: MessageBubbl
             <button
               type="button"
               onClick={() => void handleCopy()}
-              className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-slate-600 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="docite-chat__copy inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-slate-600 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
               aria-label={copied ? "Đã sao chép vào bộ nhớ tạm" : "Sao chép câu trả lời"}
               title={copied ? "Đã sao chép" : "Sao chép câu trả lời"}
             >
               {copied ? (
                 <>
-                  <Check size={12} className="text-emerald-600" aria-hidden="true" />
-                  <span className="text-emerald-600 font-medium">Đã chép</span>
+                  <Check size={12} className="text-[var(--docite-success)]" aria-hidden="true" />
+                  <span className="text-[var(--docite-success)] font-medium">Đã chép</span>
                 </>
               ) : (
                 <>
