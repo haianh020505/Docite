@@ -85,7 +85,7 @@ test("an answer is read aloud", async ({ page }) => {
     "POST /v1/chat/sessions/:id/messages": async () => { await wait; return { json: { id: "n", role: "assistant", content: "Ba trăm nghìn đồng.[[1]]", has_source: true, citations: [] } }; },
   });
   await page.goto("/app/chat");
-  const region = page.locator("[role=status].sr-only");
+  const region = page.locator(".docite-chat__window > [role=status].sr-only");
   await expect(page.getByText("Câu trả lời.", { exact: true })).toBeVisible(); // nothing can be sent before
   await expect(region).toHaveCount(1); // there before anything happens, or its first change is not read
   await expect(region).toHaveText("");

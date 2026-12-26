@@ -19,7 +19,7 @@
   --lp-ease: cubic-bezier(.16, 1, .3, 1);
   --lp-print: "Times New Roman", Tinos, serif;
   position: relative;
-  color: #fff;
+  color: var(--primitive-white);
   background: var(--lp-field);
   font-family: "Be Vietnam Pro", system-ui, sans-serif;
   line-height: 1.6;
@@ -121,17 +121,17 @@ html:has(.lp) {
 }
 
 .lp-btn--solid:hover {
-  background: #fff;
+  background: var(--primitive-white);
 }
 
 .lp-btn--line {
   border-color: rgb(255 255 255 / 55%);
-  color: #fff;
+  color: var(--primitive-white);
   background: var(--lp-field);
 }
 
 .lp-btn--line:hover {
-  border-color: #fff;
+  border-color: var(--primitive-white);
 }
 
 .lp-btn--ink {
@@ -238,7 +238,7 @@ html:has(.lp) {
 
 .lp-header nav a:hover,
 .lp-header nav a[aria-current] {
-  color: #fff;
+  color: var(--primitive-white);
 }
 
 .lp-header nav a[aria-current] {
@@ -283,7 +283,7 @@ html:has(.lp) {
 
 .lp-header__toggle {
   display: none;
-  color: #fff;
+  color: var(--primitive-white);
 }
 
 .lp-menu {
@@ -295,7 +295,7 @@ html:has(.lp) {
   overflow-y: auto;
   padding: 8px 32px 24px;
   border-top: 1.5px solid var(--lp-line);
-  color: #fff;
+  color: var(--primitive-white);
   background: var(--lp-field);
   box-shadow: 0 24px 40px -10px color-mix(in srgb, var(--lp-shade) 60%, transparent);
 }
@@ -550,7 +550,7 @@ html:has(.lp) {
 }
 
 .lp-number:hover {
-  background: #fff;
+  background: var(--primitive-white);
   transform: scale(1.12);
 }
 
@@ -690,7 +690,7 @@ html:has(.lp) {
   border-radius: 10px;
   padding: 18px 22px;
   color: var(--lp-ink);
-  background: #fff;
+  background: var(--primitive-white);
 }
 
 .lp-piece > svg {
@@ -718,7 +718,7 @@ html:has(.lp) {
   border: 1.5px solid rgb(255 255 255 / 45%);
   border-radius: 10px;
   padding: 0 18px;
-  color: #fff;
+  color: var(--primitive-white);
   background: var(--lp-field);
   font-weight: 600;
   cursor: pointer;
@@ -726,7 +726,7 @@ html:has(.lp) {
 }
 
 .lp-orgs button:hover {
-  border-color: #fff;
+  border-color: var(--primitive-white);
 }
 
 .lp-orgs button[aria-pressed="true"] {
@@ -739,7 +739,7 @@ html:has(.lp) {
   border-radius: 2px;
   padding: 24px 28px 28px;
   color: var(--lp-ink);
-  background: #fff;
+  background: var(--primitive-white);
   box-shadow: 0 50px 80px -30px color-mix(in srgb, var(--lp-shade) 80%, transparent);
 }
 
@@ -767,7 +767,7 @@ html:has(.lp) {
 
 .lp-toggle button[aria-pressed="true"] {
   border-color: var(--lp-cobalt);
-  color: #fff;
+  color: var(--primitive-white);
   background: var(--lp-cobalt);
 }
 
@@ -830,7 +830,7 @@ html:has(.lp) {
   position: relative;
   padding: 120px 0;
   color: var(--lp-ink);
-  background: #fff;
+  background: var(--primitive-white);
 }
 
 /* Laid out when it comes near: the first screen does not wait for the text below. */
@@ -1081,7 +1081,7 @@ html:has(.lp) {
 }
 
 .lp-footer nav a:hover {
-  color: #fff;
+  color: var(--primitive-white);
 }
 
 /* One column: the pages take the upper half of the screen, the text passes below and in front of them. */

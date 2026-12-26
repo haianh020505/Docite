@@ -748,6 +748,7 @@ label {
 }
 
 .docite-notice {
+  scroll-margin: 16px;
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -857,6 +858,7 @@ label {
 }
 
 .docite-dialog__text {
+  overflow-wrap: anywhere;
   color: var(--docite-ink-soft);
   font-size: 0.875rem;
   line-height: 1.55;
@@ -1938,6 +1940,7 @@ label {
 }
 
 .docite-member-card__name {
+  overflow-wrap: anywhere;
   margin: 0;
   color: var(--docite-ink);
   font-size: 0.875rem;
@@ -2383,6 +2386,7 @@ label {
 
   .docite-auth__top {
     flex-direction: row-reverse;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
   }
@@ -2447,6 +2451,11 @@ label {
     padding-right: 54px;
   }
 
+  /* Under 16px an iPhone zooms the page in when a field is touched. */
+  :is(.docite-field, .auth-field, .docite-chat__history-search input) {
+    font-size: 1rem;
+  }
+
   .docite-chat__history-search {
     padding-block: 0;
   }
@@ -2476,7 +2485,7 @@ label {
 
 /* The system replaces every colour, so what is chosen is told by a line. */
 @media (forced-colors: active) {
-  :is([aria-selected="true"], [aria-current="page"], [aria-pressed="true"]) {
+  :is([aria-selected="true"], [aria-current="page"], [aria-pressed="true"], .docite-field:focus, .auth-field:focus, .auth-otp__input:focus) {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }

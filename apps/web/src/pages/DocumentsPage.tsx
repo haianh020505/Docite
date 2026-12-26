@@ -9,6 +9,7 @@ import {
 import { apiErrorMessage, getSession } from "@/lib/auth";
 import { LIMITS } from "@/config/limits";
 import { formatMB } from "@/lib/format";
+import { glide } from "@/lib/scroll";
 import { useKeepFocus } from "@/lib/useKeepFocus";
 import type { DocItem, DocType, Session } from "@/lib/types";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -94,6 +95,12 @@ export default function DocumentsPage() {
     const timer = window.setTimeout(refresh, 0);
     return () => window.clearTimeout(timer);
   }, []);
+
+  // The list can be long: the message about a row stands above it.
+  const errorRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ behavior: glide(), block: "nearest" });
+  }, [error]);
 
   const processing = docs.some((d) => d.status === "Processing");
   useEffect(() => {
@@ -238,7 +245,7 @@ export default function DocumentsPage() {
       )}
 
       {(error ?? loadError) && (
-        <div className="docite-notice docite-notice--error mb-3" role="alert">
+        <div ref={errorRef} className="docite-notice docite-notice--error mb-3" role="alert">
           <AlertCircle size={18} aria-hidden="true" />
           <span>{error ?? loadError}</span>
         </div>

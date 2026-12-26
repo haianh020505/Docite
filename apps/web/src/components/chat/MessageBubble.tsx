@@ -12,6 +12,7 @@ interface MessageBubbleProps {
 
 export default function MessageBubble({ message, onCitationClick }: MessageBubbleProps) {
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
   const [preview, setPreview] = useState<{ citation: Citation; anchor: HTMLElement } | null>(null);
   const leaveTimer = useRef<number>(undefined);
   const citations = message.citations ?? [];
@@ -45,8 +46,9 @@ export default function MessageBubble({ message, onCitationClick }: MessageBubbl
       await navigator.clipboard.writeText(copyText(message.content, citations));
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
+      setCopyFailed(false);
     } catch {
-      // ignore clipboard error
+      setCopyFailed(true); // stays until a copy works
     }
   }
 
@@ -102,7 +104,8 @@ export default function MessageBubble({ message, onCitationClick }: MessageBubbl
           </div>
         )}
         {message.role === "assistant" && (
-          <div className="mt-1 flex items-center justify-end">
+          <div className="mt-1 flex items-center justify-end gap-2">
+            <span role="status" className={copyFailed ? "text-xs text-[var(--docite-danger)]" : "sr-only"}>{copyFailed ? "Không sao chép được. Hãy chọn chữ rồi sao chép." : copied && "Đã sao chép."}</span>
             <button
               type="button"
               onClick={() => void handleCopy()}

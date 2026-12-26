@@ -60,7 +60,14 @@ export default function ChatPage() {
     // Only a hint: when this fails, the normal empty state stays.
     void backendDocuments().then(({ items }) => setNoDocuments(!items.some((item) => item.status === "Ready"))).catch(() => {});
   }, []);
-  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: glide() }); }, [sessions, pending, selectedId]);
+  useEffect(() => {
+    const end = messagesEndRef.current;
+    const room = end?.parentElement;
+    const last = pending ? null : [...(room?.querySelectorAll(".docite-chat__message") ?? [])].at(-1);
+    // An answer longer than what is in view opens at its first line, not at its end.
+    const long = last && room && last.clientHeight > Math.min(room.clientHeight, window.innerHeight) * 0.8;
+    (long ? last : end)?.scrollIntoView({ behavior: glide() });
+  }, [sessions, pending, selectedId]);
 
   const selected = sessions.find((item) => item.id === selectedId);
   const messages = selected?.messages ?? [];
@@ -181,7 +188,7 @@ export default function ChatPage() {
     <div className="docite-page docite-page--chat">
       <div className="docite-page__header"><div className="docite-page__header-copy"><h1 className="docite-page__title">Hỏi đáp tài liệu</h1></div><div className="flex flex-wrap gap-2"><button ref={historyButtonRef} type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen((open) => !open)} className="docite-btn docite-btn--secondary docite-btn--sm lg:!hidden">Lịch sử{listLoaded && ` (${sessions.length})`}</button><NewConversationButton onClick={() => selectChat(null)} /></div></div>
       <div className="docite-chat__layout grid grid-cols-1 gap-5 lg:grid-cols-12"><ConversationHistory ref={historyRef} sessions={sessions} notReady={listLoaded || sessions.length > 0 ? undefined : loadError ? "Chưa tải được danh sách." : "Đang tải…"} selectedId={selectedId} onSelect={selectChat} onRename={setRenameTarget} onDelete={setDeleteTarget} className={`${historyOpen ? "" : "max-lg:!hidden"} ${source ? "lg:!hidden" : "lg:col-span-4 xl:col-span-3"}`} /><section className={`docite-panel docite-chat__window min-w-0 ${source ? "lg:col-span-7" : "lg:col-span-8 xl:col-span-9"}`} aria-label="Cửa sổ hỏi đáp">
-        <div className="docite-chat__messages space-y-4 overflow-y-auto pr-1">
+        <div className="docite-chat__messages flex flex-col space-y-4 overflow-y-auto pr-1">
           {unopenedId || (!listLoaded && !loadError && !selectedId && !waitingHere) ? (
             <div className="docite-empty my-auto flex-1 justify-center">
               {messagesFailed

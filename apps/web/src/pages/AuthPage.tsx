@@ -99,7 +99,10 @@ export default function AuthPage() {
   );
   const activeTab = tabs.find((item) => item.id === tab) ?? tabs[0];
   const description = recoveryStep ? "Khôi phục quyền truy cập ngay trong cùng một cửa sổ." : activeTab.description;
-  const fieldClass = (field: string, base = "auth-field") => invalidFields.includes(field) ? `${base} auth-field--error` : base;
+  const fieldState = (field: string) => {
+    const invalid = invalidFields.includes(field);
+    return { className: `auth-field ${invalid ? "auth-field--error" : ""}`, "aria-invalid": invalid || undefined };
+  };
 
   useEffect(() => {
     if (!resendAt) return;
@@ -455,7 +458,7 @@ export default function AuthPage() {
                       <label htmlFor="login-email">Email</label>
                       <input
                         id="login-email"
-                        className={fieldClass("email")}
+                        {...fieldState("email")}
                         type="email"
                         required
                         autoComplete="email"
@@ -470,7 +473,7 @@ export default function AuthPage() {
                       <div className="relative">
                         <input
                           id="login-password"
-                          className={fieldClass("password")}
+                          {...fieldState("password")}
                           type={showPassword ? "text" : "password"}
                           required
                           autoComplete="current-password"
@@ -508,7 +511,7 @@ export default function AuthPage() {
                       <label htmlFor="register-tenant">Tên tổ chức</label>
                       <input
                         id="register-tenant"
-                        className={fieldClass("tenant")}
+                        {...fieldState("tenant")}
                         required
                         autoComplete="organization"
                         value={tenantName}
@@ -521,7 +524,7 @@ export default function AuthPage() {
                       <label htmlFor="register-email">Email quản trị viên</label>
                       <input
                         id="register-email"
-                        className={fieldClass("email")}
+                        {...fieldState("email")}
                         type="email"
                         required
                         autoComplete="email"
@@ -536,12 +539,12 @@ export default function AuthPage() {
                       <div className="relative">
                         <input
                           id="register-password"
-                          className={fieldClass("password")}
+                          {...fieldState("password")}
                           type={showPassword ? "text" : "password"}
                           required
                           minLength={LIMITS.minPasswordLength}
                           autoComplete="new-password"
-                          aria-invalid={passwordTooShort || undefined}
+                          aria-invalid={passwordTooShort || invalidFields.includes("password") || undefined}
                           aria-describedby={passwordTooShort ? passwordMessageId : undefined}
                           value={password}
                           onChange={(event) => setPassword(event.target.value)}
@@ -575,7 +578,7 @@ export default function AuthPage() {
                       <label htmlFor="invite-code">Mã mời</label>
                       <input
                         id="invite-code"
-                        className={fieldClass("code")}
+                        {...fieldState("code")}
                         required
                         autoComplete="off"
                         value={inviteCode}
@@ -588,7 +591,7 @@ export default function AuthPage() {
                       <label htmlFor="invite-email">Email của bạn</label>
                       <input
                         id="invite-email"
-                        className={fieldClass("email")}
+                        {...fieldState("email")}
                         type="email"
                         required
                         autoComplete="email"
@@ -603,12 +606,12 @@ export default function AuthPage() {
                       <div className="relative">
                         <input
                           id="invite-password"
-                          className={fieldClass("password")}
+                          {...fieldState("password")}
                           type={showPassword ? "text" : "password"}
                           required
                           minLength={LIMITS.minPasswordLength}
                           autoComplete="new-password"
-                          aria-invalid={passwordTooShort || undefined}
+                          aria-invalid={passwordTooShort || invalidFields.includes("password") || undefined}
                           aria-describedby={passwordTooShort ? passwordMessageId : undefined}
                           value={password}
                           onChange={(event) => setPassword(event.target.value)}
