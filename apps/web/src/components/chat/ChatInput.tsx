@@ -37,7 +37,7 @@ export default function ChatInput({ value, onChange, onSubmit, placeholder, read
           <Send size={15} aria-hidden="true" />
         </button>
       </form>
-      {hint && <p id={hintId} className="mt-2 text-xs text-slate-600">{hint}</p>}
+      {hint && <p id={hintId} className="mt-2 text-xs text-[var(--docite-ink-soft)]">{hint}</p>}
     </div>
   );
 }

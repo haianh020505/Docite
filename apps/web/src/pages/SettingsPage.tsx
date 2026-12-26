@@ -1,4 +1,4 @@
-import { Eye, EyeOff, KeyRound, Save, ShieldCheck, UserRound } from "lucide-react";
+import { Eye, EyeOff, KeyRound, Save } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import OtpInput from "@/components/OtpInput";
@@ -170,7 +170,6 @@ export default function SettingsPage() {
 
       <section className="docite-panel docite-panel--padded docite-settings__card" aria-labelledby="profile-title">
         <div className="docite-settings__card-heading">
-          <span className="docite-settings__icon"><UserRound size={18} /></span>
           <div><h2 id="profile-title">Hồ sơ cá nhân</h2><p>Cập nhật cách tên của bạn hiển thị trong Docite.</p></div>
         </div>
         <form onSubmit={saveProfile} className="docite-settings__form">
@@ -184,7 +183,7 @@ export default function SettingsPage() {
       </section>
 
       <section className="docite-panel docite-panel--padded docite-settings__card" aria-labelledby="security-title">
-        <div className="docite-settings__card-heading"><span className="docite-settings__icon"><ShieldCheck size={18} /></span><div><h2 id="security-title">Bảo mật</h2><p>Đổi mật khẩu để bảo vệ tài khoản của bạn.</p></div></div>
+        <div className="docite-settings__card-heading"><div><h2 id="security-title">Bảo mật</h2><p>Đổi mật khẩu để bảo vệ tài khoản của bạn.</p></div></div>
         <form onSubmit={savePassword} className="docite-settings__form">
           {passwordInput("current", "Mật khẩu hiện tại", "current-password")}
           {passwordInput("next", "Mật khẩu mới", "new-password")}

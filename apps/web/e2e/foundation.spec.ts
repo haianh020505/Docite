@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { contrast } from "./layout.ts";
-import { member, message, mockApi } from "./mock.ts";
+import { ACCOUNT, MEMBER, document, documentList, invite, member, message, mockApi } from "./mock.ts";
 
 const FIELD = "rgb(18, 36, 108)";
 const AQUA = "rgb(133, 206, 209)";
@@ -102,3 +102,80 @@ for (const width of [320, 360, 375]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   });
 }
+
+for (const [role, account] of [["admin", ACCOUNT], ["member", MEMBER]] as const) {
+  test(`one scale of type in the app, ${role}`, async ({ page }) => {
+    const source = { document_id: "doc-1", filename: "quy-che.pdf", page_number: 4, excerpt: "Phụ cấp.", chunk_index: 0, section_path: "Điều 7" };
+    await mockApi(page, {
+      "GET /v1/auth/me": { json: account },
+      "GET /v1/documents": { json: documentList(document(), document({ id: "doc-2", status: "failed", error_message: "Lỗi đọc tệp." })) },
+      "GET /v1/chat/sessions": { json: { items: [{ id: "a", title: "Chat A" }] } },
+      "GET /v1/chat/sessions/:id/messages": { json: { items: [message({ id: "q", role: "user", content: "Phụ cấp?" }), message({ content: "Có.[[1]]", sources: [source] }), message({ id: "m2", sources: [source, { deleted: true }] }), message({ id: "m3" })] } },
+      "GET /v1/members": { json: { items: [member(), member({ id: "user-2", email: "b@example.com", display_name: "Trần B", role: "member", is_active: false })] } },
+      "GET /v1/members/invites": { json: { items: [invite(), invite({ id: "i2", status: "revoked" })] } },
+    });
+    const odd: string[] = [];
+    const read = async (screen: string) => {
+      odd.push(...await page.evaluate((screen) => {
+        const found: string[] = [];
+        const walker = globalThis.document.createTreeWalker(globalThis.document.body, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+          const owner = walker.currentNode.parentElement!;
+          const text = walker.currentNode.textContent!.trim();
+          if (!text || !owner.checkVisibility() || owner.closest("[aria-label=Docite], .sr-only, script, style")) continue;
+          const { fontSize, fontWeight } = getComputedStyle(owner);
+          if (!["12px", "14px", "16px", "24px"].includes(fontSize) || !["400", "600", "700"].includes(fontWeight)) found.push(`${screen}: ${text.slice(0, 30)} ${fontSize} ${fontWeight}`);
+        }
+        return found;
+      }, screen));
+    };
+    for (const width of [1440, 375]) {
+      await page.setViewportSize({ width, height: 900 });
+      for (const path of ["chat", "documents", "settings", ...(role === "admin" ? ["members"] : [])]) {
+        await page.goto(`/app/${path}`);
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await page.waitForLoadState("networkidle");
+        await read(`${path} ${width}`);
+        if (path === "members") {
+          await page.getByRole("tab", { name: "Thành viên" }).click();
+          await read(`member list ${width}`);
+        }
+      }
+    }
+    expect([...new Set(odd)]).toEqual([]);
+  });
+}
+
+test("buttons share a radius and labels stay round", async ({ page }) => {
+  await mockApi(page, { "GET /v1/documents": { json: documentList(document()) }, "GET /v1/members/invites": { json: { items: [invite()] } } });
+  for (const path of ["chat", "documents", "members", "settings"]) {
+    await page.goto(`/app/${path}`);
+    await page.waitForLoadState("networkidle");
+    for (const button of await page.locator(".docite-btn").locator("visible=true").all()) await expect(button).toHaveCSS("border-radius", "10px");
+  }
+  await page.goto("/app/documents");
+  await expect(page.locator(".docite-status").locator("visible=true").first()).toHaveCSS("border-radius", "999px");
+});
+
+test("quota is said once, and only to the admin", async ({ page }) => {
+  await mockApi(page, { "GET /v1/documents": { json: documentList(document()) } });
+  await page.goto("/app/documents");
+  await expect(page.getByText("1,0 / 200 MB")).toBeVisible();
+  await expect(page.getByText("200 MB").locator("visible=true")).toHaveCount(1);
+  await mockApi(page, { "GET /v1/auth/me": { json: MEMBER }, "GET /v1/documents": { json: documentList(document()) } });
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.getByText("200 MB")).toHaveCount(0);
+  await expect(page.locator(".docite-quota")).toHaveCount(0);
+});
+
+test("only the dot of a file in progress moves", async ({ page }) => {
+  await mockApi(page, { "GET /v1/documents": { json: documentList(document({ status: "processing" })) } });
+  await page.goto("/app/documents");
+  const label = page.locator(".docite-status--processing").locator("visible=true");
+  await expect(label).toHaveCSS("animation-name", "none"); // a label that fades is unreadable half of the time
+  const dot = () => label.evaluate((el) => getComputedStyle(el, "::before").animationName);
+  expect(await dot()).not.toBe("none");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await dot()).toBe("none");
+});
