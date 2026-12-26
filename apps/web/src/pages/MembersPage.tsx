@@ -356,7 +356,7 @@ export default function MembersPage() {
                   <select
                     value={role}
                     onChange={(e) => setRole(e.target.value as Role)}
-                    className="docite-field !min-h-[38px] !py-1.5 !px-3 text-xs min-w-0 max-w-full"
+                    className="docite-field pointer-fine:!min-h-[38px] !py-1.5 !px-3 text-xs min-w-0 max-w-full"
                     aria-label="Phân quyền vai trò"
                   >
                     <option value="member">Thành viên (Member) — Dùng nhiều lần, chỉ hỏi đáp</option>

@@ -1628,8 +1628,8 @@ label {
 
 .docite-citation-number {
   display: inline-grid;
-  min-width: 20px;
-  height: 20px;
+  min-width: 24px;
+  height: 24px;
   margin-inline: 2px;
   place-items: center;
   border-radius: var(--radius-pill);
@@ -2814,5 +2814,39 @@ label {
   .auth-otp__input,
   .docite-auth__tab {
     transition: none;
+  }
+}
+
+/* A finger needs more room than a pointer. The number in a sentence stays the height of its line. */
+@media (pointer: coarse) {
+  :is(.docite-app, .docite-auth, .docite-member-menu) :is(button, a[href], select, input):not(.docite-citation-number, .sr-only) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .docite-chat__history-search {
+    padding-block: 0;
+  }
+
+  .docite-chat__session-wrap .docite-chat__session {
+    padding-right: 54px;
+  }
+
+  .docite-chat__session-menu-trigger {
+    right: 4px;
+  }
+
+  .docite-chat__footer a {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* The room for the finger overlaps the empty space around the text, so nothing is pushed apart. */
+  .docite-document-link {
+    margin-block: -12px;
+  }
+
+  .docite-chat__copy {
+    margin-block: -10px;
   }
 }

@@ -8,6 +8,7 @@ import {
 } from "@/lib/backendApi";
 import { apiErrorMessage, getSession } from "@/lib/auth";
 import { LIMITS } from "@/config/limits";
+import { formatMB } from "@/lib/format";
 import type { DocItem, DocType, Session } from "@/lib/types";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import DocumentReader from "@/components/DocumentReader";
@@ -190,7 +191,7 @@ export default function DocumentsPage() {
         value={d.docType ?? ""}
         onChange={(e) => changeDocumentType(d, (e.target.value || null) as DocType | null)}
         aria-label={`Loại tài liệu của ${d.name}`}
-        className="docite-field !min-h-[38px] !py-1.5 !px-3 text-xs max-w-[12rem]"
+        className="docite-field pointer-fine:!min-h-[38px] !py-1.5 !px-3 text-xs max-w-[12rem]"
       >
         {/* The automatic option names the type detection applied. */}
         <DocTypeOptions autoLabel={d.docType === null ? docTypeText(d) : docTypeLabel(null)} />
@@ -226,7 +227,7 @@ export default function DocumentsPage() {
           <div className="docite-quota__summary">
             <h2 id="quota-title" className="docite-quota__summary-label">Hạn mức kho lưu trữ</h2>
             <span className="docite-quota__summary-value">
-              {summary.count} / {maxDocuments} tài liệu · {summary.totalMB.toFixed(1)} / {maxTotalMB} MB
+              {summary.count} / {maxDocuments} tài liệu · {formatMB(summary.totalMB)} / {maxTotalMB} MB
             </span>
           </div>
           <div className="docite-quota__grid">
@@ -242,7 +243,7 @@ export default function DocumentsPage() {
             <div className="docite-quota__metric">
               <div className="docite-quota__metric-head">
                 <span>Dung lượng đã sử dụng</span>
-                <strong>{summary.totalMB.toFixed(1)} / {maxTotalMB} MB</strong>
+                <strong>{formatMB(summary.totalMB)} / {maxTotalMB} MB</strong>
               </div>
               <div className="docite-quota__track" role="progressbar" aria-label="Hạn mức dung lượng lưu trữ" aria-valuemin={0} aria-valuemax={maxTotalMB} aria-valuenow={summary.totalMB}>
                 <div className="docite-quota__fill docite-quota__fill--teal" style={{ width: `${mbPercent}%` }} />
