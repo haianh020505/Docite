@@ -158,3 +158,22 @@ test("the heading names the task", async ({ page }) => {
   await page.goto("/auth?recovery=1");
   await expect(heading).toHaveText("Quên mật khẩu?");
 });
+
+for (const width of [375, 1024, 1440]) {
+  test(`sign-in does not move when the fonts come late, ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 823 });
+    await page.addInitScript(() => {
+      const moved = globalThis as unknown as { moved: number };
+      moved.moved = 0;
+      new PerformanceObserver((list) => { for (const entry of list.getEntries()) moved.moved += (entry as PerformanceEntry & { value: number }).value; }).observe({ type: "layout-shift", buffered: true });
+    });
+    // The worst case: the accented letters are there and the plain ones still come from the fallback.
+    await page.route(/latin-(?!ext)[^/]*\.woff2$/, async (route) => { await new Promise((resolve) => setTimeout(resolve, 700)); await route.continue(); });
+    await mockApi(page, ANONYMOUS);
+    await page.goto("/auth");
+    await expect(submit(page)).toBeEnabled();
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(300); // a frame after the last font, and the observer's report
+    expect(await page.evaluate(() => (globalThis as unknown as { moved: number }).moved)).toBeLessThanOrEqual(0.05);
+  });
+}

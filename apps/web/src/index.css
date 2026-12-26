@@ -87,7 +87,7 @@
   --docite-danger: var(--primitive-red-700);
   --docite-success: var(--primitive-green-700);
   --docite-warning: var(--primitive-amber-700);
-  --docite-font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+  --docite-font-sans: "Be Vietnam Pro", "Be Vietnam Pro Fallback", system-ui, sans-serif;
   --docite-font-mono: ui-monospace, monospace;
   --docite-radius-sm: var(--radius-sm);
   --docite-radius-md: var(--radius-md);
@@ -2280,8 +2280,9 @@ label {
   color: var(--primitive-aqua-100);
 }
 
+/* Widths in em, not ch: ch is the width of the 0 in the font, so the lines would break anew when the font arrives. */
 .docite-auth__slogan {
-  max-width: 12ch;
+  max-width: 8.4em;
   margin: 0;
   color: #fff;
   font-size: clamp(2.25rem, 4vw, 3.5rem);
@@ -2292,7 +2293,7 @@ label {
 
 .docite-auth__source {
   display: grid;
-  max-width: 60ch;
+  max-width: 36em;
   gap: 8px;
   font-size: 1rem;
   line-height: 1.6;

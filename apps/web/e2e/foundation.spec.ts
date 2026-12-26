@@ -21,7 +21,7 @@ test("fonts come from the site", async ({ page }) => {
   await page.evaluate(() => document.fonts.ready);
   expect([...hosts].filter((host) => /googleapis|gstatic/.test(host))).toEqual([]);
   const faces = await page.evaluate(() => [...document.fonts].map((face) => ({ family: face.family.replaceAll('"', ""), loaded: face.status === "loaded" })));
-  expect([...new Set(faces.map(({ family }) => family))]).toEqual(["Be Vietnam Pro"]);
+  expect([...new Set(faces.map(({ family }) => family))]).toEqual(["Be Vietnam Pro", "Be Vietnam Pro Fallback"]);
   expect(faces.some(({ loaded }) => loaded)).toBe(true);
   await expect(page.locator("body")).toHaveCSS("font-family", /^"Be Vietnam Pro"/);
 });
