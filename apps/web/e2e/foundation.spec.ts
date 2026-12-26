@@ -78,3 +78,13 @@ test("text reaches 4.5:1", async ({ page, context }) => {
 
   expect(Object.entries(found).filter(([, ratio]) => ratio < 4.5)).toEqual([]);
 });
+
+test("title follows the page", async ({ page }) => {
+  await mockApi(page);
+  await page.goto("/app/chat");
+  await expect(page).toHaveTitle("Hỏi đáp tài liệu · Docite");
+  await page.getByRole("link", { name: "Kho tài liệu", exact: true }).click();
+  await expect(page).toHaveTitle("Kho tài liệu · Docite");
+  await page.goBack();
+  await expect(page).toHaveTitle("Hỏi đáp tài liệu · Docite");
+});
