@@ -1190,6 +1190,10 @@ label {
   transition: color var(--motion-fast) var(--docite-ease), background-color var(--motion-fast) var(--docite-ease), border-color var(--motion-fast) var(--docite-ease), transform var(--motion-fast) var(--docite-ease);
 }
 
+.docite-chat__session svg {
+  flex: none;
+}
+
 .docite-chat__session:hover {
   color: var(--docite-ink);
   border-color: var(--docite-rule);
@@ -1213,6 +1217,11 @@ label {
   padding: 8px 10px;
   color: var(--docite-ink-muted);
   background: var(--docite-surface-soft);
+}
+
+.docite-chat__history-search:has(:focus-visible) {
+  outline: 2px solid var(--docite-accent);
+  outline-offset: 2px;
 }
 
 .docite-chat__history-search input {
@@ -1406,6 +1415,7 @@ label {
 }
 
 .docite-chat__input {
+  min-width: 0;
   min-height: 48px;
   flex: 1;
   padding: 11px 14px;
