@@ -6,9 +6,9 @@ Plan: `docs/superpowers/plans/2026-12-25-phase-3b-reranker-refusal.md`.
 
 ## Kết luận
 
-- **17/33 câu không có đáp án bị từ chối ngay, không gọi mô hình.** Trước đây là 0/33. Đổi lại, 1/147 câu có
-  đáp án bị từ chối nhầm.
-- **Đoạn đúng đứng đầu ở 120/147 câu**, trước là 109. Recall@5 từ 0,959 lên 0,973, MRR từ 0,840 lên 0,884.
+- **17/33 câu không có đáp án bị từ chối ngay, không gọi mô hình.** Trước đây là 0/33. Không câu nào
+  trong 147 câu có đáp án bị từ chối nhầm.
+- **Đoạn đúng đứng đầu ở 121/147 câu**, trước là 109. Recall@5 từ 0,959 lên 0,980, MRR từ 0,840 lên 0,890.
 - **Câu gõ không dấu: Recall@5 từ 0,816 lên 0,884**, không câu nào bị từ chối nhầm.
 - Mỗi câu hỏi chậm thêm khoảng 1 giây. API cần khoảng 1,4 GB RAM, nhiều hơn trước khoảng 500 MB.
 - **Docite vẫn có thể trả lời sai kèm trích dẫn.** Bộ câu hỏi còn ít nhất hai câu như vậy.
@@ -22,8 +22,11 @@ Plan: `docs/superpowers/plans/2026-12-25-phase-3b-reranker-refusal.md`.
 
 - `retrieval/rerank.py`: cross-encoder `mmarco-mMiniLMv2-L12-H384-v1` bản nén (119 MB, Apache-2.0) đọc câu hỏi
   cùng từng đoạn rồi cho điểm.
-- `retrieve()`: tìm theo nghĩa, tìm theo từ, trộn, giữ 8 đoạn, chấm điểm lại. Điểm cao nhất dưới −2,4 thì từ chối.
-- Reranker lỗi: ghi log, dùng thứ tự trước khi chấm, không từ chối câu nào.
+- `retrieve()`: tìm theo nghĩa, tìm theo từ, trộn, giữ 8 đoạn, chấm điểm lại. Điểm cao nhất dưới −2,4 thì từ chối,
+  chỉ khi câu hỏi là một vế, không có dấu phẩy, dấu chấm hay xuống dòng ở giữa.
+- Reranker lỗi: ghi log, dùng thứ tự trước khi chấm, không từ chối câu nào. Tải mô hình lỗi thì 5 phút sau mới
+  thử lại.
+- Reranker xử lý lần lượt từng câu, để nhiều câu hỏi đầu tiên cùng lúc không tải mô hình nhiều lần.
 - Câu không dấu được chấm với đoạn đã bỏ dấu. Chấm với đoạn có dấu thì bản thử từ chối nhầm 36/147 câu.
 - Tên mô hình cố định trong code. Biến `RERANKER_MODEL` trong `.env` cũ bị bỏ qua, vì ngưỡng −2,4 chỉ đúng với một
   mô hình.
@@ -35,54 +38,75 @@ Plan: `docs/superpowers/plans/2026-12-25-phase-3b-reranker-refusal.md`.
 
 ### Cửa kiểm tra
 
-Các mức này được chốt trước khi đo.
+Các mức này được chốt trước khi đo. Cột cuối đo lại sau khi sửa lỗi của lần review.
 
-| | Yêu cầu | Đo được |
-|---|---|---|
-| Thời gian p50 / p95 | ≤ 1.500 / 3.000 ms | 1.019 / 1.801 ms |
-| Từ chối câu không có đáp án | ≥ 17/33 | 17/33 |
-| Từ chối nhầm | ≤ 1/147 | 1/147 (`t4-a06`) |
-| Recall@5 | ≥ 0,959 | 0,973 |
-| Tổ chức mất nhiều nhất | ≤ 1 câu | 1 câu |
+| | Yêu cầu | Lần đầu | Bản cuối |
+|---|---|---|---|
+| Thời gian p50 / p95 | ≤ 1.500 / 3.000 ms | 1.019 / 1.801 ms | 1.203 / 2.338 ms |
+| Từ chối câu không có đáp án | ≥ 17/33 | 17/33 | 17/33 |
+| Từ chối nhầm | ≤ 1/147 | 1/147 (`t4-a06`) | 0/147 |
+| Recall@5 | ≥ 0,959 | 0,973 | 0,980 |
+| Tổ chức mất nhiều nhất | ≤ 1 câu | 1 câu | 1 câu |
 
-Số câu bị từ chối đạt vừa đúng mức tối thiểu.
+Số câu bị từ chối đạt vừa đúng mức tối thiểu. Lần đo cuối chạy khi máy chỉ còn khoảng 1 GB RAM trống.
 
 ### Trước và sau
 
 | | Phase 3a | Phase 3b |
 |---|---|---|
-| Recall@5 | 0,959 | **0,973** |
-| MRR | 0,840 | **0,884** |
-| Đoạn đúng đứng đầu | 109/147 | **120/147** |
+| Recall@5 | 0,959 | **0,980** |
+| MRR | 0,840 | **0,890** |
+| Đoạn đúng đứng đầu | 109/147 | **121/147** |
 | Đoạn đầu tiên thuộc sai tài liệu | 0,020 | 0 |
 | Từ chối câu không có đáp án | 0/33 | **17/33** |
-| Từ chối nhầm | 0/147 | 1/147 |
+| Từ chối nhầm | 0/147 | 0/147 |
 
 | Recall@5 | t1 | t2 | t3 | t4 | t5 | t6 |
 |---|---|---|---|---|---|---|
 | Phase 3a | 0,969 | 1,000 | 1,000 | 1,000 | 0,824 | 0,882 |
-| Phase 3b | 0,969 | 1,000 | 1,000 | 0,941 | 0,882 | 1,000 |
+| Phase 3b | 0,969 | 1,000 | 1,000 | 1,000 | 0,882 | 1,000 |
 
-- Thêm được `t1-a16`, `t5-a03`, `t6-a13`, `t6-c03`. Mất `t1-a24` và `t4-a06`.
+- Thêm được `t1-a16`, `t5-a03`, `t6-a13`, `t6-c03`. Mất `t1-a24`.
 - Khả năng từ chối khác nhau nhiều giữa các tổ chức: `t4` và `t5` từ chối 3/3 câu, `t2` 2/8, `t6` 0/3.
 
 ### Chọn ngưỡng
 
-Luật: trên lưới 0,1, lấy giá trị cao nhất mà chỉ từ chối nhầm tối đa 1/147, rồi lùi một bước.
+Luật ban đầu: trên lưới 0,1, lấy giá trị cao nhất mà chỉ từ chối nhầm tối đa 1/147, rồi lùi một bước. Khi mọi câu
+đều có thể bị từ chối, luật cho −2,4. Bảng dưới tính với bản cuối, chỉ từ chối câu một vế:
 
 | Ngưỡng | Từ chối đúng | Từ chối nhầm | Recall@5 |
 |---|---|---|---|
-| −4,0 | 7/33 | 1/147 | 0,973 |
-| −3,0 | 14/33 | 1/147 | 0,973 |
-| **−2,4 (dùng)** | **17/33** | **1/147** | **0,973** |
-| −2,3 | 18/33 | 1/147 | 0,973 |
-| −2,2 | 18/33 | 2/147 | 0,966 |
-| −1,0 | 21/33 | 3/147 | 0,959 |
-| 0,0 | 23/33 | 6/147 | 0,939 |
-| 1,0 | 26/33 | 17/147 | 0,878 |
+| −3,0 | 14/33 | 0/147 | 0,980 |
+| **−2,4 (dùng)** | **17/33** | **0/147** | **0,980** |
+| −2,3 | 18/33 | 0/147 | 0,980 |
+| −2,2 | 18/33 | 1/147 | 0,973 |
+| −1,4 | 20/33 | 1/147 | 0,973 |
+| −1,0 | 21/33 | 2/147 | 0,966 |
+| 0,0 | 23/33 | 4/147 | 0,952 |
+| 1,0 | 26/33 | 13/147 | 0,891 |
 
-Ngưỡng được chọn trên chính bộ câu hỏi này. Ở bản thử, chọn trên năm tổ chức rồi kiểm tra trên tổ chức thứ sáu thì
-từ chối nhầm 3/147. Vì vậy với tài liệu mới nên chờ đợi **khoảng 2% từ chối nhầm**, không phải 0,7%.
+Với bản cuối, luật trên cho −1,4. Vẫn giữ −2,4, vì từ chối nhầm nặng hơn một lượt gọi mô hình.
+
+Ngưỡng được chọn trên chính bộ câu hỏi này. Trước khi có luật một vế, chọn trên năm tổ chức rồi kiểm tra trên tổ chức
+thứ sáu thì từ chối nhầm 3/147. Với tài liệu mới nên chờ đợi khoảng 1–2% từ chối nhầm, không phải 0.
+
+### Cách người dùng viết câu hỏi
+
+Lần review độc lập phát hiện: thêm lời chào hoặc ngữ cảnh trước câu hỏi làm mọi điểm thấp xuống, nên câu có đáp án bị
+từ chối. Cửa kiểm tra không thấy, vì 179/180 câu trong bộ là câu đơn. Số câu bị từ chối nhầm, trên 37 câu có đáp án:
+
+| Cách viết | Trước khi sửa | Bản cuối |
+|---|---|---|
+| "Em chào anh chị ạ, … cho em hỏi với. … Em cảm ơn ạ!" | 22 | 0 |
+| "Mình đang chuẩn bị báo cáo cho sếp …. …" | 35 | 0 |
+| Như trên, nối bằng dấu phẩy | 26 | 0 |
+| Gõ Unicode tổ hợp | 9 | 0 |
+| Lời dẫn dài, không có dấu câu nào | 2 | 2 |
+
+- Chỉ chấm câu có dấu "?" thì sửa được lời chào, nhưng từ chối nhầm 5/14 câu cần câu đứng trước nó, ví dụ "Tôi bị mất
+  Chứng chỉ hành nghề lưu trữ. Muốn cấp lại thì phải nộp thêm giấy tờ gì?". Vì vậy chọn cách không từ chối.
+- Cả 33 câu không có đáp án đều là câu một vế, nên không mất câu từ chối đúng nào.
+- Những câu nhiều vế do mô hình quyết định, như trước Phase 3b.
 
 ### Câu hỏi bỏ hết dấu
 
@@ -98,7 +122,8 @@ Với câu không dấu, gần như mọi câu không có đáp án vẫn do mô
 
 ### Câu trả lời thật
 
-Một lần chạy với `openai/gpt-oss-120b`, 0 câu lỗi. So với [báo cáo trước Phase 3](not-found-answer.md).
+Một lần chạy với `openai/gpt-oss-120b`, 0 câu lỗi, trước khi sửa lỗi của lần review. Trong 69 câu này, bản cuối chỉ
+đổi hướng xử lý của `t4-a06`. So với [báo cáo trước Phase 3](not-found-answer.md).
 
 | | Trước Phase 3 | Phase 3b |
 |---|---|---|
@@ -112,7 +137,8 @@ Những câu thay đổi:
 - `t2-n08` trước trả lời sai có trích dẫn, nay nhận câu cố định. Mô hình tự nói không tìm thấy, vì các đoạn gửi đi đã
   khác. Kết quả một lần chạy, có thể đổi ở lần khác.
 - `t5-n01` bị từ chối trước khi gọi mô hình. `t2-n01` nhận câu cố định.
-- `t4-a06` có đáp án nhưng bị từ chối nhầm.
+- `t4-a06` có đáp án nhưng bị từ chối nhầm ở lần chạy này. Hỏi lại bằng bản cuối thì trả lời đúng, dẫn đúng trang 11
+  và 13.
 - **`t3-n06` nay trả lời sai có trích dẫn.** Câu hỏi về trí tuệ nhân tạo, tài liệu nói về trắc nghiệm tâm lý, mô
   hình tự gắn "AI" vào nội dung đó.
 - **`t6-a12` nay trả lời sai có trích dẫn, trước đây là không tìm thấy.** Mô hình lấy nguyên giá của tài sản thuê tài
@@ -135,6 +161,8 @@ Chạy web và API thật trên cơ sở dữ liệu tạm, một văn bản lu�
 - Cửa kiểm tra chạy trong môi trường Python của `ai/`. Đo 30 câu trong môi trường của API: p50 1,30–1,37 giây, p95
   2,42–2,59 giây. Vẫn trong giới hạn, biên hẹp hơn.
 - Bộ nhớ API: 883 MB sau khi khởi động, khoảng 1.400 MB sau vài câu hỏi đầu.
+- Bốn câu hỏi đầu tiên cùng lúc: 7,5 giây cho cả bốn, tính cả tải mô hình. Trước khi sửa, mô hình bị tải bốn lần, tốn
+  2,05 GB.
 
 ### Mô hình đã loại
 
@@ -147,12 +175,17 @@ Chạy web và API thật trên cơ sở dữ liệu tạm, một văn bản lu�
 - Test của `ai`, `evals`, API đều qua. Test không bao giờ tải mô hình thật.
 - Làm hỏng có chủ ý bốn chỗ (chặn event loop, xét điểm thấp nhất thay vì cao nhất, từ chối khi reranker lỗi, không
   ghi traceback): test bắt được cả bốn.
+- Một lần review độc lập xác nhận phần cách ly tổ chức và các con số, tìm ra bốn lỗi, đã sửa kèm test: lời dẫn trước câu
+  hỏi, Unicode tổ hợp, tải mô hình nhiều lần cùng lúc, và mỗi câu chờ 18–45 giây khi không tải được mô hình.
 
 ## Rủi ro còn lại
 
 - Cửa kiểm tra đạt sát mức tối thiểu, trên bộ câu hỏi do dự án tự viết.
 - Câu trả lời sai có trích dẫn vẫn xảy ra. Người dùng cần mở nguồn để kiểm tra.
-- Hai người hỏi cùng lúc dùng chung một CPU, nên mỗi người chờ lâu hơn. Chưa đo.
+- **Câu hỏi chung chung hay bị từ chối**: 12/18 câu kiểu "Tài liệu này nói về điều gì?", "Tóm tắt tài liệu này". Không
+  đoạn riêng lẻ nào trả lời được chúng. Chat gợi ý hỏi cụ thể hơn.
+- Câu chỉ gõ dấu ở một nửa số từ bị từ chối nhầm 8/37 trong một thử nghiệm nhân tạo.
+- Nhiều người hỏi cùng lúc phải chờ nhau, khoảng 1–2 giây mỗi người.
 - Điểm của mô hình nén có thể lệch nhẹ trên CPU khác. Khi đổi máy chạy, nên quét lại ngưỡng.
 - Máy chủ cần khoảng 1,4 GB RAM và CPU có AVX2. Các gói miễn phí 512 MB không đủ.
 

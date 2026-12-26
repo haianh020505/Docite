@@ -28,9 +28,9 @@ flowchart TD
  Dense --> Sparse[BM25 over the tenant's chunk text in Chroma]
  Sparse --> RRF[Reciprocal Rank Fusion, best 8 passages]
  RRF --> Rerank[Cross-encoder scores each passage with the question]
- Rerank --> Guard{Best score at least -2.4?}
- Guard -->|No, without an LLM call| Refuse[Strict no-source response]
- Guard -->|Yes, best 5 passages| Groq[Groq, model from GROQ_MODEL]
+ Rerank --> Guard{Best score below -2.4 and the question is one clause?}
+ Guard -->|Yes, without an LLM call| Refuse[Strict no-source response]
+ Guard -->|No, best 5 passages| Groq[Groq, model from GROQ_MODEL]
  RRF -.->|Reranker failed: nothing is refused| Groq
  Groq -->|Only says it found nothing| Refuse
  Groq -->|Answers| Cite[Answer + document/page citations]

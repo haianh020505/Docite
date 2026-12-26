@@ -96,13 +96,16 @@ python -c "import chromadb; chromadb.PersistentClient(path='<CHROMA_DIR>').delet
 
 ## Mô hình chạy trên máy
 
-- Câu hỏi đầu tiên sau khi cài tải reranker 119 MB từ Hugging Face. Trước buổi demo không có mạng, hãy hỏi
-  một câu khi còn mạng.
+- Câu hỏi đầu tiên sau khi cài tải reranker 119 MB từ Hugging Face. Trước buổi demo, hãy hỏi thử một câu để
+  mô hình được tải sẵn.
 - FastEmbed lưu mô hình trong thư mục tạm của hệ điều hành. Dọn thư mục tạm thì phải tải lại. Đặt
   `FASTEMBED_CACHE_PATH` để lưu ở chỗ khác.
 - API cần khoảng 1,4 GB RAM sau câu hỏi đầu tiên, trong đó reranker khoảng 500 MB.
-- Reranker không tải được thì chat vẫn trả lời, nhưng không từ chối trước khi gọi mô hình. Log có dòng
-  `reranking failed; using the fused order`.
+- Không tới được Hugging Face và chưa có mô hình trên máy: câu hỏi đầu tiên chờ 18–45 giây rồi vẫn được trả lời
+  nếu Groq hoạt động. Trong 5 phút sau đó, các câu khác không chờ và không bị từ chối trước khi gọi mô hình.
+  Log có dòng `reranking failed; using the fused order`.
+- Reranker xử lý lần lượt từng câu, khoảng 1–2 giây mỗi câu. Bốn người hỏi cùng lúc thì người cuối chờ khoảng
+  7 giây trước khi mô hình bắt đầu viết.
 
 ## Common Issues
 
