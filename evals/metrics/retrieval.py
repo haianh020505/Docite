@@ -37,6 +37,8 @@ class Question:
     # Name of the value's table column: must stand in the chunk text, since a section
     # path often holds the same word ("Quyết toán ngân sách 2025").
     column_name: str = ""
+    # "holdout" questions only report quality; settings are chosen on "tune" ones.
+    split: str = "tune"
 
 
 @dataclass(frozen=True)

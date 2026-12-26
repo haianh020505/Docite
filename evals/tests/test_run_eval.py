@@ -137,13 +137,13 @@ def _sweep_module():
     return module
 
 
-def test_sweep_filters_hits_by_threshold():
+def test_sweep_refuses_on_best_score():
     from metrics.retrieval import GroundTruth, Question
 
     sweep_module = _sweep_module()
     # Reports written before chunker 2 store [document_id, page, score].
     records = [
-        {"id": "a", "hits": [["d1", 3, 0.8], ["d1", 9, 0.6]]},
+        {"id": "a", "hits": [["d1", 9, 0.8], ["d1", 3, 0.6]]},
         {"id": "n", "hits": [["d1", 1, 0.7]]},
     ]
     questions = {
@@ -151,9 +151,34 @@ def test_sweep_filters_hits_by_threshold():
         "n": Question("n", "t", "?", "no_answer", ()),
     }
     low, high = sweep_module.sweep(records, questions, [0.75, 0.85])
+    # The passage scored 0.6 is on the right page and stays: only the best score refuses.
     assert (low["threshold"], low["recall_at_5"]) == (0.75, 1.0)
     assert (low["no_source_accuracy"], low["false_refusal_rate"]) == (1.0, 0.0)
     assert (high["recall_at_5"], high["false_refusal_rate"]) == (0.0, 1.0)
+
+    # retrieve() never refuses a question of several clauses.
+    questions["a"] = Question(
+        "a", "t", "Chào bạn, x?", "answerable", questions["a"].answers, "r"
+    )
+    [row] = sweep_module.sweep(records, questions, [0.85])
+    assert row["false_refusal_rate"] == 0.0
+
+
+def test_sweep_ignores_holdout_questions():
+    from metrics.retrieval import GroundTruth, Question
+
+    truth = (GroundTruth("d1", (3,)),)
+    questions = {
+        "a": Question("a", "t", "?", "answerable", truth, "r"),
+        "h": Question("h", "t", "?", "answerable", truth, "r", split="holdout"),
+    }
+    records = [
+        {"id": "a", "hits": [["d1", 3, 3, 0.9]]},
+        {"id": "h", "hits": [["d1", 3, 3, 0.1]]},
+    ]
+    # Counting "h" would give 0.5 and let the threshold be tuned on the held-out set.
+    [row] = _sweep_module().sweep(records, questions, [0.5])
+    assert row["false_refusal_rate"] == 0.0
 
 
 def test_tenant_flag_limits_ingest_and_questions(tmp_path, monkeypatch):
@@ -165,7 +190,7 @@ def test_tenant_flag_limits_ingest_and_questions(tmp_path, monkeypatch):
 
     from metrics.retrieval import GroundTruth, Question
 
-    ingested = []
+    ingested, asked = [], []
 
     class Pipeline:  # stands in for docite_ai.pipeline: no model, no Chroma
         async def ingest_document(
@@ -175,6 +200,7 @@ def test_tenant_flag_limits_ingest_and_questions(tmp_path, monkeypatch):
             return [], 0, "general"
 
         async def retrieve(self, text, tenant_id, document_ids):
+            asked.append((tenant_id, text))
             return []
 
     monkeypatch.setattr(docite_ai, "pipeline", Pipeline(), raising=False)
@@ -189,7 +215,7 @@ def test_tenant_flag_limits_ingest_and_questions(tmp_path, monkeypatch):
     for d in ("t1-d1", "t4-d1"):
         (tmp_path / f"{d}.pdf").write_bytes(b"%PDF")
     questions = [
-        Question(f"{d[:2]}-a01", t, "?", "answerable", (GroundTruth(d, (1,)),), "r")
+        Question(f"{d[:2]}-a01", t, f"{d}?", "answerable", (GroundTruth(d, (1,)),), "r")
         for t, d in (("eval-t1", "t1-d1"), ("eval-t4", "t4-d1"))
     ]
     args = SimpleNamespace(
@@ -200,9 +226,11 @@ def test_tenant_flag_limits_ingest_and_questions(tmp_path, monkeypatch):
         threshold=None,
         tenant=["eval-t4"],
         kind=None,
+        split=None,
         general_max_tokens=None,
         table_target_tokens=None,
         doc_type=None,
+        unaccented=False,
     )
 
     asyncio.run(run_eval._run(args, manifest, questions, {"t1-d1": 3, "t4-d1": 2}))
@@ -211,6 +239,13 @@ def test_tenant_flag_limits_ingest_and_questions(tmp_path, monkeypatch):
     assert ingested == ["t4-d1"]
     assert [r["id"] for r in report["records"]] == ["t4-a01"]
     assert list(report["summary"]["per_tenant"]) == ["eval-t4"]
+
+    # A tenant's first search builds its BM25 index, so each one is searched before the timed
+    # questions, with a real question: one below the refusal threshold never reaches BM25.
+    asked.clear()
+    args.tenant = None
+    asyncio.run(run_eval._run(args, manifest, questions, {"t1-d1": 3, "t4-d1": 2}))
+    assert asked[:2] == [("eval-t1", "t1-d1?"), ("eval-t4", "t4-d1?")]
 
 
 def test_tenant_flag_does_not_open_unselected_pdfs(tmp_path, monkeypatch):
@@ -272,6 +307,7 @@ class _Pipeline:  # stands in for docite_ai.pipeline: no model, no Chroma
         self.hits = list(hits)
         self.ingested = []  # (filename, general_max_tokens at ingest time)
         self.doc_types = []
+        self.asked = []
 
     async def ingest_document(
         self, document_id, tenant_id, filename, data, doc_type=None
@@ -283,6 +319,7 @@ class _Pipeline:  # stands in for docite_ai.pipeline: no model, no Chroma
         return ["chunk"] * 3, 9, "legal"
 
     async def retrieve(self, text, tenant_id, document_ids):
+        self.asked.append(text)
         return self.hits
 
     async def list_document_vector_ids(self, tenant_id):
@@ -337,9 +374,11 @@ def _run_one_document(tmp_path, monkeypatch, pipeline, question=None, **override
         "threshold": None,
         "tenant": None,
         "kind": None,
+        "split": None,
         "general_max_tokens": None,
         "table_target_tokens": None,
         "doc_type": None,
+        "unaccented": False,
         **overrides,
     }
     asyncio.run(
@@ -364,6 +403,19 @@ def test_hits_use_page_end(tmp_path, monkeypatch):
     assert record["first_relevant_rank"] == 1  # ground-truth page 4 lies in 3..5
     [row] = _sweep_module().sweep(report["records"], {"t1-a01": _question()}, [0.5])
     assert row["recall_at_5"] == 1.0
+
+
+def test_unaccented_flag_strips_questions(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    pipeline = _Pipeline()
+    question = replace(_question(), text="Thời hạn")
+    report = _run_one_document(
+        tmp_path, monkeypatch, pipeline, question, unaccented=True
+    )
+
+    assert set(pipeline.asked) == {"Thoi han"}
+    assert report["config"]["unaccented"] is True
 
 
 def test_ingest_uses_manifest_filename(tmp_path, monkeypatch):
@@ -473,6 +525,23 @@ def test_kind_flag_limits_questions(tmp_path, monkeypatch, capsys):
     with pytest.raises(SystemExit):
         run_eval.main()
     assert "invalid choice: 'typo'" in capsys.readouterr().err
+
+
+def test_split_flag_limits_questions(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    held_out = replace(_question(), split="holdout")
+
+    def run(split):
+        return _run_one_document(
+            tmp_path, monkeypatch, _Pipeline(), held_out, split=split
+        )
+
+    assert run("tune")["records"] == []
+    assert len(run(None)["records"]) == 1
+    report = run("holdout")
+    assert len(report["records"]) == 1
+    assert report["config"]["split"] == "holdout"
 
 
 def test_complete_uses_section_path_and_top_5_of_the_right_document(

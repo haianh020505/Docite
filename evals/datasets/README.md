@@ -14,13 +14,25 @@ Tenant `eval-t4` (`"profile": "slides"`) holds three landscape slide decks of on
 (Vietnamese body text), licensed to the project owner for this use only and never redistributed.
 They are `path` sources: `build_corpus.py` copies them from the git-ignored `data/raw/` after the
 SHA-256 check, so this tenant builds only where the decks exist. The slides profile needs at least
-two decks of 20+ pages, no stitched document, and 14 answerable / 3 confusable / 3 no-answer questions.
+two decks of 20+ pages, no stitched document, and 19 answerable / 4 confusable / 10 no-answer questions.
 
 Tenants `eval-t5` (procedures) and `eval-t6` (reports) were the gate for the `procedure` and `report`
 document types; `procedure` was dropped after it (`docs/reports/phase-2b-procedure-report-gate.md`). `"profile": "small"` applies the same size and question-count rules as `slides`.
 Their answerable and confusable questions carry `must_contain`: the strings one top-5 chunk must hold
 to be usable (a value and its row, or a step's key text and its procedure name). `eval-t6` questions
 also carry `column_name`, which must be in the chunk text; the section path does not count.
+
+## Question split
+
+| | answerable | confusable | no_answer | Total |
+|---|---|---|---|---|
+| `tune` (no `split` field) | 114 | 33 | 33 | 180 |
+| `"split": "holdout"` | 42 | 12 | 66 | 120 |
+| All | 156 | 45 | 99 | 300 |
+
+The `holdout` questions were written on 2026-12-26 from randomly drawn pages that no earlier question
+used, after every Phase 3 setting was fixed. Do not tune on them, and do not edit one because the system
+gets it wrong. Correct only a wrong label. If a setting is ever chosen with them, they stop being held out.
 
 ## Sources
 

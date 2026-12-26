@@ -8,8 +8,9 @@ questions answered only from that tenant's documents, with file/page citations.
 - FastAPI + native PostgreSQL 16 for application metadata
 - ChromaDB `PersistentClient`, one collection, mandatory `tenant_id` metadata filter
 - FastEmbed local multilingual embeddings (no OpenAI embedding cost)
-- BM25 + dense retrieval, RRF, cross-encoder reranking (planned in `ai/`)
-- Groq API + Llama 3.3 70B for grounded answer generation
+- BM25 + dense retrieval merged with RRF, then a local multilingual cross-encoder that orders the
+  passages and refuses about half of the questions the documents do not cover
+- Groq API for grounded answer generation, model from `GROQ_MODEL`
 - React + Tailwind frontend
 - Native development only: Python virtualenv, PostgreSQL and Node; no Docker
 

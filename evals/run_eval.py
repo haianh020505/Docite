@@ -3,15 +3,18 @@
 Usage (from evals/):
   python run_eval.py --label <label> [--reuse-index] [--limit N] [--with-generation]
                      [--threshold FLOAT] [--tenant TENANT_ID ...] [--kind KIND ...]
+                     [--split SPLIT]
                      [--general-max-tokens N]
                      [--table-target-tokens N]
-                     [--doc-type TYPE]
+                     [--doc-type TYPE] [--unaccented]
 
 --tenant (repeatable) ingests and scores only those tenants; the default is all of them.
 --kind (repeatable) scores only those question kinds; the default is all of them.
+--split scores only the "tune" or the "holdout" questions; the default is both.
 --general-max-tokens overrides AI_CONFIG.general_max_tokens (at most 448) before ingest.
 --table-target-tokens overrides AI_CONFIG.table_target_tokens (at most 448) before ingest.
 --doc-type forces one document type for every document; the default detects it per document.
+--unaccented asks every question without Vietnamese accents, as many people type.
 
 Writes reports/<label>.json (config, per-question records, summaries) and reports/<label>.md.
 The Chroma index lives in .work/chroma/<label>/ and is rebuilt unless --reuse-index;
@@ -26,6 +29,7 @@ import os
 import shutil
 import sys
 import time
+from dataclasses import replace
 from pathlib import Path
 from typing import get_args
 
@@ -33,7 +37,15 @@ import fitz
 from docite_ai.citations import MARKER
 from docite_ai.types import DocType
 
-from dataset import KIND_COUNTS, ROOT, load_manifest, load_questions, pdf_path, validate
+from dataset import (
+    KIND_COUNTS,
+    ROOT,
+    SPLITS,
+    load_manifest,
+    load_questions,
+    pdf_path,
+    validate,
+)
 from metrics.retrieval import (
     Hit,
     QuestionResult,
@@ -182,7 +194,10 @@ async def _run(
 ) -> None:
     from docite_ai import pipeline
     from docite_ai.config import AI_CONFIG
+    from docite_ai.retrieval.hybrid import fold
 
+    if args.unaccented:
+        questions = [replace(q, text=fold(q.text)) for q in questions]
     if args.threshold is not None:
         # retrieve() reads the threshold on every call; recorded in config below.
         AI_CONFIG.no_source_threshold = args.threshold
@@ -260,13 +275,18 @@ async def _run(
 
     # Every corpus document, so the probe also covers tenants left out by --tenant.
     all_ids = [d["document_id"] for t in manifest["tenants"] for d in t["documents"]]
-    first_tenant = next(iter(documents))
-    await pipeline.retrieve("warm-up", first_tenant, documents[first_tenant])
+    # A tenant's first search builds its BM25 index; keep that out of the latencies.
+    # A made-up text could be refused before BM25, so ask one of the tenant's questions.
+    for tenant_id, document_ids in documents.items():
+        warm_up = next(q.text for q in questions if q.tenant_id == tenant_id)
+        await pipeline.retrieve(warm_up, tenant_id, document_ids)
 
     selected = [
         q
         for q in questions
-        if q.tenant_id in documents and (not args.kind or q.kind in args.kind)
+        if q.tenant_id in documents
+        and (not args.kind or q.kind in args.kind)
+        and args.split in (None, q.split)
     ]
     selected = selected[: args.limit] if args.limit else selected
     results, records, generation_failed = [], [], 0
@@ -348,8 +368,10 @@ async def _run(
         "label": args.label,
         "limit": args.limit,
         "kind": args.kind,
+        "split": args.split,
         "with_generation": args.with_generation,
         "doc_type": args.doc_type,
+        "unaccented": args.unaccented,
         **AI_CONFIG.model_dump(mode="json"),
     }
 
@@ -391,6 +413,11 @@ def main() -> None:
         help="only this question kind (repeatable); default all",
     )
     parser.add_argument(
+        "--split",
+        choices=SPLITS,
+        help="only the questions settings are tuned on, or the held-out ones",
+    )
+    parser.add_argument(
         "--general-max-tokens",
         type=int,
         help=f"override AI_CONFIG.general_max_tokens (1..{MAX_CHUNK_TOKENS})",
@@ -404,6 +431,11 @@ def main() -> None:
         "--doc-type",
         choices=get_args(DocType),
         help="force this type for every document; default auto-detects",
+    )
+    parser.add_argument(
+        "--unaccented",
+        action="store_true",
+        help="strip the Vietnamese accents from every question",
     )
     args = parser.parse_args()
     for flag, size in (

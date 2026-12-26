@@ -25,7 +25,7 @@ class PageChunk:
 
 @dataclass
 class RetrievedChunk:
-    """A chunk returned from the vector store with its similarity score."""
+    """A chunk with the score of the step that returned it: cosine, BM25, RRF or reranker."""
 
     chunk: PageChunk
     score: float

@@ -12,7 +12,7 @@ committed), reports (`reports/`, git-ignored) or any secret.
 | Path | Content |
 |---|---|
 | `datasets/manifest.json` | `eval-t1..3` × 4 documents, slide tenant `eval-t4` × 3 decks, procedure tenant `eval-t5` × 3, report tenant `eval-t6` × 3, sources, SHA-256 (see `datasets/README.md`) |
-| `datasets/questions.jsonl` | 180 questions: kind, ground-truth document/pages, reference answer, `must_contain` (t5, t6), `column_name` (t6) |
+| `datasets/questions.jsonl` | 300 questions (180 `tune`, 120 `holdout`): kind, `split`, ground-truth document/pages, reference answer, `must_contain` (t5, t6), `column_name` (t6) |
 | `dataset.py` | Load and validate manifest and questions |
 | `metrics/` | Page-level retrieval metrics and ROUGE-L |
 | `run_eval.py` | Runner: ingest, retrieve, score, write `reports/<label>.{json,md}` |
@@ -35,12 +35,17 @@ From `evals/`, with the `ai/` virtual environment:
   `run_eval.py --label phase2-t4-baseline --tenant eval-t4`; the default is every tenant.
 - `--kind <kind>` (repeatable) scores only `answerable`, `confusable` or `no_answer` questions, e.g.
   `run_eval.py --label notfound --with-generation --kind no_answer`; the default is every kind.
+- `--split tune` or `--split holdout` scores only that part; the default is all 300 questions. Reports
+  up to 2026-12-26 used the 180 `tune` questions, so compare with them on `--split tune`. Choose settings
+  on `tune` and use `holdout` only to check the result: `tools/threshold_sweep.py` skips it.
 - `--general-max-tokens N` (at most 448) overrides `AI_CONFIG.general_max_tokens` for the run
   and is recorded in the report config; without it the config default (256) is used.
 - `--table-target-tokens N` (at most 448) does the same for `AI_CONFIG.table_target_tokens`, the size
   table rows are packed to in `report` documents.
 - `--doc-type TYPE` forces one document type for every document of the run; without it each
   document's type is detected.
+- `--unaccented` strips the Vietnamese accents from every question before asking it
+  (`thoi han nop ho so`) and is recorded in the report config.
 - The Chroma index for a label lives in `.work/chroma/<label>/` and is rebuilt unless
   `--reuse-index`; with it, only documents missing from the index are ingested.
   `--reuse-index` refuses to run unless `reports/<label>.json` exists with the same

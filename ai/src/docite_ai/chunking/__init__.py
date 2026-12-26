@@ -35,9 +35,12 @@ def chunk_document(
             )
         else:
             pieces = chunk_general(md_pages, AI_CONFIG.general_max_tokens)
+    return pieces, len(pages), applied, document_title(filename)
+
+
+def document_title(filename: str) -> str:
     # PDF metadata titles are unreliable (decks often say "Presentation"); the filename is not.
-    title = Path(filename).stem.replace("_", " ").replace("-", " ")
-    return pieces, len(pages), applied, title
+    return Path(filename).stem.replace("_", " ").replace("-", " ")
 
 
 def build_header(title: str, section_path: str) -> str:
