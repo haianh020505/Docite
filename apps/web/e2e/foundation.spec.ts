@@ -45,7 +45,7 @@ test("the landing page, sign-in and the app share their colours", async ({ page 
   await expect(page.locator(".docite-auth")).toHaveCSS("background-color", FIELD);
   await mockApi(page);
   await page.goto("/app/documents");
-  await expect(page.locator(".docite-app__sidebar")).toHaveCSS("background-image", new RegExp(FIELD.replace(/[()]/g, "\\$&")));
+  await expect(page.locator(".docite-app__sidebar")).toHaveCSS("background-color", FIELD);
   await expect(page.locator(".docite-app__sidebar .is-active")).toHaveCSS("color", AQUA);
 });
 

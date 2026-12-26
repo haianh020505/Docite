@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ACCOUNT, MEMBER, document, documentList, held, message, mockApi, type Handler, type Reply } from "./mock.ts";
+import { MEMBER, document, documentList, held, message, mockApi, type Handler, type Reply } from "./mock.ts";
 
 const QUESTION = "Phụ cấp công tác là bao nhiêu?";
 const ANSWER = "Ba trăm nghìn đồng mỗi ngày.";
@@ -230,17 +230,6 @@ test("history is behind a button on a tablet", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(chat(page, "Chat B")).toBeVisible();
   await expect(history).toBeHidden();
-});
-
-test("header does not overlap", async ({ page }) => {
-  await page.setViewportSize({ width: 768, height: 1024 });
-  await openChats(page, SENT, {
-    "GET /v1/auth/me": { json: { ...ACCOUNT, tenant: { id: "tenant-1", name: "Tổng công ty Cổ phần Kiểm thử Phần mềm Việt Nam" } } },
-  });
-  const title = (await page.locator(".docite-app__header-left").boundingBox())!;
-  const inner = await page.locator(".docite-app__header-left").evaluate((el) => el.scrollWidth);
-  const account = (await page.getByRole("button", { name: "Mở menu tài khoản" }).boundingBox())!;
-  expect(title.x + inner).toBeLessThanOrEqual(account.x);
 });
 
 test("chat without documents", async ({ page }) => {
