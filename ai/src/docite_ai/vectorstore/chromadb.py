@@ -14,7 +14,8 @@ import chromadb
 from docite_ai.retrieval.hybrid import SparseIndex
 from docite_ai.types import PageChunk, RetrievedChunk
 
-# One BM25 index takes about 30 MB for 3,700 chunks.
+# One BM25 index takes about 50 MB for 3,700 chunks, 85 MB once it also serves questions
+# without accents.
 MAX_SPARSE_INDEXES = 8
 
 
@@ -45,6 +46,7 @@ class ChromaVectorStore:
         )
         self._indexes: dict[str, SparseIndex] = {}
         self._writes = Counter[str]()
+        self._build_lock = asyncio.Lock()
 
     async def upsert(
         self,
@@ -122,17 +124,25 @@ class ChromaVectorStore:
             raise ValueError("tenant_id is required")
         if not document_ids:
             return []
-        index = self._indexes.pop(tenant_id, None)
-        writes = self._writes[tenant_id]
-        if index is None:
-            # Reading and indexing thousands of chunks takes seconds; keep the event loop free.
-            index = await asyncio.to_thread(self._build_index, tenant_id)
-        # A write during the build made this index stale: use it once, do not keep it.
-        if self._writes[tenant_id] == writes:
-            self._indexes[tenant_id] = index  # last = most recently used
-            if len(self._indexes) > MAX_SPARSE_INDEXES:
-                del self._indexes[next(iter(self._indexes))]
+        index = await self._get_index(tenant_id)
         return await asyncio.to_thread(index.search, query, top_k, document_ids)
+
+    async def _get_index(self, tenant_id: str) -> SparseIndex:
+        if tenant_id not in self._indexes:
+            # One build at a time: questions asked together share it, and memory stays bounded.
+            async with self._build_lock:
+                if tenant_id not in self._indexes:
+                    writes = self._writes[tenant_id]
+                    # Reading and indexing thousands of chunks takes about a second; keep the
+                    # event loop free.
+                    index = await asyncio.to_thread(self._build_index, tenant_id)
+                    if self._writes[tenant_id] != writes:
+                        return index  # a write made it stale: use it once, do not keep it
+                    self._indexes[tenant_id] = index
+                    if len(self._indexes) > MAX_SPARSE_INDEXES:
+                        del self._indexes[next(iter(self._indexes))]
+        self._indexes[tenant_id] = self._indexes.pop(tenant_id)  # last = most recently used
+        return self._indexes[tenant_id]
 
     def _build_index(self, tenant_id: str) -> SparseIndex:
         result: dict[str, Any] = self.collection.get(

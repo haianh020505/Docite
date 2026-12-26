@@ -56,6 +56,7 @@ def store_on(collection: Any) -> ChromaVectorStore:
     store.collection = collection
     store._indexes = {}
     store._writes = Counter()
+    store._build_lock = asyncio.Lock()
     return store
 
 
@@ -311,6 +312,20 @@ async def test_sparse_index_is_reused() -> None:
     await store.sparse_search("hồ sơ", "tenant-a", 30, ["d1"])
     await store.sparse_search("thời hạn", "tenant-a", 30, ["d1"])
 
+    assert collection.read_tenants == ["tenant-a"]
+
+
+@pytest.mark.asyncio
+async def test_simultaneous_first_questions_share_one_build() -> None:
+    collection = WatchedCollection("sparse-simultaneous")
+    store = store_on(collection)
+    await add(store, "tenant-a", "d1", *FILLER)
+
+    results = await asyncio.gather(
+        *(store.sparse_search("hồ sơ", "tenant-a", 30, ["d1"]) for _ in range(3))
+    )
+
+    assert [len(hits) for hits in results] == [1, 1, 1]
     assert collection.read_tenants == ["tenant-a"]
 
 

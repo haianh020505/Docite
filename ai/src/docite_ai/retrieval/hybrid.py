@@ -31,16 +31,24 @@ def typed_without_accents(question: str, typed: Collection[str], folded: Collect
     """Tell whether a question is Vietnamese typed without accents.
 
     typed and folded are the words of the searched text, with and without accents. An English
-    question also has no accents, but its words are found as typed or not at all.
+    question also has no accents, but its words are found as typed or not at all. Leave file
+    names out of typed: they often have no accents themselves.
+    shortcut: a syllable that some text also spells without accents counts as typed, so a question
+    made only of such syllables is missed; compare word frequencies if people report it.
     """
     return fold(question) == question and any(
         word in folded and word not in typed for word in words(question)
     )
 
 
+def body_text(chunk: PageChunk) -> str:
+    """Return the text a chunk has inside the document: section path and chunk text."""
+    return f"{chunk.section_path}\n{chunk.text}"
+
+
 def search_text(chunk: PageChunk) -> str:
     """Return the text a chunk is matched on: document title, section path, chunk text."""
-    return f"{document_title(chunk.filename)} {chunk.section_path}\n{chunk.text}"
+    return f"{document_title(chunk.filename)} {body_text(chunk)}"
 
 
 class SparseIndex:
@@ -52,9 +60,13 @@ class SparseIndex:
         # BM25Okapi divides by the number of chunks and by their average length.
         self._typed = BM25Okapi(corpus) if any(corpus) else None
 
+    # Both properties are needed only for a question without accents, so they are built then.
+    @cached_property
+    def _body_words(self) -> set[str]:
+        return {word for chunk in self._chunks for word in words(body_text(chunk))}
+
     @cached_property
     def _folded(self) -> BM25Okapi:
-        # As large as the first index, so it is built only when a question has no accents.
         return BM25Okapi([words(fold(search_text(chunk))) for chunk in self._chunks])
 
     def search(self, query: str, top_k: int, document_ids: list[str]) -> list[RetrievedChunk]:
@@ -62,8 +74,10 @@ class SparseIndex:
         if self._typed is None:
             return []
         bm25 = self._typed
-        # The first test is repeated inside typed_without_accents; here it avoids building _folded.
-        if fold(query) == query and typed_without_accents(query, bm25.idf, self._folded.idf):
+        # The first test is repeated inside typed_without_accents; here it avoids building both.
+        if fold(query) == query and typed_without_accents(
+            query, self._body_words, self._folded.idf
+        ):
             bm25 = self._folded
         scores = bm25.get_scores(words(query))
         allowed = set(document_ids)

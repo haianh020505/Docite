@@ -64,6 +64,16 @@ def test_question_without_accents_finds_accented_text() -> None:
     assert [h.chunk.text for h in hits] == ["Phạt tiền về buôn lậu"]
 
 
+def test_unaccented_file_name_does_not_hide_an_unaccented_question() -> None:
+    # The question's words are all in the file name, which people rarely type with accents.
+    texts = ["Hồ sơ", "Thực phẩm"]
+    chunks = [PageChunk(t, "d1", "thuc-pham.pdf", 1, i) for i, t in enumerate(texts)]
+    # Other documents, so that the file name's words are rare enough to score.
+    chunks += [PageChunk("Thời hạn nộp", "d2", "khac.pdf", 1, i) for i in range(6)]
+    hits = SparseIndex(chunks).search("thuc pham", 30, ["d1", "d2"])
+    assert hits[0].chunk.text == "Thực phẩm"
+
+
 def test_accented_question_does_not_match_other_accents() -> None:
     # "bán" (sell) must not find "bạn" (friend).
     chunks = [chunk("bạn bè", index=0), chunk("hồ sơ", index=1), chunk("thời hạn", index=2)]
