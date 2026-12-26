@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { Bot, Check, Copy, User } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import CitationChip from "@/components/CitationChip";
 import CitationPreview from "@/components/chat/CitationPreview";
 import { NO_SOURCE_HINT, copyText, splitAnswer } from "@/lib/reader";
@@ -52,12 +52,8 @@ export default function MessageBubble({ message, onCitationClick }: MessageBubbl
 
   return (
     <div className={`docite-chat__message ${message.role === "user" ? "justify-end" : "justify-start"}`}>
-      {message.role === "assistant" && (
-        <div className="docite-chat__message-icon">
-          <Bot size={17} aria-hidden="true" />
-        </div>
-      )}
       <div className={`docite-chat__bubble relative ${message.role === "user" ? "docite-chat__bubble--user" : ""}`}>
+        <span className="sr-only">{message.role === "user" ? "Bạn:" : "Docite:"} </span>
         <p>
           {parts.map((part, index) => {
             if (typeof part === "string") return part;
@@ -110,14 +106,14 @@ export default function MessageBubble({ message, onCitationClick }: MessageBubbl
             <button
               type="button"
               onClick={() => void handleCopy()}
-              className="docite-chat__copy inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] text-slate-600 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+              className="docite-chat__copy inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-xs text-[var(--docite-ink-soft)] hover:text-[var(--docite-ink-soft)] hover:bg-[var(--docite-surface-tinted)] transition-colors cursor-pointer"
               aria-label={copied ? "Đã sao chép vào bộ nhớ tạm" : "Sao chép câu trả lời"}
               title={copied ? "Đã sao chép" : "Sao chép câu trả lời"}
             >
               {copied ? (
                 <>
                   <Check size={12} className="text-[var(--docite-success)]" aria-hidden="true" />
-                  <span className="text-[var(--docite-success)] font-medium">Đã chép</span>
+                  <span className="text-[var(--docite-success)] font-semibold">Đã chép</span>
                 </>
               ) : (
                 <>
@@ -129,11 +125,6 @@ export default function MessageBubble({ message, onCitationClick }: MessageBubbl
           </div>
         )}
       </div>
-      {message.role === "user" && (
-        <div className="docite-chat__message-icon docite-chat__message-icon--user">
-          <User size={16} aria-hidden="true" />
-        </div>
-      )}
     </div>
   );
 }

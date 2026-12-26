@@ -21,6 +21,8 @@ export default function SignInSource() {
           <img
             src={pageUrl}
             alt=""
+            width={width}
+            height={height} // without a size Safari never loads a lazy picture
             loading="lazy"
             style={{ width: percent(1 / crop.width), left: percent(-crop.left / crop.width), top: percent(-crop.top / crop.height) }}
           />

@@ -306,7 +306,7 @@ export default function AuthPage() {
           <div className="relative">
             <input
               id="recovery-password"
-              className="auth-field pr-11"
+              className="auth-field"
               type={showPassword ? "text" : "password"}
               required
               minLength={LIMITS.minPasswordLength}
@@ -330,7 +330,7 @@ export default function AuthPage() {
           <div className="relative">
             <input
               id="recovery-confirm"
-              className="auth-field pr-11"
+              className="auth-field"
               type={showConfirmPassword ? "text" : "password"}
               required
               minLength={LIMITS.minPasswordLength}
@@ -450,7 +450,7 @@ export default function AuthPage() {
                     <div className="relative">
                       <input
                         id="login-password"
-                        className={`${fieldClass("password")} pr-11`}
+                        className={fieldClass("password")}
                         type={showPassword ? "text" : "password"}
                         required
                         autoComplete="current-password"
@@ -516,7 +516,7 @@ export default function AuthPage() {
                     <div className="relative">
                       <input
                         id="register-password"
-                        className={`${fieldClass("password")} pr-11`}
+                        className={fieldClass("password")}
                         type={showPassword ? "text" : "password"}
                         required
                         minLength={LIMITS.minPasswordLength}
@@ -583,7 +583,7 @@ export default function AuthPage() {
                     <div className="relative">
                       <input
                         id="invite-password"
-                        className={`${fieldClass("password")} pr-11`}
+                        className={fieldClass("password")}
                         type={showPassword ? "text" : "password"}
                         required
                         minLength={LIMITS.minPasswordLength}

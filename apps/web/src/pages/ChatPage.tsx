@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Bot, Sparkles } from "lucide-react";
 import MessageBubble from "@/components/chat/MessageBubble";
 import ChatInput from "@/components/chat/ChatInput";
 import ConversationHistory from "@/components/chat/ConversationHistory";
@@ -154,13 +153,12 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="docite-page">
-      <div className="docite-page__header"><div className="docite-page__header-copy"><p className="docite-page__eyebrow">Không gian hỏi đáp</p><div className="docite-page__title-row"><h1 className="docite-page__title">Hỏi đáp tài liệu nội bộ</h1><span className="docite-badge text-xs">RAG có dẫn nguồn</span></div><p className="docite-page__description">Tra cứu trong kho PDF của tổ chức. Bấm số trong câu trả lời để xem đúng đoạn nguồn.</p></div><div className="flex flex-wrap gap-2"><button type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen((open) => !open)} className="docite-btn docite-btn--secondary docite-btn--sm lg:!hidden">Lịch sử ({sessions.length})</button><NewConversationButton onClick={() => selectChat(null)} /></div></div>
+    <div className="docite-page docite-page--chat">
+      <div className="docite-page__header"><div className="docite-page__header-copy"><h1 className="docite-page__title">Hỏi đáp tài liệu</h1></div><div className="flex flex-wrap gap-2"><button type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen((open) => !open)} className="docite-btn docite-btn--secondary docite-btn--sm lg:!hidden">Lịch sử ({sessions.length})</button><NewConversationButton onClick={() => selectChat(null)} /></div></div>
       <div className="docite-chat__layout grid grid-cols-1 gap-5 lg:grid-cols-12"><ConversationHistory sessions={sessions} selectedId={selectedId} onSelect={selectChat} onRename={setRenameTarget} onDelete={setDeleteTarget} className={`${historyOpen ? "" : "max-lg:!hidden"} ${source ? "lg:!hidden" : "lg:col-span-4 xl:col-span-3"}`} /><section className={`docite-panel docite-chat__window min-w-0 ${source ? "lg:col-span-7" : "lg:col-span-8 xl:col-span-9"}`} aria-label="Cửa sổ hỏi đáp">
         <div className="docite-chat__messages space-y-4 overflow-y-auto pr-1">
           {messages.length === 0 && !waitingHere ? (
             <div className="docite-empty flex-1 justify-center my-auto">
-              <Bot size={36} aria-hidden="true" />
               {noDocuments ? (
                 <>
                   <strong>Kho chưa có tài liệu sẵn sàng.</strong>
@@ -185,7 +183,7 @@ export default function ChatPage() {
         </div>
         {error && <div className="docite-notice docite-notice--error mt-4" role="alert">{error}</div>}
         <ChatInput value={draft} onChange={(text) => { startedRef.current = true; setDraft(selectedId, text); }} onSubmit={() => void handleSendQuestion()} placeholder={`Đặt câu hỏi về tài liệu của ${session?.tenantName ?? "tổ chức"}…`} readOnly={waitingHere} sendDisabled={waitingElsewhere || tooLong} hint={hint} />
-        <div className="docite-chat__footer"><span className="flex items-start gap-1.5"><Sparkles size={13} aria-hidden="true" /><span>Câu trả lời được lấy từ tài liệu nội bộ của tổ chức.</span></span><Link to="/app/documents">Quản lý kho tài liệu →</Link></div>
+        <div className="docite-chat__footer"><span>Câu trả lời có thể sai. Bấm số để mở nguồn và kiểm tra.</span><Link to="/app/documents">Mở kho tài liệu</Link></div>
       </section>
         {source?.document_id && <DocumentReader documentId={source.document_id} filename={source.docName} citation={source} onClose={() => setSource(null)} className="lg:col-span-5" />}
       </div>

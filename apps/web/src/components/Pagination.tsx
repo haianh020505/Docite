@@ -33,7 +33,7 @@ export function Pagination({
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-xs text-slate-500 sm:px-5">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--docite-rule)] px-4 py-3 text-xs text-[var(--docite-ink-muted)] sm:px-5">
       <span>
         Hiển thị <strong>{from}–{to}</strong> trên <strong>{totalItems}</strong> {itemLabel}
       </span>
@@ -43,12 +43,12 @@ export function Pagination({
           onClick={() => handlePageChange(currentPage - 1)}
           disabled={currentPage <= 1}
           aria-label="Trang trước"
-          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-white cursor-pointer disabled:cursor-not-allowed transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--docite-accent)] focus-visible:ring-offset-1"
+          className="inline-flex items-center gap-1 rounded-lg border border-[var(--docite-rule)] bg-white px-2.5 py-1.5 font-semibold text-[var(--docite-ink-soft)] hover:bg-[var(--docite-surface-tinted)] disabled:opacity-40 disabled:hover:bg-white cursor-pointer disabled:cursor-not-allowed transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--docite-accent)] focus-visible:ring-offset-1"
         >
           <ChevronLeft size={14} aria-hidden="true" />
           <span>Trước</span>
         </button>
-        <span className="px-2 font-medium text-slate-600">
+        <span className="px-2 font-semibold text-[var(--docite-ink-soft)]">
           {currentPage} / {totalPages}
         </span>
         <button
@@ -56,7 +56,7 @@ export function Pagination({
           onClick={() => handlePageChange(currentPage + 1)}
           disabled={currentPage >= totalPages}
           aria-label="Trang sau"
-          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40 disabled:hover:bg-white cursor-pointer disabled:cursor-not-allowed transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--docite-accent)] focus-visible:ring-offset-1"
+          className="inline-flex items-center gap-1 rounded-lg border border-[var(--docite-rule)] bg-white px-2.5 py-1.5 font-semibold text-[var(--docite-ink-soft)] hover:bg-[var(--docite-surface-tinted)] disabled:opacity-40 disabled:hover:bg-white cursor-pointer disabled:cursor-not-allowed transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--docite-accent)] focus-visible:ring-offset-1"
         >
           <span>Sau</span>
           <ChevronRight size={14} aria-hidden="true" />

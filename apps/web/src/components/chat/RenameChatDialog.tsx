@@ -1,5 +1,4 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Pencil } from "lucide-react";
 import type { ChatSession } from "@/lib/types";
 
 interface RenameChatDialogProps {
@@ -42,7 +41,6 @@ export default function RenameChatDialog({ session, saving = false, error, onSub
   return <dialog ref={dialogRef} className="docite-dialog" aria-labelledby="rename-chat-title" onCancel={(event) => { event.preventDefault(); onCancel(); }} onClick={(event) => { if (event.target === event.currentTarget) onCancel(); }}>
     <form onSubmit={submit}>
       <div className="docite-dialog__body">
-        <span className="docite-dialog__icon" aria-hidden="true"><Pencil size={20} /></span>
         <h2 id="rename-chat-title" className="docite-dialog__title">Đổi tên cuộc trò chuyện</h2>
         <label className="docite-dialog__field">Tên cuộc trò chuyện
           <input autoFocus value={title} maxLength={200} onChange={(event) => { setTitle(event.target.value); setInvalid(null); }} className="docite-field" />

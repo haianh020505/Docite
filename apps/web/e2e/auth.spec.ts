@@ -177,3 +177,21 @@ for (const width of [375, 1024, 1440]) {
     expect(await page.evaluate(() => (globalThis as unknown as { moved: number }).moved)).toBeLessThanOrEqual(0.05);
   });
 }
+
+test("a long password stops before the eye", async ({ page }) => {
+  await mockApi(page, ANONYMOUS);
+  await page.goto("/auth");
+  const eye = (await page.getByRole("button", { name: "Hiện mật khẩu" }).boundingBox())!;
+  const field = (await password(page).boundingBox())!;
+  const padding = await password(page).evaluate((el) => Number.parseFloat(getComputedStyle(el).paddingRight));
+  expect(field.x + field.width - padding).toBeLessThanOrEqual(eye.x);
+});
+
+test("the way back is whole on the smallest phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await mockApi(page, ANONYMOUS);
+  await page.goto("/auth");
+  await page.evaluate(() => document.fonts.ready);
+  const link = (await page.getByRole("link", { name: "Quay lại trang chủ" }).boundingBox())!;
+  expect(link.x + link.width).toBeLessThanOrEqual(304); // the page's own margin
+});

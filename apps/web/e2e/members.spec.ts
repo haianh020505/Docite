@@ -39,7 +39,7 @@ test("member actions fit the screen", async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await test.step(`${width}px`, async () => {
       await expectOnScreen(page, page.getByRole("button", { name: `Thao tác với ${email}` }));
-      await expect(page.locator(".docite-role:visible")).toHaveText("Admin");
+      await expect(page.locator(".docite-role:visible")).toHaveText("Quản trị viên");
     });
   }
 });

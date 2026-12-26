@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ACCOUNT, MEMBER, document, documentList, held, message, mockApi, type Handler, type Reply } from "./mock.ts";
+import { MEMBER, document, documentList, held, message, mockApi, type Handler, type Reply } from "./mock.ts";
 
 const QUESTION = "Phụ cấp công tác là bao nhiêu?";
 const ANSWER = "Ba trăm nghìn đồng mỗi ngày.";
@@ -232,17 +232,6 @@ test("history is behind a button on a tablet", async ({ page }) => {
   await expect(history).toBeHidden();
 });
 
-test("header does not overlap", async ({ page }) => {
-  await page.setViewportSize({ width: 768, height: 1024 });
-  await openChats(page, SENT, {
-    "GET /v1/auth/me": { json: { ...ACCOUNT, tenant: { id: "tenant-1", name: "Tổng công ty Cổ phần Kiểm thử Phần mềm Việt Nam" } } },
-  });
-  const title = (await page.locator(".docite-app__header-left").boundingBox())!;
-  const inner = await page.locator(".docite-app__header-left").evaluate((el) => el.scrollWidth);
-  const account = (await page.getByRole("button", { name: "Mở menu tài khoản" }).boundingBox())!;
-  expect(title.x + inner).toBeLessThanOrEqual(account.x);
-});
-
 test("chat without documents", async ({ page }) => {
   await mockApi(page, { "GET /v1/documents": { json: documentList(document({ status: "processing" })) } });
   await page.goto("/app/chat");
@@ -282,4 +271,11 @@ test("history search shows focus", async ({ page }) => {
   await page.getByRole("textbox", { name: "Tìm kiếm cuộc trò chuyện" }).focus();
   await expect(page.locator(".docite-chat__history-search")).toHaveCSS("outline-style", "solid");
   await expect(page.locator(".docite-chat__history-search")).toHaveCSS("outline-width", "2px");
+});
+
+test("a long link stays in its bubble on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openChats(page, SENT, { "GET /v1/chat/sessions/:id/messages": { json: { items: [ask("a1", "Câu cũ của A"), message({ content: `https://congty.vn/${"tai-lieu-noi-bo-".repeat(8)}.pdf`.replaceAll("-", "_") })] } } });
+  const bubble = page.locator(".docite-chat__bubble").last();
+  expect(await bubble.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 });

@@ -10,7 +10,7 @@ const CHATS = {
 const MENUS = [
   { name: "account", open: "/app/settings", trigger: "Mở menu tài khoản", items: ["Cài đặt tài khoản", "Đăng xuất"] },
   // The first item is disabled: this member is already an admin.
-  { name: "member", open: "/app/members", trigger: `Thao tác với ${ACCOUNT.user.email}`, items: ["Đặt thành Member", "Vô hiệu hóa"] },
+  { name: "member", open: "/app/members", trigger: `Thao tác với ${ACCOUNT.user.email}`, items: ["Cho làm thành viên", "Vô hiệu hóa"] },
   { name: "conversation", open: "/app/chat", trigger: "Tùy chọn cho Chat A", items: ["Đổi tên", "Xóa"] },
 ];
 
@@ -55,7 +55,7 @@ test("focus returns after a dialog", async ({ page }) => {
   const trigger = page.getByRole("button", { name: "Thao tác với b@example.com" });
   await trigger.focus();
   await page.keyboard.press("Enter");
-  await page.getByRole("menuitem", { name: "Đặt thành Admin" }).press("Enter");
+  await page.getByRole("menuitem", { name: "Cho làm quản trị viên" }).press("Enter");
   await page.getByRole("dialog").getByRole("button", { name: "Hủy" }).press("Enter");
   await expect(page.getByRole("dialog")).toBeHidden();
   await expect(trigger).toBeFocused();

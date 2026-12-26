@@ -14,9 +14,19 @@ async function smallControls(page: Page, screen: string) {
     .map((control) => { const box = control.getBoundingClientRect(); return `${screen}: ${control.ariaLabel || control.innerText || control.id || control.className} ${Math.round(box.width)}x${Math.round(box.height)}`; }), screen);
 }
 
-test("touch targets are 44px", async ({ page }) => {
+/** Anything that sticks out of its panel to the right. */
+async function sticksOut(page: Page, screen: string) {
+  return page.evaluate((screen) => [...globalThis.document.querySelectorAll<HTMLElement>(".docite-panel")].flatMap((panel) => {
+    const edge = panel.getBoundingClientRect().right + 0.5;
+    return [...panel.querySelectorAll<HTMLElement>("*")]
+      .filter((inside) => inside.checkVisibility() && inside.getBoundingClientRect().right > edge && !inside.closest(".sr-only"))
+      .map((inside) => `${screen}: ${inside.innerText || inside.className} sticks out`);
+  }), screen);
+}
+
+test("touch targets are 44px and stay in their panel", async ({ page }) => {
   const small: string[] = [];
-  const check = async (screen: string) => { small.push(...await smallControls(page, screen)); };
+  const check = async (screen: string) => { small.push(...await smallControls(page, screen), ...await sticksOut(page, screen)); };
 
   await mockApi(page, { "POST /v1/auth/refresh": { status: 401, json: {} } });
   for (const url of ["/auth", "/auth?tab=register", "/auth?tab=invite", "/auth?recovery=1"]) {
@@ -31,7 +41,7 @@ test("touch targets are 44px", async ({ page }) => {
     "GET /v1/chat/sessions": { json: { items: [{ id: "a", title: "Quy trình xin nghỉ phép dài ngày của nhân viên" }] } },
     "GET /v1/chat/sessions/:id/messages": { json: { items: [message({ content: "Có phụ cấp.[[1]]", sources: [SOURCE] }), message({ id: "message-2", sources: [SOURCE] })] } },
     "GET /v1/members": { json: { items: [member(), member({ id: "user-2", email: "b@example.com", role: "member" })] } },
-    "GET /v1/members/invites": { json: { items: [invite()] } },
+    "GET /v1/members/invites": { json: { items: [invite({ role: "admin" })] } },
   });
   await page.goto("/app/chat");
   await expect(page.getByText("Có phụ cấp.")).toBeVisible();
