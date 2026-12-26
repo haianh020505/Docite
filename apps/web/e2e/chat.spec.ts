@@ -8,6 +8,7 @@ const WAITING = "Đang tìm kiếm trong tài liệu PDF";
 
 const ask = (id: string, content: string) => message({ id, role: "user", content });
 const input = (page: Page) => page.getByRole("textbox", { name: /^Đặt câu hỏi/ });
+const inChat = (page: Page) => page.locator(".docite-chat__messages"); // the same words also stand in the region for screen readers
 const send = (page: Page) => page.getByRole("button", { name: "Gửi" });
 const chat = (page: Page, title: string) => page.getByRole("button", { name: title, exact: true });
 const question = (page: Page) => page.locator(".docite-chat__bubble--user", { hasText: QUESTION });
@@ -43,7 +44,7 @@ test("question shows while waiting", async ({ page }) => {
   await input(page).fill(QUESTION);
   await input(page).press("Enter");
   await expect(question(page)).toBeVisible();
-  await expect(page.getByText(WAITING)).toBeVisible();
+  await expect(inChat(page).getByText(WAITING)).toBeVisible();
   await expect(page.getByText("Bắt đầu cuộc trò chuyện mới")).toBeHidden();
 });
 
@@ -72,7 +73,7 @@ test("retry clears the error", async ({ page }) => {
   await expect(page.getByRole("alert")).toBeVisible();
   online = true;
   await input(page).press("Enter");
-  await expect(page.getByText(ANSWER)).toBeVisible();
+  await expect(inChat(page).getByText(ANSWER)).toBeVisible();
   await expect(page.getByRole("alert")).toBeHidden();
   await expect(question(page)).toHaveCount(1);
 });
@@ -88,7 +89,7 @@ test("failed conversation list does not look like a failed question", async ({ p
   await expect(page.getByRole("alert")).toBeVisible();
   await input(page).fill(QUESTION);
   await input(page).press("Enter");
-  await expect(page.getByText(ANSWER)).toBeVisible();
+  await expect(inChat(page).getByText(ANSWER)).toBeVisible();
   await expect(page.getByRole("alert")).toBeHidden();
 });
 
@@ -116,7 +117,7 @@ test("answer survives a failed reload", async ({ page }) => {
   });
   await input(page).fill(QUESTION);
   await input(page).press("Enter");
-  await expect(page.getByText(ANSWER)).toBeVisible();
+  await expect(inChat(page).getByText(ANSWER)).toBeVisible();
   await expect(question(page)).toHaveCount(1);
   await expect(input(page)).toHaveValue("");
   await expect(page.getByRole("alert")).toBeHidden();
@@ -143,28 +144,28 @@ test("other conversations wait without a spinner", async ({ page }) => {
   await openChats(page, reply.handler);
   await input(page).fill(QUESTION);
   await input(page).press("Enter");
-  await expect(page.getByText(WAITING)).toBeVisible();
+  await expect(inChat(page).getByText(WAITING)).toBeVisible();
   await chat(page, "Chat B").click();
   await input(page).fill("nháp B");
-  await expect(page.getByText(WAITING)).toBeHidden();
+  await expect(inChat(page).getByText(WAITING)).toBeHidden();
   await expect(send(page)).toBeDisabled();
   await expect(page.getByText("Đang chờ câu trả lời ở cuộc trò chuyện khác.")).toBeVisible();
   reply.release();
   await expect(send(page)).toBeEnabled();
   await expect(chat(page, "Chat B")).toHaveAttribute("aria-pressed", "true");
   await chat(page, "Chat A").click();
-  await expect(page.getByText(ANSWER)).toBeVisible();
+  await expect(inChat(page).getByText(ANSWER)).toBeVisible();
 });
 
 test("focus stays in the input", async ({ page }) => {
   await openChats(page, SENT);
   await input(page).fill(QUESTION);
   await input(page).press("Enter");
-  await expect(page.getByText(ANSWER)).toHaveCount(1);
+  await expect(inChat(page).getByText(ANSWER)).toHaveCount(1);
   await expect(input(page)).toBeFocused();
   await input(page).fill("Câu tiếp theo");
   await send(page).click();
-  await expect(page.getByText(ANSWER)).toHaveCount(2);
+  await expect(inChat(page).getByText(ANSWER)).toHaveCount(2);
   await expect(input(page)).toBeFocused();
 });
 

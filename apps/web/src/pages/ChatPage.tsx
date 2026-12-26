@@ -7,6 +7,8 @@ import NewConversationButton from "@/components/chat/NewConversationButton";
 import { backendDocuments, backendChatMessages, backendChatSessions, backendCreateChatSession, backendDeleteChatSession, backendRenameChatSession, backendSendMessage, NEW_CHAT_TITLE } from "@/lib/backendApi";
 import { apiErrorMessage, getSession } from "@/lib/auth";
 import { LIMITS } from "@/config/limits";
+import { splitAnswer } from "@/lib/reader";
+import { useKeepFocus } from "@/lib/useKeepFocus";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import RenameChatDialog from "@/components/chat/RenameChatDialog";
 import DocumentReader from "@/components/DocumentReader";
@@ -14,6 +16,8 @@ import type { ChatMessage, ChatSession, Citation, Session } from "@/lib/types";
 
 type Pending = { sessionId: string | null; question: string }; // null while the conversation is being created
 type Failure = { sessionId: string | null; message: string };
+
+const WAITING = "Đang tìm kiếm trong tài liệu PDF và tổng hợp trích dẫn…";
 
 export default function ChatPage() {
   const [session] = useState<Session | null>(() => getSession());
@@ -32,6 +36,9 @@ export default function ChatPage() {
   const [noDocuments, setNoDocuments] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false); // below 1024px only
   const [source, setSource] = useState<Citation | null>(null);
+  const [answer, setAnswer] = useState<{ sessionId: string; text: string } | null>(null); // the last one, for screen readers
+  const historyRef = useRef<HTMLElement>(null);
+  useKeepFocus(historyRef);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const startedRef = useRef(false); // the user typed or chose a conversation before the list arrived
 
@@ -153,6 +160,7 @@ export default function ChatPage() {
       const answer = await backendSendMessage(id, question);
       // The answer is already saved: a failed reload must not look like a failed question.
       const messages = await backendChatMessages(id).catch(() => null);
+      setAnswer({ sessionId: id, text: `Docite: ${splitAnswer(answer.content).filter((part) => typeof part === "string").join("").trim()}` });
       updateSession(id, (item) => ({
         ...item,
         title: item.title === NEW_CHAT_TITLE ? question.slice(0, 200) : item.title,
@@ -169,7 +177,7 @@ export default function ChatPage() {
   return (
     <div className="docite-page docite-page--chat">
       <div className="docite-page__header"><div className="docite-page__header-copy"><h1 className="docite-page__title">Hỏi đáp tài liệu</h1></div><div className="flex flex-wrap gap-2"><button type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen((open) => !open)} className="docite-btn docite-btn--secondary docite-btn--sm lg:!hidden">Lịch sử{listLoaded && ` (${sessions.length})`}</button><NewConversationButton onClick={() => selectChat(null)} /></div></div>
-      <div className="docite-chat__layout grid grid-cols-1 gap-5 lg:grid-cols-12"><ConversationHistory sessions={sessions} notReady={listLoaded || sessions.length > 0 ? undefined : loadError ? "Chưa tải được danh sách." : "Đang tải…"} selectedId={selectedId} onSelect={selectChat} onRename={setRenameTarget} onDelete={setDeleteTarget} className={`${historyOpen ? "" : "max-lg:!hidden"} ${source ? "lg:!hidden" : "lg:col-span-4 xl:col-span-3"}`} /><section className={`docite-panel docite-chat__window min-w-0 ${source ? "lg:col-span-7" : "lg:col-span-8 xl:col-span-9"}`} aria-label="Cửa sổ hỏi đáp">
+      <div className="docite-chat__layout grid grid-cols-1 gap-5 lg:grid-cols-12"><ConversationHistory ref={historyRef} sessions={sessions} notReady={listLoaded || sessions.length > 0 ? undefined : loadError ? "Chưa tải được danh sách." : "Đang tải…"} selectedId={selectedId} onSelect={selectChat} onRename={setRenameTarget} onDelete={setDeleteTarget} className={`${historyOpen ? "" : "max-lg:!hidden"} ${source ? "lg:!hidden" : "lg:col-span-4 xl:col-span-3"}`} /><section className={`docite-panel docite-chat__window min-w-0 ${source ? "lg:col-span-7" : "lg:col-span-8 xl:col-span-9"}`} aria-label="Cửa sổ hỏi đáp">
         <div className="docite-chat__messages space-y-4 overflow-y-auto pr-1">
           {unopenedId || (!listLoaded && !loadError && !selectedId && !waitingHere) ? (
             <div className="docite-empty my-auto flex-1 justify-center">
@@ -198,9 +206,11 @@ export default function ChatPage() {
               <MessageBubble key={m.id} message={m} onCitationClick={(citation) => setSource({ ...citation })} />)
           )}
           {waitingHere && <MessageBubble message={{ id: "pending", role: "user", content: pending.question }} />}
-          {waitingHere && <div className="docite-chat__loading" role="status" aria-live="polite"><span className="docite-chat__loading-dot" aria-hidden="true" /><span>Đang tìm kiếm trong tài liệu PDF và tổng hợp trích dẫn…</span></div>}
+          {waitingHere && <div className="docite-chat__loading"><span className="docite-chat__loading-dot" aria-hidden="true" /><span>{WAITING}</span></div>}
           <div ref={messagesEndRef} />
         </div>
+        {/* Always there: a region that arrives with its text is not read. */}
+        <p className="sr-only" role="status">{waitingHere ? WAITING : answer?.sessionId === selectedId ? answer.text : ""}</p>
         {error && <div className="docite-notice docite-notice--error mt-4" role="alert">{error}</div>}
         <ChatInput value={draft} onChange={(text) => { startedRef.current = true; setDraft(selectedId, text); }} onSubmit={() => void handleSendQuestion()} placeholder={`Đặt câu hỏi về tài liệu của ${session?.tenantName ?? "tổ chức"}…`} readOnly={waitingHere} sendDisabled={waitingElsewhere || tooLong || unopenedId !== null} hint={hint} />
         <div className="docite-chat__footer"><span>Câu trả lời có thể sai. Bấm số để mở nguồn và kiểm tra.</span><Link to="/app/documents">Mở kho tài liệu</Link></div>

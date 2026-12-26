@@ -9,6 +9,7 @@ import {
 import { apiErrorMessage, getSession } from "@/lib/auth";
 import { LIMITS } from "@/config/limits";
 import { formatMB } from "@/lib/format";
+import { useKeepFocus } from "@/lib/useKeepFocus";
 import type { DocItem, DocType, Session } from "@/lib/types";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import DocumentReader from "@/components/DocumentReader";
@@ -55,6 +56,7 @@ export default function DocumentsPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
   const docsTableRef = useRef<HTMLElement>(null);
+  useKeepFocus(docsTableRef);
   const [error, setError] = useState<string | null>(null); // the last action failed
   const [loadError, setLoadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState<string | null>(null); // file name
@@ -313,7 +315,7 @@ export default function DocumentsPage() {
       </div>
 
       <div className={reading ? "grid items-start gap-5 lg:grid-cols-12" : undefined}>
-      {(loaded || !loadError) && <section ref={docsTableRef} className="docite-panel docite-table-shell scroll-mt-6 min-w-0 lg:col-span-7" aria-labelledby="documents-table-title">
+      {(loaded || !loadError) && <section ref={docsTableRef} tabIndex={-1} className="docite-panel docite-table-shell scroll-mt-6 min-w-0 lg:col-span-7" aria-labelledby="documents-table-title">
         <h2 id="documents-table-title" className="sr-only">Danh sách tài liệu</h2>
 
         {/* Cards: below 1280px, and beside the reader */}

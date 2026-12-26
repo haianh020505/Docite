@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import SignInSource from "@/components/auth/SignInSource";
 import OtpInput from "@/components/OtpInput";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
@@ -69,6 +69,19 @@ export default function AuthPage() {
       active = false;
     };
   }, [navigate, skippable, state?.from]);
+
+  // Each step takes the focus to its first field, and a failed request back to the field to correct: the button in use is gone or was disabled.
+  const cardRef = useRef<HTMLElement>(null);
+  const shownStep = useRef(recoveryStep);
+  useEffect(() => {
+    const fields = [...cardRef.current!.querySelectorAll<HTMLInputElement>("form input")];
+    if (shownStep.current !== recoveryStep) {
+      shownStep.current = recoveryStep;
+      fields[0]?.focus();
+    } else if (error && !submitting && document.activeElement === document.body) {
+      (recoveryStep === "otp" ? fields[0] : fields.at(-1))?.focus();
+    }
+  }, [error, recoveryStep, submitting]);
 
   const passwordTooShort = password.length > 0 && password.length < LIMITS.minPasswordLength;
   const passwordMessageId = "auth-password-message";
@@ -374,7 +387,7 @@ export default function AuthPage() {
           </div>
         </section>
 
-        <section className="docite-auth__card" aria-labelledby="auth-form-title">
+        <section ref={cardRef} className="docite-auth__card" aria-labelledby="auth-form-title">
           <div className="docite-auth__card-head">
             <h1 id="auth-form-title">
               {recoveryStep ? (

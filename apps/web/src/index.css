@@ -1217,12 +1217,24 @@ label {
   padding-top: 18px;
 }
 
+/* Grows with the question up to eight lines, then scrolls. */
 .docite-chat__input {
   min-width: 0;
   min-height: 48px;
+  max-height: 190px;
   flex: 1;
-  padding: 11px 14px;
+  padding: 12px 14px;
   font-size: 0.875rem;
+  line-height: 1.5;
+  field-sizing: content;
+  resize: none;
+}
+
+/* shortcut: browsers without field-sizing get three fixed lines, remove when Firefox has it */
+@supports not (field-sizing: content) {
+  .docite-chat__input {
+    height: 88px;
+  }
 }
 
 .docite-chat__footer {

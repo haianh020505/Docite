@@ -13,6 +13,7 @@ import {
 } from "@/lib/backendApi";
 import { AUTH_SESSION_CHANGED_EVENT, apiErrorMessage, getSession } from "@/lib/auth";
 import { focusFirstItem, onMenuKeyDown } from "@/lib/menu";
+import { useKeepFocus } from "@/lib/useKeepFocus";
 import type { Invite, Member, Role, Session } from "@/lib/types";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { Pagination } from "@/components/Pagination";
@@ -46,6 +47,7 @@ export default function MembersPage() {
   const [invitePage, setInvitePage] = useState(1);
   const [memberPage, setMemberPage] = useState(1);
   const invitesTableRef = useRef<HTMLElement>(null);
+  useKeepFocus(invitesTableRef);
   const membersTableRef = useRef<HTMLElement>(null);
   const [memberQuery, setMemberQuery] = useState("");
   const [memberRoleFilter, setMemberRoleFilter] = useState<MemberRoleFilter>("all");
@@ -383,7 +385,7 @@ export default function MembersPage() {
 
           {copyFailedCode && <div className="docite-notice docite-notice--error" role="alert"><AlertCircle size={17} aria-hidden="true" /><div className="grid min-w-0 flex-1 gap-2"><span>Không thể sao chép tự động. Hãy chọn và sao chép mã thủ công:</span><input readOnly value={copyFailedCode} aria-label="Mã mời cần sao chép thủ công" onFocus={(e) => e.currentTarget.select()} className="docite-field docite-invite-code-field" /></div><button type="button" onClick={() => setCopyFailedCode(null)} className="docite-btn docite-btn--ghost docite-btn--sm">Đóng</button></div>}
 
-          <section ref={invitesTableRef} className="docite-panel docite-table-shell scroll-mt-6" aria-labelledby="invites-title">
+          <section ref={invitesTableRef} tabIndex={-1} className="docite-panel docite-table-shell scroll-mt-6" aria-labelledby="invites-title">
             <div className="docite-panel__header mx-4 mt-3.5 sm:mx-5"><div><h2 id="invites-title" className="docite-panel__title">Lịch sử mã mời</h2><p className="mt-1 text-xs text-[var(--docite-ink-muted)]">{!loaded ? null : invites.length === 0 ? "Chưa có mã mời" : [inviteCounts.active && `${inviteCounts.active} đang hoạt động`, inviteCounts.used && `${inviteCounts.used} đã dùng`, inviteCounts.expired && `${inviteCounts.expired} hết hạn`, inviteCounts.revoked && `${inviteCounts.revoked} đã thu hồi`].filter(Boolean).join(" · ")}</p></div>{loaded && <span className="docite-panel__muted">{invites.length} mã đã tạo</span>}</div>
             <div className="hidden overflow-x-auto min-[1360px]:block"><table className="docite-table"><thead><tr><th>Mã mời</th><th>Vai trò &amp; Loại mã</th><th>Lượt dùng</th><th>Trạng thái</th><th>Ngày tạo</th><th>Hết hạn</th><th className="text-right">Thao tác</th></tr></thead><tbody>{paginatedInvites.map((invite) => {
               const isRevealed = Boolean(revealedCodes[invite.id] || invite.code);

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type Ref } from "react";
 import { MessageSquare, MoreHorizontal, Pencil, Search, Trash2 } from "lucide-react";
 import { focusFirstItem, onMenuKeyDown } from "@/lib/menu";
 import type { ChatSession } from "@/lib/types";
 
 interface ConversationHistoryProps {
+  ref?: Ref<HTMLElement>;
   sessions: ChatSession[];
   /** Shown in place of the list while it is not there. */
   notReady?: string;
@@ -21,6 +22,7 @@ function showMenu(menu: HTMLElement | null) {
 }
 
 export default function ConversationHistory({
+  ref,
   sessions,
   notReady,
   selectedId = null,
@@ -58,7 +60,7 @@ export default function ConversationHistory({
   }, [closeMenu, openMenuId]);
 
   return (
-    <aside className={`docite-panel docite-chat__history ${className}`.trim()} aria-label="Lịch sử trò chuyện">
+    <aside ref={ref} tabIndex={-1} className={`docite-panel docite-chat__history ${className}`.trim()} aria-label="Lịch sử trò chuyện">
       <div className="docite-chat__history-head">
         <p className="docite-chat__history-label">Lịch sử trò chuyện</p>
         {!notReady && <span className="docite-chat__history-count">{sessions.length}</span>}
