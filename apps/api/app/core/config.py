@@ -28,7 +28,6 @@ class Settings(BaseSettings):
     jwt_algorithm: Literal["HS256"] = "HS256"
     groq_api_key: str = ""
     groq_model: str = "openai/gpt-oss-120b"
-    reranker_model: str = "jinaai/jina-reranker-v2-base-multilingual"
     access_token_minutes: int = 15
     refresh_token_days: int = 7
     frontend_url: str = "http://localhost:5173"

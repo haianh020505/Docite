@@ -25,6 +25,8 @@ class AIConfig(BaseModel):
     # Lowest score of the best vector hit; calibrated in docs/reports/phase-1-embedder.md.
     no_source_threshold: float = 0.80
     embedding_model: str = "intfloat/multilingual-e5-small"
+    # Not an environment variable: no_source_threshold is calibrated for this model.
+    reranker_model: str = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
     # Vectors of different embedders cannot share a collection; bump with the embedder.
     # Bump chunker_version together with it: only chunker_version selects documents
     # for re-ingest, so a collection bump alone leaves old documents without vectors.
