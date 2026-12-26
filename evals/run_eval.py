@@ -3,12 +3,14 @@
 Usage (from evals/):
   python run_eval.py --label <label> [--reuse-index] [--limit N] [--with-generation]
                      [--threshold FLOAT] [--tenant TENANT_ID ...] [--kind KIND ...]
+                     [--split SPLIT]
                      [--general-max-tokens N]
                      [--table-target-tokens N]
                      [--doc-type TYPE] [--unaccented]
 
 --tenant (repeatable) ingests and scores only those tenants; the default is all of them.
 --kind (repeatable) scores only those question kinds; the default is all of them.
+--split scores only the "tune" or the "holdout" questions; the default is both.
 --general-max-tokens overrides AI_CONFIG.general_max_tokens (at most 448) before ingest.
 --table-target-tokens overrides AI_CONFIG.table_target_tokens (at most 448) before ingest.
 --doc-type forces one document type for every document; the default detects it per document.
@@ -35,7 +37,15 @@ import fitz
 from docite_ai.citations import MARKER
 from docite_ai.types import DocType
 
-from dataset import KIND_COUNTS, ROOT, load_manifest, load_questions, pdf_path, validate
+from dataset import (
+    KIND_COUNTS,
+    ROOT,
+    SPLITS,
+    load_manifest,
+    load_questions,
+    pdf_path,
+    validate,
+)
 from metrics.retrieval import (
     Hit,
     QuestionResult,
@@ -274,7 +284,9 @@ async def _run(
     selected = [
         q
         for q in questions
-        if q.tenant_id in documents and (not args.kind or q.kind in args.kind)
+        if q.tenant_id in documents
+        and (not args.kind or q.kind in args.kind)
+        and args.split in (None, q.split)
     ]
     selected = selected[: args.limit] if args.limit else selected
     results, records, generation_failed = [], [], 0
@@ -356,6 +368,7 @@ async def _run(
         "label": args.label,
         "limit": args.limit,
         "kind": args.kind,
+        "split": args.split,
         "with_generation": args.with_generation,
         "doc_type": args.doc_type,
         "unaccented": args.unaccented,
@@ -398,6 +411,11 @@ def main() -> None:
         action="append",
         choices=KIND_COUNTS,
         help="only this question kind (repeatable); default all",
+    )
+    parser.add_argument(
+        "--split",
+        choices=SPLITS,
+        help="only the questions settings are tuned on, or the held-out ones",
     )
     parser.add_argument(
         "--general-max-tokens",

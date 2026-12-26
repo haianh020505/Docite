@@ -9,12 +9,13 @@ from metrics.retrieval import ANSWERABLE, GroundTruth, Question
 
 ROOT = Path(__file__).parent
 MIN_PAGES = 100
-KIND_COUNTS = {"answerable": 24, "confusable": 8, "no_answer": 8}
+SPLITS = ("tune", "holdout")
+KIND_COUNTS = {"answerable": 33, "confusable": 11, "no_answer": 23}
 # Profile "slides" (short decks) and "small" (procedures, reports) hold short single
 # documents and no stitched one; "small" questions also need must_contain.
 SMALL_PROFILES = ("slides", "small")
 SMALL_MIN_PAGES = 20
-SMALL_KIND_COUNTS = {"answerable": 14, "confusable": 3, "no_answer": 3}
+SMALL_KIND_COUNTS = {"answerable": 19, "confusable": 4, "no_answer": 10}
 
 
 def load_manifest(path: Path) -> dict:
@@ -50,6 +51,7 @@ def load_questions(path: Path) -> list[Question]:
                 reference_answer=item.get("reference_answer"),
                 must_contain=tuple(item.get("must_contain", ())),
                 column_name=item.get("column_name", ""),
+                split=item.get("split", "tune"),
             )
         )
     return questions
@@ -106,6 +108,8 @@ def _validate_question(
     problems = []
     if question.kind not in KIND_COUNTS:
         return [f"{question.id}: unknown kind {question.kind}"]
+    if question.split not in SPLITS:
+        problems.append(f"{question.id}: unknown split {question.split}")
     if question.kind in ANSWERABLE:
         if not question.answers:
             problems.append(f"{question.id}: answerable without ground truth")

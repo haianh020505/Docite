@@ -4,6 +4,7 @@ Usage (from evals/):
   python tools/threshold_sweep.py --label X [--from -8] [--to 2] [--step 0.1]
 
 Run the label with --threshold -100 first, so its records keep every retrieved hit.
+Held-out questions are left out: a threshold tuned on them could not be checked on them.
 """
 
 import argparse
@@ -44,6 +45,7 @@ def sweep(
                 r.get("leaked", 0),
             )
             for r in records
+            if questions[r["id"]].split == "tune"
         ]
         summary = summarize(results)
         rows.append({"threshold": threshold, **{k: summary[k] for k in KEYS}})

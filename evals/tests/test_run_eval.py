@@ -164,6 +164,23 @@ def test_sweep_refuses_on_best_score():
     assert row["false_refusal_rate"] == 0.0
 
 
+def test_sweep_ignores_holdout_questions():
+    from metrics.retrieval import GroundTruth, Question
+
+    truth = (GroundTruth("d1", (3,)),)
+    questions = {
+        "a": Question("a", "t", "?", "answerable", truth, "r"),
+        "h": Question("h", "t", "?", "answerable", truth, "r", split="holdout"),
+    }
+    records = [
+        {"id": "a", "hits": [["d1", 3, 3, 0.9]]},
+        {"id": "h", "hits": [["d1", 3, 3, 0.1]]},
+    ]
+    # Counting "h" would give 0.5 and let the threshold be tuned on the held-out set.
+    [row] = _sweep_module().sweep(records, questions, [0.5])
+    assert row["false_refusal_rate"] == 0.0
+
+
 def test_tenant_flag_limits_ingest_and_questions(tmp_path, monkeypatch):
     import asyncio
     import json
@@ -209,6 +226,7 @@ def test_tenant_flag_limits_ingest_and_questions(tmp_path, monkeypatch):
         threshold=None,
         tenant=["eval-t4"],
         kind=None,
+        split=None,
         general_max_tokens=None,
         table_target_tokens=None,
         doc_type=None,
@@ -356,6 +374,7 @@ def _run_one_document(tmp_path, monkeypatch, pipeline, question=None, **override
         "threshold": None,
         "tenant": None,
         "kind": None,
+        "split": None,
         "general_max_tokens": None,
         "table_target_tokens": None,
         "doc_type": None,
@@ -506,6 +525,23 @@ def test_kind_flag_limits_questions(tmp_path, monkeypatch, capsys):
     with pytest.raises(SystemExit):
         run_eval.main()
     assert "invalid choice: 'typo'" in capsys.readouterr().err
+
+
+def test_split_flag_limits_questions(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    held_out = replace(_question(), split="holdout")
+
+    def run(split):
+        return _run_one_document(
+            tmp_path, monkeypatch, _Pipeline(), held_out, split=split
+        )
+
+    assert run("tune")["records"] == []
+    assert len(run(None)["records"]) == 1
+    report = run("holdout")
+    assert len(report["records"]) == 1
+    assert report["config"]["split"] == "holdout"
 
 
 def test_complete_uses_section_path_and_top_5_of_the_right_document(

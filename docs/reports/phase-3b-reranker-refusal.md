@@ -170,6 +170,28 @@ Chạy web và API thật trên cơ sở dữ liệu tạm, một văn bản lu�
 - `jinaai/jina-reranker-v2-base-multilingual`: giấy phép chỉ cho dùng phi thương mại.
 - Chấm 12 đoạn thay vì 8: MRR cao hơn chút (0,894 so với 0,888 ở bản thử) nhưng p95 là 3,09 giây.
 
+## Kiểm chứng trên 120 câu mới
+
+Mọi số ở trên đo trên 180 câu đã dùng để chọn ngưỡng. Ngày 2026-12-26, sau khi chốt mọi cấu hình, bộ câu hỏi được
+thêm 120 câu (`"split": "holdout"`) viết từ các trang lấy ngẫu nhiên mà chưa câu nào hỏi tới. Cấu hình giữ nguyên.
+
+| | 180 câu cũ | 120 câu mới | Cả 300 câu |
+|---|---|---|---|
+| Recall@5 | 144/147 (0,980) | 53/54 (0,981) | 197/201 (0,980) |
+| Đoạn đúng đứng đầu | 121/147 | 47/54 | 168/201 |
+| Từ chối câu không có đáp án | 17/33 (52%) | 39/66 (59%) | 56/99 (57%) |
+| Từ chối nhầm | 0/147 | 0/54 | 0/201 |
+| Recall@5 khi gõ không dấu | 0,884 | 0,889 | 0,886 |
+| Từ chối khi gõ không dấu | 3/33 | 4/66 | 7/99 |
+
+- Ngưỡng −2,4 không bị khớp quá mức với bộ câu hỏi cũ. Khoảng tin cậy 95% trên 300 câu: Recall@5 0,95–0,99, từ chối
+  đúng 47–66%, từ chối nhầm không quá khoảng 2%.
+- **`t6` (bảng số liệu) không từ chối được câu nào: 0/7 ở bộ mới, 0/3 ở bộ cũ.** Các câu này đều do mô hình quyết định.
+- `t5-a17` là câu duy nhất không có đoạn đúng trong 5 đoạn đầu (đứng thứ 8). Bốn câu của `t5` và `t6` có đoạn đưa lên
+  thiếu giá trị hoặc thiếu tên thủ tục, kể cả `t5-a17`.
+- 0 rò rỉ giữa các tổ chức. Thời gian p50/p95 là 1.380/2.648 ms, câu không dấu 1.620/2.618 ms.
+- Chưa sinh câu trả lời bằng Groq cho 120 câu này.
+
 ## Kiểm tra
 
 - Test của `ai`, `evals`, API đều qua. Test không bao giờ tải mô hình thật.

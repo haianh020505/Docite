@@ -2,10 +2,11 @@
 
 import hashlib
 import json
+from collections import Counter
 
 import pytest
 
-from dataset import load_questions, validate, verify_sha256
+from dataset import ROOT, load_questions, validate, verify_sha256
 from metrics.retrieval import GroundTruth, Question
 
 
@@ -42,7 +43,7 @@ PAGES = {
 def questions():
     items = []
     for n in (1, 2):
-        mix = [("answerable", 24), ("confusable", 8), ("no_answer", 8)]
+        mix = [("answerable", 33), ("confusable", 11), ("no_answer", 23)]
         for kind, count in mix:
             for i in range(count):
                 answers = (
@@ -115,7 +116,7 @@ def test_validate_enforces_corpus_rules():
     no_mix["tenants"][0]["documents"].pop()
     assert validate(no_mix, questions(), PAGES)
 
-    assert validate(manifest(), questions()[1:], PAGES)  # 23 answerable in tenant 1
+    assert validate(manifest(), questions()[1:], PAGES)  # 32 answerable in tenant 1
 
 
 def test_validate_requires_sha256_on_every_source():
@@ -188,14 +189,14 @@ def slides_questions(answerable, confusable, no_answer):
 
 
 def test_slides_profile_tenant_uses_slide_rules():
-    # 2 decks of 20+ pages, no stitched doc, mix answerable 14 / confusable 3 / no_answer 3
+    # 2 decks of 20+ pages, no stitched doc, mix answerable 19 / confusable 4 / no_answer 10
     slides, counts = with_slides(pages=25)
-    assert validate(slides, slides_questions(14, 3, 3), counts) == []
+    assert validate(slides, slides_questions(19, 4, 10), counts) == []
 
 
 def test_slides_profile_rejects_short_decks_and_wrong_mix():
     slides, counts = with_slides(pages=12)
-    problems = validate(slides, slides_questions(13, 3, 3), counts)
+    problems = validate(slides, slides_questions(18, 4, 10), counts)
     assert any("< 20" in p for p in problems)
     assert any("question mix" in p for p in problems)
 
@@ -208,7 +209,7 @@ def test_slides_profile_rejects_stitched_document():
             "parts": [{"url": "https://x/p.pdf", "pages": [1, 5], "sha256": "b" * 64}],
         }
     )
-    problems = validate(slides, slides_questions(14, 3, 3), {**counts, "t4-mix": 5})
+    problems = validate(slides, slides_questions(19, 4, 10), {**counts, "t4-mix": 5})
     assert any("stitched" in p for p in problems)
 
 
@@ -217,7 +218,7 @@ def test_default_profile_rules_unchanged():
     # The same two decks without the slides profile are judged by the default rules.
     default, counts = with_slides(pages=25)
     del default["tenants"][2]["profile"]
-    problems = validate(default, slides_questions(14, 3, 3), counts)
+    problems = validate(default, slides_questions(19, 4, 10), counts)
     assert any("at least 3" in p for p in problems)
     assert any("stitched" in p for p in problems)
     assert any("< 100" in p for p in problems)
@@ -245,7 +246,7 @@ def test_document_needs_exactly_one_of_url_path_or_parts(document):
 
 
 def small_tenant():
-    """A small-profile tenant of three local 25-page PDFs with 14/3/3 questions."""
+    """A small-profile tenant of three local 25-page PDFs with 19/4/10 questions."""
     small = {
         "tenants": [
             {
@@ -265,9 +266,9 @@ def small_tenant():
     items = [
         Question(f"t5-{kind}-{i}", "eval-t5", "?", kind, truth, reference, needles)
         for kind, count, truth, reference, needles in [
-            ("answerable", 14, (GroundTruth("t5-d1", (5,)),), "Đáp.", ("Bước 2",)),
-            ("confusable", 3, (GroundTruth("t5-d2", (5,)),), "Đáp.", ("Bước 3",)),
-            ("no_answer", 3, (), None, ()),
+            ("answerable", 19, (GroundTruth("t5-d1", (5,)),), "Đáp.", ("Bước 2",)),
+            ("confusable", 4, (GroundTruth("t5-d2", (5,)),), "Đáp.", ("Bước 3",)),
+            ("no_answer", 10, (), None, ()),
         ]
         for i in range(count)
     ]
@@ -295,7 +296,20 @@ def test_load_questions_reads_must_contain_and_column_name(tmp_path):
         "reference_answer": "Đáp.",
         "must_contain": ["1.280,4"],
         "column_name": "Xây dựng",
+        "split": "holdout",
     }
     path.write_text(json.dumps(line, ensure_ascii=False), encoding="utf-8")
     [question] = load_questions(path)
     assert (question.must_contain, question.column_name) == (("1.280,4",), "Xây dựng")
+    assert question.split == "holdout"
+
+
+def test_validate_rejects_unknown_split():
+    [problem] = validate(manifest(), replace(questions(), 0, split="holdot"), PAGES)
+    assert "split" in problem
+
+
+def test_committed_questions_are_180_tune_and_120_holdout():
+    items = load_questions(ROOT / "datasets" / "questions.jsonl")
+    assert Counter(q.split for q in items) == {"tune": 180, "holdout": 120}
+    assert len({q.text for q in items}) == 300
