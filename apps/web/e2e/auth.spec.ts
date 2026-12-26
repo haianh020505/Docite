@@ -195,3 +195,18 @@ test("the way back is whole on the smallest phone", async ({ page }) => {
   const link = (await page.getByRole("link", { name: "Quay lại trang chủ" }).boundingBox())!;
   expect(link.x + link.width).toBeLessThanOrEqual(304); // the page's own margin
 });
+
+test("sign-in shows the same solid focus ring as the app", async ({ page }) => {
+  await mockApi(page, ANONYMOUS);
+  await page.goto("/auth");
+  await page.keyboard.press("Tab"); // keyboard mode, so that focus-visible applies
+  for (const control of [page.getByRole("tab", { name: "Đăng nhập" }), page.getByRole("button", { name: "Quên mật khẩu?" })]) {
+    await control.focus();
+    await expect(control).toHaveCSS("outline-color", "rgb(30, 58, 138)");
+  }
+  await page.goto("/auth?recovery=1");
+  const back = page.getByRole("button", { name: "Quay lại đăng nhập" });
+  await page.keyboard.press("Tab");
+  await back.focus();
+  await expect(back).toHaveCSS("outline-color", "rgb(30, 58, 138)");
+});

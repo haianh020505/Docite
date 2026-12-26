@@ -33,6 +33,7 @@
   --primitive-canvas: #f4fafb;
   --primitive-slate-200: #d8eaec;
   --primitive-slate-300: #b4d3d7;
+  --primitive-slate-500: #728b9d;
   --primitive-red-700: #b42318;
   --primitive-red-100: #fee4e2;
   --primitive-amber-700: #a15c00;
@@ -71,7 +72,7 @@
 
   /* Component tokens: local contracts for recurring controls and surfaces. */
   --field-bg: rgb(255 255 255 / 86%);
-  --field-border: var(--docite-border-strong);
+  --field-border: var(--primitive-slate-500); /* 3:1 on white and on the canvas */
   --field-focus: var(--docite-accent);
   --panel-border: var(--docite-rule);
 }
@@ -1025,7 +1026,7 @@ label {
   align-items: center;
   gap: 8px;
   margin: 12px 4px 0;
-  border: 1px solid var(--docite-rule);
+  border: 1px solid var(--field-border);
   border-radius: 10px;
   padding: 8px 10px;
   color: var(--docite-ink-muted);
@@ -2259,14 +2260,6 @@ label {
   border-color: var(--field-focus);
   background: #fff;
   box-shadow: 0 0 0 4px rgb(29 78 216 / 14%);
-}
-
-.auth-forgot-link:focus-visible,
-.auth-recovery-back:focus-visible,
-.auth-otp__input:focus-visible,
-.docite-auth__tab:focus-visible {
-  outline: 3px solid rgb(29 78 216 / 38%);
-  outline-offset: 2px;
 }
 
 .auth-forgot-link:hover {

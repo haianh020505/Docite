@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { contrast } from "./layout.ts";
+import { borderContrast, contrast } from "./layout.ts";
 import { ACCOUNT, MEMBER, document, documentList, invite, member, message, mockApi } from "./mock.ts";
 
 const FIELD = "rgb(18, 36, 108)";
@@ -178,4 +178,32 @@ test("only the dot of a file in progress moves", async ({ page }) => {
   expect(await dot()).not.toBe("none");
   await page.emulateMedia({ reducedMotion: "reduce" });
   expect(await dot()).toBe("none");
+});
+
+test("the edge of every field reaches 3:1", async ({ page }) => {
+  const thin: string[] = [];
+  const read = async (screen: string) => {
+    for (const field of await page.locator("input:not([type=file]):not(.sr-only), textarea, select").locator("visible=true").all()) {
+      const box = (await field.evaluate((el) => getComputedStyle(el).borderTopWidth)) === "0px" ? field.locator("..") : field; // a search field whose frame is its label
+      const ratio = await borderContrast(box);
+      if (ratio < 3) thin.push(`${screen}: ${await field.evaluate((el) => el.ariaLabel || el.id || (el as HTMLInputElement).placeholder)} ${ratio.toFixed(2)}`);
+    }
+  };
+  await mockApi(page, { "GET /v1/documents": { json: documentList(document()) } });
+  for (const path of ["chat", "documents", "members", "settings"]) {
+    await page.goto(`/app/${path}`);
+    await page.waitForLoadState("networkidle");
+    await read(path);
+  }
+  await page.goto("/app/members");
+  await page.getByRole("tab", { name: "Thành viên" }).click();
+  await read("member list");
+  await mockApi(page, { "POST /v1/auth/refresh": { status: 401, json: {} }, "POST /v1/auth/forgot-password": { json: { message: "ok" } } });
+  await page.goto("/auth?recovery=1");
+  await read("recovery");
+  await page.getByLabel("Email tài khoản").fill("a@congty.vn");
+  await page.getByRole("button", { name: "Gửi mã xác nhận" }).click();
+  await expect(page.getByLabel("Chữ số 1")).toBeVisible();
+  await read("code");
+  expect(thin).toEqual([]);
 });
