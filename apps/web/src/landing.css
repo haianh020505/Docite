@@ -163,6 +163,8 @@ html:has(.lp) {
 }
 
 .lp .docite-invite-code {
+  overflow: hidden; /* enlarged text: the dots give way */
+  min-width: 0;
   color: inherit;
   font-size: 1rem;
 }

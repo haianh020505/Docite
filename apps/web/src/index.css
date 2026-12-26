@@ -2387,6 +2387,7 @@ label {
   .docite-auth__top {
     flex-direction: row-reverse;
     flex-wrap: wrap;
+    gap: 8px;
     align-items: center;
     justify-content: space-between;
   }
@@ -2406,10 +2407,6 @@ label {
 }
 
 @media (max-width: 359.98px) {
-  .docite-auth__top {
-    gap: 8px;
-  }
-
   .docite-auth__back {
     gap: 4px;
   }
