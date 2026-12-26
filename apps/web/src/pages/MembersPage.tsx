@@ -319,7 +319,7 @@ export default function MembersPage() {
 
   return (
     <div className="docite-page">
-      <div className="docite-page__header !pb-3">
+      <div className="docite-page__header">
         <div className="docite-page__header-copy">
           <h1 className="docite-page__title">Thành viên và mã mời</h1>
           <p className="docite-page__description">
@@ -337,24 +337,25 @@ export default function MembersPage() {
         </button>
       </div>
 
+      <p className="sr-only" role="status">{createdCode && `Đã tạo mã mời mới${copiedCode === createdCode ? " và sao chép" : ""}.`}{copiedCode && copiedCode !== createdCode && "Đã sao chép mã mời."}</p>
       {error && <div className="docite-notice docite-notice--error mb-4" role="alert"><AlertCircle size={17} aria-hidden="true" /><span>{error}</span></div>}
 
       {tab === "invites" && (
         <div id="invite-panel" role="tabpanel" aria-labelledby="invite-tab" className="grid gap-3.5 sm:gap-4 [&>*]:min-w-0">
           {session?.role === "admin" ? (
-            <section className="docite-panel docite-invite-panel !p-3.5 sm:!p-4" aria-labelledby="invite-generator-title">
+            <section className="docite-panel docite-invite-panel" aria-labelledby="invite-generator-title">
               <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="min-w-0">
                     <h2 id="invite-generator-title" className="docite-invite-panel__title text-base font-bold">Tạo mã mời nội bộ mới</h2>
-                    <p className="docite-invite-panel__copy !mt-0.5 text-xs text-[var(--docite-ink-muted)]">Mã Thành viên dùng nhiều lần, mã Quản trị viên dùng 1 lần (hạn 7 ngày).</p>
+                    <p className="docite-invite-panel__copy">Mã Thành viên dùng nhiều lần, mã Quản trị viên dùng 1 lần (hạn 7 ngày).</p>
                   </div>
                 </div>
                 <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <select
                     value={role}
                     onChange={(e) => setRole(e.target.value as Role)}
-                    className="docite-field pointer-fine:!min-h-[38px] !py-1.5 !px-3 text-xs min-w-0 max-w-full"
+                    className="docite-field docite-field--compact min-w-0 max-w-full"
                     aria-label="Phân quyền vai trò"
                   >
                     <option value="member">Thành viên, dùng nhiều lần</option>
@@ -374,12 +375,12 @@ export default function MembersPage() {
                 <div className="mt-3 flex flex-wrap items-center gap-2.5 rounded-lg border border-[var(--docite-rule)] bg-[var(--docite-surface-tinted)] p-2.5 text-xs">
                   <span className="font-semibold text-[var(--docite-ink)]">Mã mời mới:</span>
                   <strong className="docite-invite-code text-[var(--docite-ink)] font-bold">{createdCode}</strong>
-                  <button type="button" onClick={() => void handleCopy(createdCode)} className="docite-btn docite-btn--secondary docite-btn--sm !py-1 !px-2.5 ml-auto sm:ml-0">
+                  <button type="button" onClick={() => void handleCopy(createdCode)} className="docite-btn docite-btn--secondary docite-btn--sm ml-auto sm:ml-0">
                     {copiedCode === createdCode ? <><Check size={13} aria-hidden="true" /> Đã sao chép</> : <><Copy size={13} aria-hidden="true" /> Sao chép mã</>}
                   </button>
                 </div>
               )}
-              <span className="docite-invite-panel__hint !mt-2 block text-xs text-[var(--docite-ink-muted)]">Bạn có thể xem lại hoặc sao chép mã trong 7 ngày.</span>
+              <span className="docite-invite-panel__hint block">Bạn có thể xem lại hoặc sao chép mã trong 7 ngày.</span>
             </section>
           ) : <div className="docite-notice docite-notice--warning"><Shield size={17} aria-hidden="true" /><span>Chỉ quản trị viên mới có quyền tạo và thu hồi mã mời của tổ chức.</span></div>}
 
@@ -475,8 +476,8 @@ export default function MembersPage() {
       )}
 
       {tab === "members" && (
-        <section id="members-panel" ref={membersTableRef} role="tabpanel" aria-labelledby="members-tab" className="docite-panel docite-members-panel scroll-mt-6 !p-3.5 sm:!p-5">
-          <div className="docite-members-panel__head flex-wrap !mb-3"><div className="flex min-w-0 items-center gap-[9px]"><Users size={18} aria-hidden="true" /><h2 id="members-title" className="docite-members-panel__title">Thành viên trong tổ chức</h2></div>{hasMemberFilters && <button type="button" onClick={clearMemberFilters} className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-[var(--docite-danger)] hover:text-[var(--docite-danger)]"><X size={14} aria-hidden="true" />Xóa bộ lọc</button>}</div>
+        <section id="members-panel" ref={membersTableRef} role="tabpanel" aria-labelledby="members-tab" className="docite-panel docite-members-panel scroll-mt-6">
+          <div className="docite-members-panel__head flex-wrap"><div className="flex min-w-0 items-center gap-[9px]"><Users size={18} aria-hidden="true" /><h2 id="members-title" className="docite-members-panel__title">Thành viên trong tổ chức</h2></div>{hasMemberFilters && <button type="button" onClick={clearMemberFilters} className="ml-auto inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-[var(--docite-danger)] hover:text-[var(--docite-danger)]"><X size={14} aria-hidden="true" />Xóa bộ lọc</button>}</div>
           <div className="docite-filter-bar mb-3">
             <div className="docite-filter-bar__search">
               <Search size={16} aria-hidden="true" />

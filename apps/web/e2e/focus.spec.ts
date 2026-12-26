@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { document, documentList, invite, message, mockApi } from "./mock.ts";
+import { document, documentList, invite, member, message, mockApi } from "./mock.ts";
 
 const SIGNED_OUT = { status: 401, json: { detail: "x" } };
 const OK = { json: { message: "ok" } };
@@ -129,4 +129,161 @@ test("Enter that ends a composed letter does not send", async ({ page }) => {
   await field.dispatchEvent("keydown", { key: "Enter", isComposing: true });
   await page.waitForTimeout(150);
   expect(sent).toBe(0);
+});
+
+test("every field shows keyboard focus", async ({ page }) => {
+  await mockApi(page, { "GET /v1/documents": { json: documentList(document()) }, "GET /v1/members": { json: { items: [member()] } } });
+  const silent: string[] = [];
+  const read = async (screen: string) => {
+    for (const field of await page.locator("select, input:not([type=file]):not(.sr-only), textarea").locator("visible=true").all()) {
+      const look = () => field.evaluate((el) => { const own = getComputedStyle(el), frame = getComputedStyle(el.parentElement!); return [own.borderColor, own.boxShadow, own.outlineStyle, frame.outlineStyle].join(); });
+      await page.mouse.move(0, 0);
+      await page.evaluate(() => (globalThis.document.activeElement as HTMLElement).blur());
+      await page.waitForTimeout(200); // the border fades
+      const before = await look();
+      await page.keyboard.press("Tab"); // keyboard mode, so that focus-visible applies
+      await field.focus();
+      await page.waitForTimeout(200);
+      if ((await look()) === before) silent.push(`${screen}: ${await field.evaluate((el) => el.ariaLabel || (el as HTMLInputElement).value || el.className)}`);
+    }
+  };
+  for (const path of ["chat", "documents", "members", "settings"]) {
+    await page.goto(`/app/${path}`);
+    await page.waitForLoadState("networkidle");
+    await read(path);
+  }
+  await page.goto("/app/members");
+  await page.getByRole("tab", { name: "Thành viên" }).click();
+  await read("member list");
+  expect(silent).toEqual([]);
+});
+
+for (const [width, height] of [[720, 450], [375, 667]]) {
+  test(`the bottom menu never covers the focus at ${width}x${height}`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.emulateMedia({ reducedMotion: "reduce" }); // the page jumps, so that it is measured at rest
+    await page.setViewportSize({ width, height });
+    await mockApi(page, { "GET /v1/documents": { json: documentList(...Array.from({ length: 6 }, (_, i) => document({ id: `d${i}`, filename: `t${i}.pdf` }))) }, "GET /v1/members": { json: { items: [member(), member({ id: "u2", email: "b@example.com" }), member({ id: "u3", email: "c@example.com" })] } } });
+    const covered: string[] = [];
+    for (const path of ["documents", "members", "settings"]) {
+      await page.goto(`/app/${path}`);
+      await page.waitForLoadState("networkidle");
+      if (path === "members") await page.getByRole("tab", { name: "Thành viên" }).click();
+      for (let i = 0; i < 32; i++) {
+        await page.keyboard.press("Tab");
+        await page.waitForTimeout(60);
+        const name = await page.evaluate(() => {
+          const at = globalThis.document.activeElement as HTMLElement;
+          const menu = globalThis.document.querySelector(".docite-app__bottom-nav")!;
+          if (at === globalThis.document.body || menu.contains(at)) return null;
+          const box = at.getBoundingClientRect();
+          return box.bottom > menu.getBoundingClientRect().top + 1 && box.height < 200 ? at.ariaLabel || at.innerText || at.className : null;
+        });
+        if (name) covered.push(`${path}: ${name}`);
+      }
+    }
+    expect(covered).toEqual([]);
+  });
+}
+
+test("a button that was busy gets the focus back", async ({ page }) => {
+  await mockApi(page, {
+    "PATCH /v1/auth/profile": { status: 500, json: {} }, "GET /v1/members/invites": { json: { items: [invite()] } },
+    "GET /v1/members/invites/:id/code": async () => { await new Promise((resolve) => setTimeout(resolve, 150)); return { json: { code: "MA-MOI" } }; },
+    "DELETE /v1/members/invites/:id": { status: 500, json: {} },
+  });
+  await page.goto("/app/settings");
+  const save = page.getByRole("button", { name: "Lưu thay đổi" });
+  await save.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(save).toBeFocused();
+
+  await page.goto("/app/members");
+  const reveal = page.getByRole("button", { name: /^(Xem mã|Ẩn mã)/ }).locator("visible=true").first();
+  await reveal.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("MA-MOI").locator("visible=true").first()).toBeVisible();
+  await expect(reveal).toBeFocused();
+
+  await page.getByRole("button", { name: "Thu hồi" }).locator("visible=true").click();
+  const confirm = page.getByRole("dialog").getByRole("button", { name: /Thu hồi/ });
+  await confirm.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog").getByRole("alert")).toBeVisible();
+  await expect(confirm).toBeFocused();
+});
+
+test("the busy button does not take the focus from someone who went on", async ({ page }) => {
+  let release = () => {};
+  const wait = new Promise<void>((resolve) => { release = resolve; });
+  await mockApi(page, { "PATCH /v1/auth/profile": async () => { await wait; return { status: 500, json: {} }; } });
+  await page.goto("/app/settings");
+  await page.getByRole("button", { name: "Lưu thay đổi" }).click();
+  await page.getByRole("heading", { level: 1 }).click(); // a click on empty space
+  release();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Lưu thay đổi" })).not.toBeFocused();
+});
+
+test("the last page keeps the focus on its button", async ({ page }) => {
+  await mockApi(page, { "GET /v1/documents": { json: documentList(...Array.from({ length: 6 }, (_, i) => document({ id: `d${i}`, filename: `t${i}.pdf` }))) } });
+  await page.goto("/app/documents");
+  const next = page.getByRole("button", { name: "Trang sau" });
+  await next.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("6–6")).toBeVisible();
+  await expect(next).toBeFocused();
+  await expect(next).toBeDisabled();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("6–6")).toBeVisible();
+});
+
+test("choosing a conversation on a phone returns to the history button", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await mockApi(page, { "GET /v1/chat/sessions": { json: { items: [{ id: "a", title: "Chat A" }, { id: "b", title: "Chat B" }] } }, "GET /v1/chat/sessions/:id/messages": { json: { items: [message()] } } });
+  await page.goto("/app/chat");
+  const history = page.getByRole("button", { name: "Lịch sử (2)" });
+  await history.click();
+  await page.getByRole("button", { name: "Chat B", exact: true }).click();
+  await expect(history).toBeFocused();
+});
+
+test("copying and creating an invite are told", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await mockApi(page, { "GET /v1/members/invites": { json: { items: [invite()] } }, "GET /v1/members/invites/:id/code": { json: { code: "MA-MOI" } }, "POST /v1/members/invites": { status: 201, json: invite({ id: "i2", code: "MA-HAI" }) } });
+  await page.goto("/app/members");
+  const region = page.locator("[role=status].sr-only");
+  await expect(region).toHaveCount(1);
+  await page.getByRole("button", { name: /^Sao chép mã/ }).locator("visible=true").first().click();
+  await expect(region).toHaveText("Đã sao chép mã mời.");
+  await page.getByRole("button", { name: "Tạo mã mời mới" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Tạo mã mời" }).click();
+  await expect(region).toHaveText(/^Đã tạo mã mời mới/);
+});
+
+test("nothing glides with reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    const seen = globalThis as unknown as { glides: string[] };
+    seen.glides = [];
+    const real = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = function (options) { if (typeof options === "object" && options.behavior === "smooth") seen.glides.push(this.className); return real.call(this, options); };
+  });
+  await mockApi(page, { "GET /v1/documents": { json: documentList(...Array.from({ length: 6 }, (_, i) => document({ id: `d${i}` }))) }, "GET /v1/chat/sessions": { json: { items: [{ id: "a", title: "Chat A" }] } }, "GET /v1/chat/sessions/:id/messages": { json: { items: [message()] } } });
+  await page.goto("/app/documents");
+  await page.getByRole("button", { name: "Trang sau" }).click();
+  expect(await page.evaluate(() => (globalThis as unknown as { glides: string[] }).glides)).toEqual([]);
+  await page.goto("/app/chat");
+  await expect(page.getByText("Câu trả lời.", { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => (globalThis as unknown as { glides: string[] }).glides)).toEqual([]);
+});
+
+test("the chosen tab and page stand out in forced colours", async ({ page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await mockApi(page);
+  await page.goto("/app/members");
+  await expect(page.getByRole("tab", { name: "Mã mời" })).toHaveCSS("outline-style", "solid");
+  await expect(page.locator(".docite-app__sidebar [aria-current=page]")).toHaveCSS("outline-style", "solid");
+  await expect(page.getByRole("tab", { name: "Thành viên" })).toHaveCSS("outline-style", "none");
 });

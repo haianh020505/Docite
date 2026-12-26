@@ -8,6 +8,7 @@ import { backendDocuments, backendChatMessages, backendChatSessions, backendCrea
 import { apiErrorMessage, getSession } from "@/lib/auth";
 import { LIMITS } from "@/config/limits";
 import { splitAnswer } from "@/lib/reader";
+import { glide } from "@/lib/scroll";
 import { useKeepFocus } from "@/lib/useKeepFocus";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import RenameChatDialog from "@/components/chat/RenameChatDialog";
@@ -38,6 +39,7 @@ export default function ChatPage() {
   const [source, setSource] = useState<Citation | null>(null);
   const [answer, setAnswer] = useState<{ sessionId: string; text: string } | null>(null); // the last one, for screen readers
   const historyRef = useRef<HTMLElement>(null);
+  const historyButtonRef = useRef<HTMLButtonElement>(null);
   useKeepFocus(historyRef);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const startedRef = useRef(false); // the user typed or chose a conversation before the list arrived
@@ -58,7 +60,7 @@ export default function ChatPage() {
     // Only a hint: when this fails, the normal empty state stays.
     void backendDocuments().then(({ items }) => setNoDocuments(!items.some((item) => item.status === "Ready"))).catch(() => {});
   }, []);
-  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: "smooth" }); }, [sessions, pending, selectedId]);
+  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: glide() }); }, [sessions, pending, selectedId]);
 
   const selected = sessions.find((item) => item.id === selectedId);
   const messages = selected?.messages ?? [];
@@ -91,6 +93,7 @@ export default function ChatPage() {
     startedRef.current = true;
     setSelectedId(id);
     setSource(null);
+    if (historyOpen) historyButtonRef.current?.focus(); // the list closes with the chosen row in it
     setHistoryOpen(false);
   }
 
@@ -176,7 +179,7 @@ export default function ChatPage() {
 
   return (
     <div className="docite-page docite-page--chat">
-      <div className="docite-page__header"><div className="docite-page__header-copy"><h1 className="docite-page__title">Hỏi đáp tài liệu</h1></div><div className="flex flex-wrap gap-2"><button type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen((open) => !open)} className="docite-btn docite-btn--secondary docite-btn--sm lg:!hidden">Lịch sử{listLoaded && ` (${sessions.length})`}</button><NewConversationButton onClick={() => selectChat(null)} /></div></div>
+      <div className="docite-page__header"><div className="docite-page__header-copy"><h1 className="docite-page__title">Hỏi đáp tài liệu</h1></div><div className="flex flex-wrap gap-2"><button ref={historyButtonRef} type="button" aria-expanded={historyOpen} onClick={() => setHistoryOpen((open) => !open)} className="docite-btn docite-btn--secondary docite-btn--sm lg:!hidden">Lịch sử{listLoaded && ` (${sessions.length})`}</button><NewConversationButton onClick={() => selectChat(null)} /></div></div>
       <div className="docite-chat__layout grid grid-cols-1 gap-5 lg:grid-cols-12"><ConversationHistory ref={historyRef} sessions={sessions} notReady={listLoaded || sessions.length > 0 ? undefined : loadError ? "Chưa tải được danh sách." : "Đang tải…"} selectedId={selectedId} onSelect={selectChat} onRename={setRenameTarget} onDelete={setDeleteTarget} className={`${historyOpen ? "" : "max-lg:!hidden"} ${source ? "lg:!hidden" : "lg:col-span-4 xl:col-span-3"}`} /><section className={`docite-panel docite-chat__window min-w-0 ${source ? "lg:col-span-7" : "lg:col-span-8 xl:col-span-9"}`} aria-label="Cửa sổ hỏi đáp">
         <div className="docite-chat__messages space-y-4 overflow-y-auto pr-1">
           {unopenedId || (!listLoaded && !loadError && !selectedId && !waitingHere) ? (

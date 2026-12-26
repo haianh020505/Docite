@@ -193,7 +193,7 @@ export default function DocumentsPage() {
         value={d.docType ?? ""}
         onChange={(e) => changeDocumentType(d, (e.target.value || null) as DocType | null)}
         aria-label={`Loại tài liệu của ${d.name}`}
-        className="docite-field pointer-fine:!min-h-[38px] !py-1.5 !px-3 text-xs max-w-[12rem]"
+        className="docite-field docite-field--compact max-w-[12rem]"
       >
         {/* The automatic option names the type detection applied. */}
         <DocTypeOptions autoLabel={d.docType === null ? docTypeText(d) : docTypeLabel(null)} />
@@ -209,7 +209,7 @@ export default function DocumentsPage() {
 
   return (
     <div className="docite-page">
-      <div className="docite-page__header !pb-3">
+      <div className="docite-page__header">
         <div className="docite-page__header-copy">
           <h1 className="docite-page__title">Kho tài liệu</h1>
           <p className="docite-page__description">
@@ -231,7 +231,7 @@ export default function DocumentsPage() {
           <div>
             <p className="docite-quota__label">Dung lượng <strong>{formatMB(summary.totalMB)} / {maxTotalMB} MB</strong></p>
             <div className="docite-quota__track" role="progressbar" aria-label="Hạn mức dung lượng lưu trữ" aria-valuemin={0} aria-valuemax={maxTotalMB} aria-valuenow={summary.totalMB}>
-              <div className="docite-quota__fill docite-quota__fill--teal" style={{ width: `${mbPercent}%` }} />
+              <div className="docite-quota__fill docite-quota__fill--storage" style={{ width: `${mbPercent}%` }} />
             </div>
           </div>
         </section>
@@ -259,11 +259,11 @@ export default function DocumentsPage() {
             }}
             onDragLeave={() => setIsDragging(false)}
             onDrop={onDrop}
-            className={`docite-upload !min-h-[110px] !p-4 flex-1 ${isDragging && !uploading ? "is-dragging" : ""} ${uploading ? "!cursor-progress opacity-70" : ""}`}
+            className={`docite-upload flex-1 ${isDragging && !uploading ? "is-dragging" : ""} ${uploading ? "is-busy" : ""}`}
           >
-            <span className="docite-upload__icon !w-9 !h-9 !mb-1.5"><UploadCloud size={20} aria-hidden="true" /></span>
+            <span className="docite-upload__icon"><UploadCloud size={20} aria-hidden="true" /></span>
             <span className="docite-upload__title text-sm [overflow-wrap:anywhere]" role="status">{uploading ? `Đang tải lên ${uploading}…` : "Kéo-thả tệp PDF vào đây hoặc bấm để chọn tệp"}</span>
-            <span className="docite-upload__copy !mt-0.5 text-xs">
+            <span className="docite-upload__copy">
               Mỗi tệp tối đa {maxFileMB} MB.
             </span>
             <input type="file" accept=".pdf" disabled={uploading !== null} onChange={onFileInput} className="sr-only" />

@@ -1,5 +1,6 @@
 import type React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { glide } from "@/lib/scroll";
 
 interface PaginationProps {
   currentPage: number;
@@ -26,9 +27,10 @@ export function Pagination({
   const to = Math.min(currentPage * pageSize, totalItems);
 
   function handlePageChange(newPage: number) {
+    if (newPage < 1 || newPage > totalPages) return;
     onPageChange(newPage);
     if (scrollTargetRef?.current) {
-      scrollTargetRef.current.scrollIntoView({ behavior: "smooth", block: "start" });
+      scrollTargetRef.current.scrollIntoView({ behavior: glide(), block: "start" });
     }
   }
 
@@ -41,9 +43,9 @@ export function Pagination({
         <button
           type="button"
           onClick={() => handlePageChange(currentPage - 1)}
-          disabled={currentPage <= 1}
+          aria-disabled={currentPage <= 1} // disabled would drop the focus on the first and last page
           aria-label="Trang trước"
-          className="inline-flex items-center gap-1 rounded-lg border border-[var(--docite-rule)] bg-white px-2.5 py-1.5 font-semibold text-[var(--docite-ink-soft)] hover:bg-[var(--docite-surface-tinted)] disabled:opacity-40 disabled:hover:bg-white cursor-pointer disabled:cursor-not-allowed transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--docite-accent)] focus-visible:ring-offset-1"
+          className="docite-btn docite-btn--secondary docite-btn--sm"
         >
           <ChevronLeft size={14} aria-hidden="true" />
           <span>Trước</span>
@@ -54,9 +56,9 @@ export function Pagination({
         <button
           type="button"
           onClick={() => handlePageChange(currentPage + 1)}
-          disabled={currentPage >= totalPages}
+          aria-disabled={currentPage >= totalPages}
           aria-label="Trang sau"
-          className="inline-flex items-center gap-1 rounded-lg border border-[var(--docite-rule)] bg-white px-2.5 py-1.5 font-semibold text-[var(--docite-ink-soft)] hover:bg-[var(--docite-surface-tinted)] disabled:opacity-40 disabled:hover:bg-white cursor-pointer disabled:cursor-not-allowed transition focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--docite-accent)] focus-visible:ring-offset-1"
+          className="docite-btn docite-btn--secondary docite-btn--sm"
         >
           <span>Sau</span>
           <ChevronRight size={14} aria-hidden="true" />

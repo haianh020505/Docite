@@ -16,19 +16,15 @@
   --primitive-marker: #ffe27a;
   --primitive-marker-soft: #ffefb6;
   --primitive-teal-700: #0F766E;
-  --primitive-teal-50: #F0FDFA;
 
   /* Brand semantic tokens: nguồn chân lý cho CTA, active state và citation */
   --color-brand-primary: var(--primitive-cobalt-800);
   --color-brand-primary-hover: var(--primitive-cobalt-700);
-  --color-brand-cite: var(--primitive-teal-700);
-  --color-brand-cite-bg: var(--primitive-teal-50);
 
   /* Primitive tokens: raw values shared by every Docite surface. */
   --primitive-ink-950: #14204a;
   --primitive-ink-600: #46527a;
   --primitive-ink-500: #5b678f;
-  --primitive-teal-100: #d9f5ef;
   --primitive-white: #ffffff;
   --primitive-canvas: #f4fafb;
   --primitive-slate-200: #d8eaec;
@@ -60,7 +56,6 @@
   --docite-accent: var(--color-brand-primary);
   --docite-accent-hover: var(--color-brand-primary-hover);
   --docite-accent-soft: var(--primitive-aqua-100);
-  --docite-teal: var(--color-brand-cite);
   --docite-rule: var(--primitive-slate-200);
   --docite-border-strong: var(--primitive-slate-300);
   --docite-danger: var(--primitive-red-700);
@@ -76,6 +71,9 @@
   --docite-font-mono: ui-monospace, monospace;
   --docite-ease: var(--ease-standard);
   --docite-gutter: 24px;
+
+  --overlay-hover: rgb(255 255 255 / 8%); /* on cobalt */
+  --overlay-active: rgb(255 255 255 / 13%);
 
   /* Component tokens: local contracts for recurring controls and surfaces. */
   --field-bg: rgb(255 255 255 / 86%);
@@ -171,6 +169,11 @@ label {
   transform: translateY(1px);
 }
 
+.docite-btn[aria-disabled="true"] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .docite-btn--sm {
   min-height: 36px;
 }
@@ -242,7 +245,7 @@ label {
   height: 10px;
   border-radius: 50%;
   background: var(--docite-accent);
-  box-shadow: 0 0 0 6px rgb(29 78 216 / 12%);
+  box-shadow: 0 0 0 6px var(--docite-accent-soft);
   animation: docite-loading-pulse 1.3s ease-in-out infinite;
 }
 
@@ -378,11 +381,11 @@ label {
   width: 100%;
   border-color: transparent;
   color: var(--primitive-white);
-  background: rgb(255 255 255 / 8%);
+  background: var(--overlay-hover);
 }
 
 .docite-app__sidebar .docite-account-menu__trigger:hover {
-  background: rgb(255 255 255 / 13%);
+  background: var(--overlay-active);
 }
 
 .docite-app__sidebar .docite-account-menu__avatar {
@@ -497,23 +500,15 @@ label {
   font-weight: 600;
 }
 
-.docite-settings__field input[readonly],
-.docite-field:read-only {
+/* Named elements: a select always matches :read-only. */
+:is(input, textarea).docite-field:read-only {
   color: var(--docite-ink-muted);
   background: var(--docite-surface-soft);
   cursor: default;
 }
 
-.docite-settings__field input[readonly]:hover,
-.docite-field:read-only:hover {
+:is(input, textarea).docite-field:read-only:hover:not(:focus) {
   border-color: var(--field-border);
-}
-
-.docite-settings__field input[readonly]:focus,
-.docite-field:read-only:focus {
-  border-color: var(--field-border);
-  background: var(--docite-surface-soft);
-  box-shadow: none;
 }
 
 .docite-settings__password-input {
@@ -581,9 +576,7 @@ label {
   justify-content: space-around;
   border-top: 1px solid var(--docite-rule);
   padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
-  background: rgb(255 255 255 / 96%);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: var(--docite-surface);
   box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.04);
 }
 
@@ -628,9 +621,14 @@ label {
   }
 }
 
+/* The bottom menu: room at the end of the page, and a control that takes the focus stops above it. */
 @media (max-width: 767px) {
+  html:has(.docite-app__bottom-nav) {
+    scroll-padding-bottom: 88px;
+  }
+
   .docite-app__content {
-    padding-bottom: 96px; /* the bottom menu */
+    padding-bottom: 96px;
   }
 }
 
@@ -673,12 +671,12 @@ label {
 
 .docite-app__nav-link:hover {
   color: var(--primitive-white);
-  background: rgb(255 255 255 / 8%);
+  background: var(--overlay-hover);
 }
 
 .docite-app__nav-link.is-active {
   color: var(--primitive-aqua-300);
-  background: rgb(255 255 255 / 13%);
+  background: var(--overlay-active);
 }
 
 /* Shared workspace page primitives. */
@@ -919,6 +917,12 @@ label {
 
 .docite-field {
   min-height: 44px;
+}
+
+.docite-field--compact {
+  min-height: 38px;
+  padding: 6px 12px;
+  font-size: 0.75rem;
 }
 
 .docite-empty {
@@ -1542,19 +1546,19 @@ label {
   transition: width var(--motion-base) var(--docite-ease);
 }
 
-.docite-quota__fill--teal {
-  background: var(--docite-teal);
+.docite-quota__fill--storage {
+  background: var(--primitive-teal-700);
 }
 
 .docite-upload {
   display: flex;
-  min-height: 178px;
+  min-height: 110px;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   border: 1.5px dashed var(--docite-border-strong);
   border-radius: var(--radius-lg);
-  padding: 26px;
+  padding: 16px;
   color: var(--docite-ink-soft);
   background: var(--docite-surface);
   text-align: center;
@@ -1575,11 +1579,16 @@ label {
   outline-offset: 2px;
 }
 
+.docite-upload.is-busy {
+  opacity: 0.7;
+  cursor: progress;
+}
+
 .docite-upload__icon {
   display: grid;
-  width: 48px;
-  height: 48px;
-  margin-bottom: 12px;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 6px;
   place-items: center;
   border: 1px solid var(--primitive-aqua-200);
   border-radius: var(--radius-md);
@@ -1594,7 +1603,7 @@ label {
 }
 
 .docite-upload__copy {
-  margin: 5px 0 0;
+  margin: 2px 0 0;
   color: var(--docite-ink-muted);
   font-size: 0.75rem;
   line-height: 1.55;
@@ -1791,7 +1800,7 @@ label {
 
 /* Members and invitation management. */
 .docite-invite-panel {
-  padding: 20px;
+  padding: 16px;
 }
 
 .docite-invite-panel__title {
@@ -1802,14 +1811,14 @@ label {
 }
 
 .docite-invite-panel__copy {
-  margin: 4px 0 0;
+  margin: 2px 0 0;
   color: var(--docite-ink-muted);
   font-size: 0.75rem;
   line-height: 1.55;
 }
 
 .docite-invite-panel__hint {
-  margin: 13px 0 0;
+  margin: 8px 0 0;
   color: var(--docite-ink-muted);
   font-size: 0.75rem;
   line-height: 1.55;
@@ -1905,7 +1914,7 @@ label {
   display: flex;
   align-items: center;
   gap: 9px;
-  margin-bottom: 16px;
+  margin-bottom: 12px;
 }
 
 .docite-members-panel__head svg {
@@ -2462,5 +2471,13 @@ label {
 
   .docite-chat__copy {
     margin-block: -10px;
+  }
+}
+
+/* The system replaces every colour, so what is chosen is told by a line. */
+@media (forced-colors: active) {
+  :is([aria-selected="true"], [aria-current="page"], [aria-pressed="true"]) {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }

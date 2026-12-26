@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import SignInSource from "@/components/auth/SignInSource";
 import OtpInput from "@/components/OtpInput";
 import { ArrowLeft, Eye, EyeOff } from "lucide-react";
@@ -74,7 +74,7 @@ export default function AuthPage() {
   // Each step takes the focus to its first field, and a failed request back to the field to correct: the button in use is gone or was disabled.
   const cardRef = useRef<HTMLElement>(null);
   const shownStep = useRef(recoveryStep);
-  useEffect(() => {
+  useLayoutEffect(() => { // before the button that was busy gets the focus back
     const fields = [...cardRef.current!.querySelectorAll<HTMLInputElement>("form input")];
     if (shownStep.current !== recoveryStep) {
       shownStep.current = recoveryStep;

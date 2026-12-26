@@ -11,6 +11,7 @@ import MembersPage from "./pages/MembersPage";
 import SettingsPage from "./pages/SettingsPage";
 import NotFoundPage from "./pages/NotFoundPage";
 import { pageTitle } from "./lib/pageTitle";
+import { useFocusAfterBusy } from "./lib/useKeepFocus";
 
 function PageTitle() {
   const { pathname } = useLocation();
@@ -19,6 +20,7 @@ function PageTitle() {
 }
 
 export default function App() {
+  useFocusAfterBusy();
   return (
     <BrowserRouter>
       <PageTitle />

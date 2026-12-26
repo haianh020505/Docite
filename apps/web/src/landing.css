@@ -7,6 +7,11 @@
   --lp-ink: var(--primitive-ink-950);
   --lp-ink-2: var(--primitive-ink-600);
   --lp-pale: #c9e6ea;
+  --lp-edge: #9db0da; /* buttons and fields on white */
+  --lp-quiet: #8a96b8;
+  --lp-mark-active: #ffb52e;
+  --lp-print-ink: #1b2130;
+  --lp-shade: rgb(4 9 34); /* under sheets of paper */
   --lp-line: rgb(255 255 255 / 24%);
   --lp-rule: var(--primitive-slate-200);
   --lp-accent: var(--primitive-aqua-300);
@@ -130,7 +135,7 @@ html:has(.lp) {
 }
 
 .lp-btn--ink {
-  border-color: #9db0da;
+  border-color: var(--lp-edge);
   color: var(--lp-cobalt);
 }
 
@@ -292,7 +297,7 @@ html:has(.lp) {
   border-top: 1.5px solid var(--lp-line);
   color: #fff;
   background: var(--lp-field);
-  box-shadow: 0 24px 40px -10px rgb(6 12 40 / 60%);
+  box-shadow: 0 24px 40px -10px color-mix(in srgb, var(--lp-shade) 60%, transparent);
 }
 
 .lp-menu__actions {
@@ -358,14 +363,14 @@ html:has(.lp) {
   inset: 0 auto auto 0;
   width: 62vw;
   height: 100%;
-  background: linear-gradient(90deg, var(--lp-field) 62%, rgb(18 36 108 / 0%));
+  background: linear-gradient(90deg, var(--lp-field) 62%, color-mix(in srgb, var(--lp-field) 0%, transparent));
   content: "";
 }
 
 .lp-hero::before {
   width: calc(max(32px, 50vw - 640px) + 596px); /* ends where the cited page may begin, or the page would change colour on landing */
   height: 100vh;
-  background: linear-gradient(90deg, var(--lp-field) 80%, rgb(18 36 108 / 0%));
+  background: linear-gradient(90deg, var(--lp-field) 80%, color-mix(in srgb, var(--lp-field) 0%, transparent));
   min-height: 860px;
 }
 
@@ -586,12 +591,12 @@ html:has(.lp) {
 /* Everything but the passage goes dark. */
 .lp-print-page__light {
   position: absolute;
-  box-shadow: 0 0 0 1600px rgb(18 36 108 / 72%);
+  box-shadow: 0 0 0 1600px color-mix(in srgb, var(--lp-field) 72%, transparent);
   transition: box-shadow .5s;
 }
 
 .lp-page:not(.is-landed) .lp-print-page__light {
-  box-shadow: 0 0 0 1600px rgb(18 36 108 / 0%);
+  box-shadow: 0 0 0 1600px color-mix(in srgb, var(--lp-field) 0%, transparent);
 }
 
 .lp-print-page__mark {
@@ -603,7 +608,7 @@ html:has(.lp) {
 }
 
 .lp-print-page__mark.is-active {
-  background: #ffb52e;
+  background: var(--lp-mark-active);
 }
 
 .lp-excerpt {
@@ -735,7 +740,7 @@ html:has(.lp) {
   padding: 24px 28px 28px;
   color: var(--lp-ink);
   background: #fff;
-  box-shadow: 0 50px 80px -30px rgb(4 9 34 / 80%);
+  box-shadow: 0 50px 80px -30px color-mix(in srgb, var(--lp-shade) 80%, transparent);
 }
 
 .lp-toggle {
@@ -747,7 +752,7 @@ html:has(.lp) {
 
 .lp-toggle button {
   min-height: 44px;
-  border: 1.5px solid #9db0da;
+  border: 1.5px solid var(--lp-edge);
   border-radius: 10px;
   padding: 8px 14px;
   color: var(--lp-cobalt);
@@ -785,7 +790,7 @@ html:has(.lp) {
 }
 
 .lp-result blockquote p {
-  color: #1b2130;
+  color: var(--lp-print-ink);
   font-family: var(--lp-print);
 }
 
@@ -839,12 +844,12 @@ html:has(.lp) {
 }
 
 .lp-sheet--first {
-  box-shadow: 0 -40px 80px -20px rgb(4 9 34 / 55%);
+  box-shadow: 0 -40px 80px -20px color-mix(in srgb, var(--lp-shade) 55%, transparent);
 }
 
 .lp-sheet--last {
   clip-path: inset(0 0 -140px); /* its shadow falls down only */
-  box-shadow: 0 40px 80px -20px rgb(4 9 34 / 55%);
+  box-shadow: 0 40px 80px -20px color-mix(in srgb, var(--lp-shade) 55%, transparent);
 }
 
 .lp-roles {
@@ -877,7 +882,7 @@ html:has(.lp) {
 
 .lp-roles tbody svg {
   display: inline;
-  color: #8a96b8;
+  color: var(--lp-quiet);
 }
 
 .lp-roles .is-yes {
@@ -966,7 +971,7 @@ html:has(.lp) {
 .lp-measure i {
   width: 18px;
   height: 25px;
-  border: 1.5px solid #8a96b8;
+  border: 1.5px solid var(--lp-quiet);
   border-radius: 2px;
 }
 
