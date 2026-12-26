@@ -116,8 +116,8 @@ export default function MessageBubble({ message, onCitationClick }: MessageBubbl
             >
               {copied ? (
                 <>
-                  <Check size={12} className="text-emerald-600" aria-hidden="true" />
-                  <span className="text-emerald-600 font-medium">Đã chép</span>
+                  <Check size={12} className="text-[var(--docite-success)]" aria-hidden="true" />
+                  <span className="text-[var(--docite-success)] font-medium">Đã chép</span>
                 </>
               ) : (
                 <>

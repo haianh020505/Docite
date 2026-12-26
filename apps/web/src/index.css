@@ -153,6 +153,11 @@ label {
   outline-color: var(--primitive-aqua-300);
 }
 
+::placeholder {
+  color: var(--docite-ink-muted);
+  opacity: 1;
+}
+
 ::selection {
   color: #fff;
   background: var(--docite-accent);
@@ -2596,10 +2601,6 @@ label {
   font-size: 0.875rem;
   outline: none;
   transition: border-color var(--motion-fast) var(--docite-ease), box-shadow var(--motion-fast) var(--docite-ease), background-color var(--motion-fast) var(--docite-ease);
-}
-
-.auth-field::placeholder {
-  color: var(--docite-ink-muted);
 }
 
 .auth-field:hover {
