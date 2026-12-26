@@ -88,11 +88,10 @@ test("session returns once the server is back", async ({ page }) => {
   let up = false;
   await mockApi(page, { "POST /v1/auth/refresh": () => (up ? { json: { access_token: "token" } } : { status: 500, json: {} }) });
   await page.goto("/app/documents");
-  await expect(page).toHaveURL("/auth");
-  await expect(submit(page)).toBeEnabled();
+  await expect(page.getByRole("alert")).toContainText("Máy chủ gặp lỗi. Vui lòng thử lại.");
   up = true;
   await page.reload();
-  await expect(page).toHaveURL("/app/documents");
+  await expect(page.getByRole("heading", { level: 1, name: "Kho tài liệu" })).toBeVisible();
 });
 
 for (const tab of ["register", "invite"]) {

@@ -120,13 +120,13 @@ function chatMessage(value: {
   };
 }
 
+/** The title of a conversation until its first question (DEFAULT_TITLE in the API). */
+export const NEW_CHAT_TITLE = "Cuộc trò chuyện mới";
+
+/** The conversations that have a question. Their messages are fetched when they are opened. */
 export async function backendChatSessions(): Promise<ChatSession[]> {
   const payload = await apiRequest<SessionsPayload>("/v1/chat/sessions");
-  return Promise.all(payload.items.map(async (item) => ({
-    id: item.id,
-    title: item.title,
-    messages: await backendChatMessages(item.id),
-  })));
+  return payload.items.filter((item) => item.title !== NEW_CHAT_TITLE).map((item) => ({ id: item.id, title: item.title, messages: null }));
 }
 
 export async function backendCreateChatSession(): Promise<ChatSession> {

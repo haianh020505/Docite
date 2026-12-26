@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronDown, FolderOpen, LogOut, MessageSquare, Settings, Users } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { DociteLogo } from "@/components/DociteLogo";
-import { AUTH_SESSION_CHANGED_EVENT, getSession, logout, restoreSession, type AuthState } from "@/lib/auth";
+import { AUTH_SESSION_CHANGED_EVENT, apiErrorMessage, getSession, logout, restoreSession, type AuthState } from "@/lib/auth";
 import { focusFirstItem, onMenuKeyDown } from "@/lib/menu";
 import type { Session } from "@/lib/types";
 
@@ -17,6 +17,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const [session, setSession] = useState<Session | null>(() => getSession());
   const [loading, setLoading] = useState(() => !getSession());
+  const [connectError, setConnectError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     function handleSessionChanged() {
@@ -42,11 +44,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setSession(restored);
       setLoading(false);
       if (!restored) navigate("/auth", { replace: true, state: { from: location.pathname } satisfies AuthState });
+    }).catch((error) => {
+      if (active) setConnectError(apiErrorMessage(error)); // maybe signed in: do not ask for the password again
     });
     return () => {
       active = false;
     };
-  }, [location.pathname, navigate]);
+  }, [location.pathname, navigate, attempt]);
 
   useEffect(() => {
     if (session?.role === "member" && location.pathname === "/app/members") {
@@ -61,6 +65,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
     setSession(null);
     navigate("/auth", { replace: true, state });
+  }
+
+  if (connectError) {
+    return (
+      <div className="docite-app__loading">
+        <div className="docite-empty" role="alert">
+          <strong>{connectError}</strong>
+          <button type="button" onClick={() => { setConnectError(null); setAttempt((count) => count + 1); }} className="docite-btn docite-btn--primary docite-btn--md">Thử lại</button>
+        </div>
+      </div>
+    );
   }
 
   if (loading) {

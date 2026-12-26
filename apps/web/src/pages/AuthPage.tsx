@@ -62,6 +62,8 @@ export default function AuthPage() {
       if (!active) return;
       if (restored) navigate(state?.from ?? "/app/chat", { replace: true });
       else setRestoring(false);
+    }).catch(() => {
+      if (active) setRestoring(false); // the form tells about the connection when it is sent
     });
     return () => {
       active = false;
