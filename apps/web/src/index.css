@@ -2411,6 +2411,14 @@ label {
 }
 
 @media (max-width: 359.98px) {
+  .docite-auth__top {
+    gap: 8px;
+  }
+
+  .docite-auth__back {
+    gap: 4px;
+  }
+
   .docite-auth__back,
   .docite-auth__tab {
     font-size: 0.75rem;
