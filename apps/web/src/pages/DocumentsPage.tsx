@@ -209,15 +209,11 @@ export default function DocumentsPage() {
     <div className="docite-page">
       <div className="docite-page__header !pb-3">
         <div className="docite-page__header-copy">
-          <p className="docite-page__eyebrow">Kho tài liệu riêng</p>
-          <div className="docite-page__title-row">
-            <h1 className="docite-page__title">Kho tài liệu tổ chức</h1>
-            {session?.role === "admin" && <span className="docite-badge text-xs">Hạn mức 200 MB</span>}
-          </div>
+          <h1 className="docite-page__title">Kho tài liệu</h1>
           <p className="docite-page__description">
             {session?.role === "admin"
-              ? "Quản trị viên tải lên tài liệu PDF. Dữ liệu được trích xuất và cách ly riêng theo tổ chức."
-              : "Xem các tài liệu đang được sử dụng làm nguồn tham chiếu cho Chat trong tổ chức."}
+              ? "Mọi thành viên đọc được mọi tài liệu ở đây."
+              : "Câu trả lời chỉ dựa trên các tài liệu này."}
           </p>
         </div>
       </div>
@@ -359,7 +355,7 @@ export default function DocumentsPage() {
                       type="button"
                       onClick={() => setDocumentToDelete(d)}
                       aria-label={`Xóa tài liệu ${d.name}`}
-                      className="docite-table__action text-red-600 hover:text-red-700"
+                      className="docite-table__action docite-table__action--danger"
                     >
                       <Trash2 size={13} aria-hidden="true" />
                       <span>Xóa</span>
@@ -401,7 +397,7 @@ export default function DocumentsPage() {
                       type="button"
                       onClick={() => setDocumentToDelete(d)}
                       aria-label={`Xóa tài liệu ${d.name}`}
-                      className="docite-table__action"
+                      className="docite-table__action docite-table__action--danger"
                     >
                       <Trash2 size={13} aria-hidden="true" />
                       <span>Xóa</span>

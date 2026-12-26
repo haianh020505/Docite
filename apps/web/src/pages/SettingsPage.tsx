@@ -164,9 +164,7 @@ export default function SettingsPage() {
     <div className="docite-page docite-settings">
       <header className="docite-page__header">
         <div className="docite-page__header-copy">
-          <p className="docite-page__eyebrow">Tài khoản</p>
           <h1 className="docite-page__title">Cài đặt tài khoản</h1>
-          <p className="docite-page__description">Quản lý thông tin cá nhân và bảo mật đăng nhập của bạn.</p>
         </div>
       </header>
 
@@ -178,7 +176,7 @@ export default function SettingsPage() {
         <form onSubmit={saveProfile} className="docite-settings__form">
           <label className="docite-settings__field"><span>Tên hiển thị</span><input className="docite-field w-full px-3" maxLength={100} value={displayName} onChange={(event) => { setDisplayName(event.target.value); setProfileSuccess(false); }} /></label>
           <label className="docite-settings__field"><span>Email</span><input className="docite-field w-full px-3" value={session.email} readOnly aria-readonly="true" /></label>
-          <label className="docite-settings__field"><span>Vai trò</span><input className="docite-field w-full px-3" value={session.role === "admin" ? "Quản trị viên (Admin)" : "Thành viên (Member)"} readOnly aria-readonly="true" /></label>
+          <label className="docite-settings__field"><span>Vai trò</span><input className="docite-field w-full px-3" value={session.role === "admin" ? "Quản trị viên" : "Thành viên"} readOnly aria-readonly="true" /></label>
           {profileError && <p className="docite-settings__message docite-settings__message--error" role="alert">{profileError}</p>}
           {profileSuccess && <p className="docite-settings__message docite-settings__message--success" role="status">Đã lưu thay đổi hồ sơ.</p>}
           <button type="submit" disabled={profileSaving} className="docite-btn docite-btn--primary docite-btn--md"><Save size={16} />{profileSaving ? "Đang lưu…" : "Lưu thay đổi"}</button>

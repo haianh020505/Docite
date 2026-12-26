@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { Bot, Check, Copy, User } from "lucide-react";
+import { Check, Copy } from "lucide-react";
 import CitationChip from "@/components/CitationChip";
 import CitationPreview from "@/components/chat/CitationPreview";
 import { NO_SOURCE_HINT, copyText, splitAnswer } from "@/lib/reader";
@@ -52,12 +52,8 @@ export default function MessageBubble({ message, onCitationClick }: MessageBubbl
 
   return (
     <div className={`docite-chat__message ${message.role === "user" ? "justify-end" : "justify-start"}`}>
-      {message.role === "assistant" && (
-        <div className="docite-chat__message-icon">
-          <Bot size={17} aria-hidden="true" />
-        </div>
-      )}
       <div className={`docite-chat__bubble relative ${message.role === "user" ? "docite-chat__bubble--user" : ""}`}>
+        <span className="sr-only">{message.role === "user" ? "Bạn:" : "Docite:"} </span>
         <p>
           {parts.map((part, index) => {
             if (typeof part === "string") return part;
@@ -129,11 +125,6 @@ export default function MessageBubble({ message, onCitationClick }: MessageBubbl
           </div>
         )}
       </div>
-      {message.role === "user" && (
-        <div className="docite-chat__message-icon docite-chat__message-icon--user">
-          <User size={16} aria-hidden="true" />
-        </div>
-      )}
     </div>
   );
 }

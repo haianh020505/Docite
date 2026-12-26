@@ -7,9 +7,9 @@ import { focusFirstItem, onMenuKeyDown } from "@/lib/menu";
 import type { Session } from "@/lib/types";
 
 const NAV_ITEMS = [
-  { href: "/app/chat", label: "Chat có trích dẫn", short: "Hỏi đáp", icon: MessageSquare },
+  { href: "/app/chat", label: "Hỏi đáp tài liệu", short: "Hỏi đáp", icon: MessageSquare },
   { href: "/app/documents", label: "Kho tài liệu", short: "Tài liệu", icon: FolderOpen },
-  { href: "/app/members", label: "Thành viên & mã mời", short: "Thành viên", icon: Users },
+  { href: "/app/members", label: "Thành viên và mã mời", short: "Thành viên", icon: Users },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {

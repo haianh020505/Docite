@@ -235,24 +235,6 @@ label {
   background: var(--docite-accent-hover);
 }
 
-.docite-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  border: 1px solid var(--docite-accent-soft);
-  border-radius: var(--docite-radius-pill);
-  padding: 5px 14px;
-  color: var(--docite-accent);
-  background: var(--docite-surface-tinted);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-
-
-
-/* Template-aligned landing layout. Visual structure follows the approved reference; copy and media are Docite-owned. */
-
 .docite-app {
   display: flex;
   min-height: 100svh;
@@ -756,13 +738,6 @@ label {
   min-width: 0;
 }
 
-.docite-page__title-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
 .docite-page__title {
   margin: 0;
   color: var(--docite-ink);
@@ -778,16 +753,6 @@ label {
   color: var(--docite-ink-soft);
   font-size: 0.875rem;
   line-height: 1.65;
-}
-
-.docite-page__eyebrow {
-  margin: 0 0 8px;
-  color: var(--docite-accent);
-  font-family: var(--docite-font-mono);
-  font-size: 0.6875rem;
-  font-weight: 750;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .docite-panel {
@@ -1049,8 +1014,6 @@ label {
   color: var(--docite-ink-muted);
   font-size: 0.6875rem;
   font-weight: 750;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .docite-chat__history-count {
@@ -1246,22 +1209,6 @@ label {
 .docite-chat__message {
   display: flex;
   gap: 10px;
-}
-
-.docite-chat__message-icon {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  flex: none;
-  place-items: center;
-  border-radius: 12px;
-  color: var(--docite-accent);
-  background: var(--docite-surface-tinted);
-}
-
-.docite-chat__message-icon--user {
-  color: var(--docite-ink-soft);
-  background: var(--primitive-slate-200);
 }
 
 .docite-chat__bubble {
@@ -1799,8 +1746,6 @@ label {
   color: var(--docite-ink-muted);
   background: rgb(244 250 251 / 72%);
   font-size: 0.625rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .docite-table th {
@@ -1913,7 +1858,7 @@ label {
   border: 0;
   border-radius: 9px;
   padding: 7px 9px;
-  color: var(--docite-danger);
+  color: var(--docite-ink-soft);
   background: transparent;
   font-size: 0.6875rem;
   font-weight: 750;
@@ -1921,6 +1866,14 @@ label {
 }
 
 .docite-table__action:hover {
+  background: var(--docite-surface-tinted);
+}
+
+.docite-table__action--danger {
+  color: var(--docite-danger);
+}
+
+.docite-table__action--danger:hover {
   background: rgb(254 228 226 / 70%);
 }
 
