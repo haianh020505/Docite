@@ -43,3 +43,24 @@ test("member actions fit the screen", async ({ page }) => {
     });
   }
 });
+
+for (const width of [360, 375]) {
+  test(`member filters share a row at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await mockApi(page, { "GET /v1/members": { json: { items: [member()] } } });
+    await page.goto("/app/members");
+    await page.getByRole("tab", { name: "Thành viên" }).click();
+    await page.evaluate(() => document.fonts.ready);
+    const filters = await page.locator(".docite-filter-bar__select select").evaluateAll((all) => all.map((one) => {
+      const free = one.cloneNode(true) as HTMLElement; // the width the label asks for
+      free.style.cssText = "position:absolute;width:max-content;max-width:none";
+      one.parentElement!.append(free);
+      const wanted = free.getBoundingClientRect().width;
+      free.remove();
+      const box = one.getBoundingClientRect();
+      return { top: box.top, cut: Math.round(wanted - box.width) };
+    }));
+    expect(filters[0].top).toBe(filters[1].top);
+    expect(filters.map(({ cut }) => Math.max(cut, 0))).toEqual([0, 0]);
+  });
+}

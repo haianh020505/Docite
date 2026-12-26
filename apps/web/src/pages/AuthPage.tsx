@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import SignInSource from "@/components/auth/SignInSource";
 import OtpInput from "@/components/OtpInput";
-import { ArrowLeft, Building2, Eye, EyeOff, KeyRound, LockKeyhole, Mail, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { DociteLogo } from "@/components/DociteLogo";
 import {
@@ -20,8 +21,8 @@ import { LIMITS } from "@/config/limits";
 type Tab = "login" | "register" | "invite";
 type RecoveryStep = "email" | "otp" | "password" | null;
 
-const tabs: { id: Tab; label: string; shortLabel: string; description: string }[] = [
-  { id: "login", label: "Đăng nhập", shortLabel: "Đăng nhập", description: "Trở lại không gian làm việc của bạn." },
+const tabs: { id: Tab; label: string; shortLabel: string; description?: string }[] = [
+  { id: "login", label: "Đăng nhập", shortLabel: "Đăng nhập" },
   { id: "register", label: "Tạo tổ chức mới", shortLabel: "Tạo tổ chức", description: "Thiết lập kho tài liệu riêng cho tổ chức." },
   { id: "invite", label: "Gia nhập bằng mã mời", shortLabel: "Mã mời", description: "Tham gia tổ chức qua mã được gửi nội bộ." },
 ];
@@ -77,11 +78,11 @@ export default function AuthPage() {
   );
   const notice = recoveryNotice && (
     <div className="docite-auth__notice" role="status">
-      {recoveryStep ? <Mail size={17} aria-hidden="true" /> : <LockKeyhole size={17} aria-hidden="true" />}
       <span>{recoveryNotice}</span>
     </div>
   );
   const activeTab = tabs.find((item) => item.id === tab) ?? tabs[0];
+  const description = recoveryStep ? "Khôi phục quyền truy cập ngay trong cùng một cửa sổ." : activeTab.description;
   const fieldClass = (field: string, base = "auth-field") => invalidFields.includes(field) ? `${base} auth-field--error` : base;
 
   useEffect(() => {
@@ -261,7 +262,7 @@ export default function AuthPage() {
       return (
         <form onSubmit={requestOtp} className="docite-auth__form">
           <div className="auth-field-group">
-            <label htmlFor="recovery-email"><Mail size={15} aria-hidden="true" /> Email tài khoản</label>
+            <label htmlFor="recovery-email">Email tài khoản</label>
             <input
               id="recovery-email"
               className="auth-field"
@@ -301,7 +302,7 @@ export default function AuthPage() {
     return (
       <form onSubmit={submitNewPassword} className="docite-auth__form">
         <div className="auth-field-group">
-          <label htmlFor="recovery-password"><LockKeyhole size={15} aria-hidden="true" /> Mật khẩu mới</label>
+          <label htmlFor="recovery-password">Mật khẩu mới</label>
           <div className="relative">
             <input
               id="recovery-password"
@@ -325,7 +326,7 @@ export default function AuthPage() {
           </div>
         </div>
         <div className="auth-field-group">
-          <label htmlFor="recovery-confirm"><LockKeyhole size={15} aria-hidden="true" /> Nhập lại mật khẩu</label>
+          <label htmlFor="recovery-confirm">Nhập lại mật khẩu</label>
           <div className="relative">
             <input
               id="recovery-confirm"
@@ -358,46 +359,27 @@ export default function AuthPage() {
   return (
     <main className="docite-auth">
       <div className="docite-auth__layout">
-        <section className="docite-auth__intro" aria-labelledby="auth-title">
-          <Link to="/" className="docite-auth__back">
-            <ArrowLeft size={16} aria-hidden="true" /> Quay lại trang chủ
-          </Link>
-          <div className="docite-auth__brand">
+        <section className="docite-auth__intro" aria-label="Giới thiệu Docite">
+          <div className="docite-auth__top">
+            <Link to="/" className="docite-auth__back">
+              <ArrowLeft size={16} aria-hidden="true" /> Quay lại trang chủ
+            </Link>
             <DociteLogo variant="full" size="lg" theme="dark" />
           </div>
-          <div className="docite-auth__intro-copy">
-            <p className="docite-auth__eyebrow"><Sparkles size={15} aria-hidden="true" /> Không gian tài liệu có căn cứ</p>
-            <h1 id="auth-title">Mọi câu trả lời quan trọng, <strong>đều có nguồn.</strong></h1>
-            <p>Đăng nhập để tiếp tục hỏi đáp trong kho tài liệu riêng của tổ chức — minh bạch, có trích dẫn và không trộn dữ liệu.</p>
+          <div className="docite-auth__pitch">
+            <p className="docite-auth__slogan">Mở đúng đoạn làm căn cứ.</p>
+            <SignInSource />
           </div>
-          <ul className="docite-auth__trust-list" aria-label="Điểm nổi bật của Docite">
-            <li>
-              <span className="docite-auth__trust-icon"><ShieldCheck size={17} aria-hidden="true" /></span>
-              <span><strong>Cách ly theo tổ chức</strong><small>Danh tính đến từ phiên đăng nhập.</small></span>
-            </li>
-            <li>
-              <span className="docite-auth__trust-icon"><Building2 size={17} aria-hidden="true" /></span>
-              <span><strong>Kho PDF riêng</strong><small>Quản trị viên kiểm soát tài liệu nội bộ.</small></span>
-            </li>
-            <li>
-              <span className="docite-auth__trust-icon"><KeyRound size={17} aria-hidden="true" /></span>
-              <span><strong>Trích dẫn rõ ràng</strong><small>Tên tệp và số trang đi cùng câu trả lời.</small></span>
-            </li>
-          </ul>
         </section>
 
         <section className="docite-auth__card" aria-labelledby="auth-form-title">
           <div className="docite-auth__card-head">
-            <div>
-              <p className="docite-auth__kicker">{recoveryStep ? "Bảo vệ tài khoản" : "Bắt đầu trong vài phút"}</p>
-              <h2 id="auth-form-title">
-                {recoveryStep ? (
-                  recoveryStep === "email" ? "Quên mật khẩu?" : recoveryStep === "otp" ? "Nhập mã xác nhận" : "Tạo mật khẩu mới"
-                ) : activeTab.label}
-              </h2>
-              <p>{recoveryStep ? "Khôi phục quyền truy cập ngay trong cùng một cửa sổ." : activeTab.description}</p>
-            </div>
-            <span className="docite-auth__secure"><LockKeyhole size={14} aria-hidden="true" /> Riêng tư</span>
+            <h1 id="auth-form-title">
+              {recoveryStep ? (
+                recoveryStep === "email" ? "Quên mật khẩu?" : recoveryStep === "otp" ? "Nhập mã xác nhận" : "Tạo mật khẩu mới"
+              ) : activeTab.label}
+            </h1>
+            {description && <p>{description}</p>}
           </div>
 
           {recoveryStep ? (
@@ -433,8 +415,7 @@ export default function AuthPage() {
                     onClick={() => selectTab(item.id)}
                     className={`docite-auth__tab ${tab === item.id ? "is-active" : ""}`}
                   >
-                    <span className="docite-auth__tab-label">{item.label}</span>
-                    <span className="docite-auth__tab-short">{item.shortLabel}</span>
+                    {item.shortLabel}
                   </button>
                 ))}
               </div>
@@ -451,7 +432,7 @@ export default function AuthPage() {
               {tab === "login" && (
                 <form onSubmit={onLogin} className="docite-auth__form">
                   <div className="auth-field-group">
-                    <label htmlFor="login-email"><Mail size={15} aria-hidden="true" /> Email doanh nghiệp</label>
+                    <label htmlFor="login-email">Email</label>
                     <input
                       id="login-email"
                       className={fieldClass("email")}
@@ -465,7 +446,7 @@ export default function AuthPage() {
                   </div>
 
                   <div className="auth-field-group">
-                    <label htmlFor="login-password"><LockKeyhole size={15} aria-hidden="true" /> Mật khẩu</label>
+                    <label htmlFor="login-password">Mật khẩu</label>
                     <div className="relative">
                       <input
                         id="login-password"
@@ -496,7 +477,7 @@ export default function AuthPage() {
                     disabled={submitting || restoring}
                     className="docite-btn docite-btn--primary docite-btn--full docite-btn--md"
                   >
-                    {submitting ? "Đang xử lý…" : "Đăng nhập vào không gian làm việc"} {!submitting && <span aria-hidden="true">→</span>}
+                    {submitting ? "Đang xử lý…" : "Đăng nhập"}
                   </button>
                 </form>
               )}
@@ -504,7 +485,7 @@ export default function AuthPage() {
               {tab === "register" && (
                 <form onSubmit={onRegister} className="docite-auth__form">
                   <div className="auth-field-group">
-                    <label htmlFor="register-tenant"><Building2 size={15} aria-hidden="true" /> Tên tổ chức</label>
+                    <label htmlFor="register-tenant">Tên tổ chức</label>
                     <input
                       id="register-tenant"
                       className={fieldClass("tenant")}
@@ -517,7 +498,7 @@ export default function AuthPage() {
                   </div>
 
                   <div className="auth-field-group">
-                    <label htmlFor="register-email"><Mail size={15} aria-hidden="true" /> Email quản trị viên</label>
+                    <label htmlFor="register-email">Email quản trị viên</label>
                     <input
                       id="register-email"
                       className={fieldClass("email")}
@@ -531,7 +512,7 @@ export default function AuthPage() {
                   </div>
 
                   <div className="auth-field-group">
-                    <label htmlFor="register-password"><LockKeyhole size={15} aria-hidden="true" /> Mật khẩu</label>
+                    <label htmlFor="register-password">Mật khẩu</label>
                     <div className="relative">
                       <input
                         id="register-password"
@@ -571,7 +552,7 @@ export default function AuthPage() {
               {tab === "invite" && (
                 <form onSubmit={onInvite} className="docite-auth__form">
                   <div className="auth-field-group">
-                    <label htmlFor="invite-code"><KeyRound size={15} aria-hidden="true" /> Mã mời</label>
+                    <label htmlFor="invite-code">Mã mời</label>
                     <input
                       id="invite-code"
                       className={fieldClass("code")}
@@ -584,7 +565,7 @@ export default function AuthPage() {
                   </div>
 
                   <div className="auth-field-group">
-                    <label htmlFor="invite-email"><Mail size={15} aria-hidden="true" /> Email của bạn</label>
+                    <label htmlFor="invite-email">Email của bạn</label>
                     <input
                       id="invite-email"
                       className={fieldClass("email")}
@@ -598,7 +579,7 @@ export default function AuthPage() {
                   </div>
 
                   <div className="auth-field-group">
-                    <label htmlFor="invite-password"><LockKeyhole size={15} aria-hidden="true" /> Mật khẩu</label>
+                    <label htmlFor="invite-password">Mật khẩu</label>
                     <div className="relative">
                       <input
                         id="invite-password"

@@ -87,7 +87,7 @@
   --docite-danger: var(--primitive-red-700);
   --docite-success: var(--primitive-green-700);
   --docite-warning: var(--primitive-amber-700);
-  --docite-font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --docite-font-sans: "Be Vietnam Pro", "Be Vietnam Pro Fallback", system-ui, sans-serif;
   --docite-font-mono: ui-monospace, monospace;
   --docite-radius-sm: var(--radius-sm);
   --docite-radius-md: var(--radius-md);
@@ -1859,8 +1859,14 @@ label {
 
 .docite-filter-bar__select select {
   min-height: 44px;
-  padding: 9px 13px;
+  padding: 9px 10px;
   font-size: 0.8125rem;
+}
+
+@media (max-width: 639.98px) {
+  .docite-filter-bar__select svg {
+    display: none;
+  }
 }
 
 .docite-table-shell {
@@ -1886,14 +1892,14 @@ label {
 }
 
 .docite-table th {
-  padding: 13px 18px;
+  padding: 13px 14px;
   border-bottom: 1px solid var(--docite-rule);
   font-weight: 750;
   white-space: nowrap;
 }
 
 .docite-table td {
-  padding: 14px 18px;
+  padding: 14px;
   border-bottom: 1px solid rgb(216 234 236 / 72%);
   color: var(--docite-ink-soft);
   font-size: 0.8125rem;
@@ -2241,185 +2247,136 @@ label {
 }
 
 .docite-auth__intro {
-  display: flex;
+  display: grid;
   min-width: 0;
+  gap: 40px;
+}
+
+.docite-auth__top {
+  display: flex;
   flex-direction: column;
-  max-width: 540px;
+  align-items: flex-start;
+  gap: 24px;
 }
 
 .docite-auth__back {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  align-self: flex-start;
-  margin-bottom: 56px;
-  color: #c9e6ea;
-  font-size: 0.8125rem;
-  font-weight: 650;
+  gap: 8px;
+  color: var(--primitive-aqua-100);
+  font-size: 0.875rem;
+  font-weight: 600;
   text-decoration: none;
-  transition: color var(--motion-fast) var(--docite-ease), transform var(--motion-fast) var(--docite-ease);
+  transition: color var(--motion-fast) var(--docite-ease);
 }
 
 .docite-auth__back:hover {
   color: var(--primitive-aqua-300);
-  transform: translateX(-2px);
 }
 
-.docite-auth__brand {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #fff;
-  font-size: 1.3rem;
-  font-weight: 750;
-  letter-spacing: -0.03em;
+.docite-auth__pitch {
+  display: grid;
+  gap: 28px;
+  color: var(--primitive-aqua-100);
 }
 
-.docite-auth__intro-copy {
-  margin-top: 56px;
-}
-
-.docite-auth__eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin: 0 0 18px;
-  color: var(--primitive-aqua-300);
-  font-size: 0.75rem;
-  font-weight: 750;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.docite-auth__intro h1 {
-  max-width: 12ch;
+/* Widths in em, not ch: ch is the width of the 0 in the font, so the lines would break anew when the font arrives. */
+.docite-auth__slogan {
+  max-width: 8.4em;
   margin: 0;
   color: #fff;
-  font-size: clamp(2.4rem, 5vw, 4.4rem);
-  font-weight: 500;
-  letter-spacing: -0.06em;
-  line-height: 0.98;
+  font-size: clamp(2.25rem, 4vw, 3.5rem);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+}
+
+.docite-auth__source {
+  display: grid;
+  max-width: 36em;
+  gap: 8px;
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.docite-auth__source p,
+.docite-auth__source figure {
+  margin: 0;
+}
+
+.docite-auth__source .docite-auth__question {
+  color: #fff;
+  font-weight: 600;
   text-wrap: balance;
 }
 
-.docite-auth__intro h1 strong {
-  color: var(--primitive-aqua-300);
-  font-weight: inherit;
-}
-
-.docite-auth__intro-copy>p:last-child {
-  max-width: 48ch;
-  margin: 24px 0 0;
-  color: #c9e6ea;
-  font-size: 1rem;
-  line-height: 1.7;
-}
-
-.docite-auth__trust-list {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin: 48px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.docite-auth__trust-list li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  color: #fff;
-  font-size: 0.8125rem;
-}
-
-.docite-auth__trust-list li>span:last-child {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.docite-auth__trust-list strong {
-  font-weight: 700;
-}
-
-.docite-auth__trust-list small {
-  color: #c9e6ea;
-  font-size: 0.75rem;
-}
-
-.docite-auth__trust-icon {
-  display: grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  border: 1px solid rgb(255 255 255 / 24%);
-  border-radius: 11px;
-  color: var(--primitive-aqua-300);
-  background: rgb(255 255 255 / 8%);
-}
-
-.docite-auth__card h1 {
-  margin: 0;
+.docite-auth__source .docite-citation-number {
   color: var(--docite-ink);
-  font-size: 1.65rem;
-  font-weight: 700;
-  letter-spacing: -0.04em;
+  background: var(--primitive-marker);
+  cursor: default;
+}
+
+.docite-auth__source figure {
+  margin-top: 12px;
+}
+
+/* The real page, cut to the passage. */
+.docite-auth__page {
+  position: relative;
+  overflow: hidden;
+  border-radius: 4px;
+  background: #fff;
+}
+
+.docite-auth__page img {
+  position: absolute;
+  max-width: none;
+  height: auto;
+}
+
+.docite-auth__page mark {
+  position: absolute;
+  background: var(--primitive-marker);
+  mix-blend-mode: multiply;
+}
+
+.docite-auth__source figcaption,
+.docite-auth__source small {
+  font-size: 0.875rem;
+}
+
+.docite-auth__source figcaption {
+  margin-top: 8px;
+  color: #fff;
 }
 
 .docite-auth__card {
   width: 100%;
   min-width: 0;
-  border-radius: 28px;
+  border-radius: var(--radius-lg);
   padding: clamp(22px, 4vw, 36px);
   background: #fff;
   box-shadow: var(--shadow-lg);
 }
 
 .docite-auth__card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 26px;
+  margin-bottom: 24px;
 }
 
-.docite-auth__kicker {
-  margin: 0 0 7px;
-  color: var(--docite-accent);
-  font-family: var(--docite-font-mono);
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.docite-auth__card h2 {
+.docite-auth__card-head h1 {
   margin: 0;
   color: var(--docite-ink);
-  font-size: 1.65rem;
+  font-size: 1.5rem;
   font-weight: 700;
-  letter-spacing: -0.04em;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
 }
 
-.docite-auth__card-head>div>p:last-child {
+.docite-auth__card-head p {
   margin: 6px 0 0;
   color: var(--docite-ink-muted);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   line-height: 1.5;
-}
-
-.docite-auth__secure {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 5px;
-  border: 1px solid var(--primitive-teal-100);
-  border-radius: var(--radius-pill);
-  padding: 6px 9px;
-  color: var(--docite-teal);
-  background: rgb(217 245 239 / 58%);
-  font-size: 0.6875rem;
-  font-weight: 700;
 }
 
 .docite-auth__tabs {
@@ -2428,7 +2385,7 @@ label {
   gap: 4px;
   margin-bottom: 24px;
   border: 1px solid var(--docite-rule);
-  border-radius: 15px;
+  border-radius: 12px;
   padding: 4px;
   background: rgb(244 250 251 / 84%);
 }
@@ -2436,12 +2393,12 @@ label {
 .docite-auth__tab {
   min-height: 42px;
   border: 0;
-  border-radius: 11px;
-  padding: 7px 8px;
+  border-radius: 8px;
+  padding: 7px 4px;
   color: var(--docite-ink-muted);
   background: transparent;
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: 0.875rem;
+  font-weight: 600;
   line-height: 1.2;
   cursor: pointer;
   transition: color var(--motion-fast) var(--docite-ease), background-color var(--motion-fast) var(--docite-ease), box-shadow var(--motion-fast) var(--docite-ease);
@@ -2455,10 +2412,6 @@ label {
   color: var(--docite-ink);
   background: #fff;
   box-shadow: var(--shadow-xs);
-}
-
-.docite-auth__tab-short {
-  display: none;
 }
 
 .docite-auth__error {
@@ -2500,14 +2453,6 @@ label {
   gap: 7px;
 }
 
-.auth-forgot-link {
-  align-self: flex-end;
-  color: var(--docite-accent);
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-decoration: none;
-}
-
 .auth-link-button {
   border: 0;
   padding: 0;
@@ -2519,6 +2464,14 @@ label {
 .auth-link-button:disabled {
   cursor: wait;
   opacity: 0.55;
+}
+
+.auth-forgot-link {
+  align-self: flex-end;
+  color: var(--docite-accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
 }
 
 .auth-recovery-back {
@@ -2637,7 +2590,7 @@ label {
   border-radius: 14px;
   padding: 12px;
   color: var(--docite-accent);
-  background: linear-gradient(135deg, rgb(211 239 241 / 88%), rgb(255 255 255 / 78%));
+  background: var(--docite-surface-tinted);
   font-size: 0.75rem;
   line-height: 1.45;
 }
@@ -2677,130 +2630,48 @@ label {
 .docite-auth__footer-note {
   margin: 24px 0 0;
   color: var(--docite-ink-muted);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   line-height: 1.5;
   text-align: center;
 }
 
+/* Narrow screens get the logo and the form. The hidden picture is not loaded. */
 @media (max-width: 899.98px) {
   .docite-auth {
     align-items: flex-start;
-    padding-block: 28px;
+    padding: 16px 16px 32px;
   }
 
   .docite-auth__layout {
-    max-width: 620px;
+    max-width: 480px;
+    gap: 20px;
   }
 
-  .docite-auth__intro {
-    max-width: none;
+  .docite-auth__top {
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
   }
 
-  .docite-auth__back {
-    margin-bottom: 28px;
-  }
-
-  .docite-auth__intro-copy {
-    margin-top: 32px;
-  }
-
-  .docite-auth__intro h1 {
-    max-width: 16ch;
-    font-size: clamp(2.25rem, 8vw, 3.5rem);
-  }
-
-  .docite-auth__trust-list {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
-    margin-top: 28px;
-  }
-
-  .docite-auth__trust-list li {
-    align-items: flex-start;
-    flex-direction: column;
-    gap: 7px;
-  }
-
-  .docite-auth__trust-list small {
+  .docite-auth__pitch {
     display: none;
-  }
-}
-
-@media (max-width: 560px) {
-  .docite-auth {
-    padding: 20px 16px 32px;
-  }
-
-  .docite-auth__brand {
-    font-size: 1.15rem;
-  }
-
-  .docite-auth__intro-copy {
-    margin-top: 28px;
-  }
-
-  .docite-auth__intro h1 {
-    font-size: 2.35rem;
-  }
-
-  .docite-auth__intro-copy>p:last-child {
-    margin-top: 17px;
-    font-size: 0.875rem;
-  }
-
-  .docite-auth__trust-list {
-    display: flex;
-    flex-direction: row;
-    gap: 8px;
-    margin-top: 24px;
-  }
-
-  .docite-auth__trust-list li {
-    flex: 1;
-  }
-
-  .docite-auth__trust-list li>span:last-child {
-    display: none;
-  }
-
-  .docite-auth__trust-icon {
-    width: 36px;
-    height: 36px;
   }
 
   .docite-auth__card {
-    border-radius: 22px;
     padding: 20px 16px;
   }
 
-  .docite-auth__card-head {
-    margin-bottom: 20px;
-  }
-
-  .docite-auth__card h2 {
-    font-size: 1.4rem;
-  }
-
-  .docite-auth__secure {
-    padding: 5px 7px;
-    font-size: 0.625rem;
-  }
-
+  .docite-auth__card-head,
   .docite-auth__tabs {
     margin-bottom: 20px;
   }
+}
 
+@media (max-width: 359.98px) {
+  .docite-auth__back,
   .docite-auth__tab {
-    font-size: 0.6875rem;
-  }
-
-  .docite-auth__tab-label {
-    display: none;
-  }
-
-  .docite-auth__tab-short {
-    display: inline;
+    font-size: 0.75rem;
+    white-space: nowrap;
   }
 }
 

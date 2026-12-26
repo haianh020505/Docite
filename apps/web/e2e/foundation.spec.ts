@@ -18,12 +18,12 @@ test("fonts come from the site", async ({ page }) => {
   page.on("request", (request) => hosts.add(new URL(request.url()).hostname));
   await mockApi(page, { "POST /v1/auth/refresh": { status: 401, json: {} } });
   await page.goto("/auth");
-  await page.evaluate(() => document.fonts.load("400 16px Inter", "Tổ chức"));
+  await page.evaluate(() => document.fonts.ready);
   expect([...hosts].filter((host) => /googleapis|gstatic/.test(host))).toEqual([]);
-  // check() is also true for a family nobody declares, so the loaded faces are counted too.
-  const loaded = await page.evaluate(() => [...document.fonts].filter((face) => face.family.includes("Inter") && face.status === "loaded").length);
-  expect(loaded).toBeGreaterThan(0);
-  expect(await page.evaluate(() => document.fonts.check("400 16px Inter", "Tổ chức"))).toBe(true);
+  const faces = await page.evaluate(() => [...document.fonts].map((face) => ({ family: face.family.replaceAll('"', ""), loaded: face.status === "loaded" })));
+  expect([...new Set(faces.map(({ family }) => family))]).toEqual(["Be Vietnam Pro", "Be Vietnam Pro Fallback"]);
+  expect(faces.some(({ loaded }) => loaded)).toBe(true);
+  await expect(page.locator("body")).toHaveCSS("font-family", /^"Be Vietnam Pro"/);
 });
 
 test("focus ring shows on the dark sidebar", async ({ page }) => {
@@ -88,3 +88,17 @@ test("title follows the page", async ({ page }) => {
   await page.goBack();
   await expect(page).toHaveTitle("Hỏi đáp tài liệu · Docite");
 });
+
+for (const width of [320, 360, 375]) {
+  test(`bottom menu stays on one line at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await mockApi(page);
+    await page.goto("/app/documents");
+    const menu = page.getByRole("navigation", { name: "Điều hướng di động" });
+    await expect(menu.getByRole("link")).toHaveText(["Hỏi đáp", "Tài liệu", "Thành viên"]);
+    await page.evaluate(() => document.fonts.ready);
+    const lines = await menu.locator("a span").evaluateAll((labels) => labels.map((label) => { const range = document.createRange(); range.selectNodeContents(label); return range.getClientRects().length; }));
+    expect(lines).toEqual([1, 1, 1]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  });
+}
