@@ -1,5 +1,7 @@
 """answer_question searches only the documents the API marks as ready."""
 
+import logging
+from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
 
@@ -44,6 +46,14 @@ class RecordingStore:
         return self.sparse_results
 
 
+@pytest.fixture(autouse=True)
+def rerank(monkeypatch) -> None:
+    """Keep the fused order and score every hit 1.0; tests never load the real model."""
+    monkeypatch.setattr(
+        pipeline, "rerank", lambda _question, hits: [replace(h, score=1.0) for h in hits]
+    )
+
+
 @pytest.mark.asyncio
 async def test_answer_without_ready_documents_refuses_without_search(monkeypatch) -> None:
     embedder, store = RecordingEmbedder(), RecordingStore()
@@ -77,16 +87,56 @@ def hit(score: float, index: int = 0) -> RetrievedChunk:
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("best, found", [(AI_CONFIG.no_source_threshold, [0, 1, 2]), (0.79, [])])
-async def test_best_dense_score_decides_refusal(monkeypatch, best, found) -> None:
-    store = RecordingStore([hit(best, 0), hit(0.1, 1)], [hit(7.5, 2)])
+@pytest.mark.parametrize(
+    "best, found",
+    [(AI_CONFIG.no_source_threshold, [1, 0]), (AI_CONFIG.no_source_threshold - 0.01, [])],
+)
+async def test_best_score_decides_refusal(monkeypatch, best, found) -> None:
+    # A vector score of 0.1 does not refuse, and a weak passage beside a good one stays.
     monkeypatch.setattr(pipeline, "_embedder", RecordingEmbedder())
-    monkeypatch.setattr(pipeline, "_vector_store", store)
+    monkeypatch.setattr(pipeline, "_vector_store", RecordingStore([hit(0.1, 0)], [hit(7.5, 1)]))
+    monkeypatch.setattr(pipeline, "rerank", lambda _question, _hits: [hit(best, 1), hit(-9.0, 0)])
 
     chunks = await pipeline.retrieve("q", "tenant-a", ["d1"])
 
-    assert sorted(c.chunk.chunk_index for c in chunks) == found
-    assert len(store.sparse_calls) == (1 if found else 0)
+    assert [c.chunk.chunk_index for c in chunks] == found
+
+
+@pytest.mark.asyncio
+async def test_reranker_reads_the_eight_best_fused_hits(monkeypatch) -> None:
+    calls = []
+
+    def record(question: str, hits: list[RetrievedChunk]) -> list[RetrievedChunk]:
+        calls.append((question, [h.chunk.chunk_index for h in hits]))
+        return hits
+
+    monkeypatch.setattr(pipeline, "_embedder", RecordingEmbedder())
+    monkeypatch.setattr(
+        pipeline, "_vector_store", RecordingStore([hit(0.9, index) for index in range(30)])
+    )
+    monkeypatch.setattr(pipeline, "rerank", record)
+
+    await pipeline.retrieve("Điều 188?", "tenant-a", ["d1"])
+
+    assert calls == [("Điều 188?", list(range(8)))]
+
+
+@pytest.mark.asyncio
+async def test_reranker_failure_keeps_fused_order(monkeypatch, caplog) -> None:
+    def fail(_question: str, _hits: list[RetrievedChunk]) -> list[RetrievedChunk]:
+        raise RuntimeError("model file missing")
+
+    monkeypatch.setattr(pipeline, "_embedder", RecordingEmbedder())
+    monkeypatch.setattr(
+        pipeline, "_vector_store", RecordingStore([hit(0.9, 0), hit(0.8, 1)], [hit(7.5, 1)])
+    )
+    monkeypatch.setattr(pipeline, "rerank", fail)
+
+    with caplog.at_level(logging.ERROR):
+        chunks = await pipeline.retrieve("q", "tenant-a", ["d1"])
+
+    assert [c.chunk.chunk_index for c in chunks] == [1, 0]
+    assert "RuntimeError: model file missing" in caplog.text  # with its traceback
 
 
 @pytest.mark.asyncio
@@ -220,6 +270,18 @@ def ask(monkeypatch):
         return await pipeline.answer_question("Câu hỏi?", "tenant-a", ["d1", "d2"]), sent
 
     return run
+
+
+@pytest.mark.asyncio
+async def test_refusal_does_not_call_the_model(ask, monkeypatch) -> None:
+    monkeypatch.setattr(pipeline, "rerank", lambda _question, _hits: [hit(-9.0)])
+
+    answer, sent = await ask("Trả lời")
+
+    assert answer == Answer(
+        "Tôi không tìm thấy thông tin này trong tài liệu của tổ chức.", [], False
+    )
+    assert sent == []
 
 
 @pytest.mark.asyncio

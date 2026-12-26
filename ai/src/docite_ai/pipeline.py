@@ -5,6 +5,7 @@ fallback tenant, preventing accidental cross-tenant access.
 """
 
 import asyncio
+import logging
 import re
 
 from docite_ai.chunking import build_header, chunk_document
@@ -12,6 +13,7 @@ from docite_ai.citations import MARKER, number_citations
 from docite_ai.config import AI_CONFIG
 from docite_ai.embeddings import embedder
 from docite_ai.retrieval.hybrid import fuse
+from docite_ai.retrieval.rerank import rerank
 from docite_ai.types import Answer, Citation, DocType, PageChunk, RetrievedChunk
 from docite_ai.vectorstore import ChromaVectorStore
 
@@ -25,6 +27,8 @@ PASSAGE_PREFIX = "passage: "
 # FastEmbed's default batch (256) of ~500-token passages asks ONNX for a ~3 GB attention
 # buffer and fails; on t1-d2, batches of 8 to 64 embed equally fast.
 EMBED_BATCH_SIZE = 8
+
+logger = logging.getLogger(__name__)
 
 _embedder = embedder()
 _vector_store = ChromaVectorStore(
@@ -93,9 +97,9 @@ def _refusal() -> Answer:
 
 
 async def retrieve(question: str, tenant_id: str, document_ids: list[str]) -> list[RetrievedChunk]:
-    """Return the tenant's best chunks by meaning and by exact words, best first.
+    """Return the tenant's best chunks by meaning and by exact words, in the reranker's order.
 
-    Empty when even the closest chunk is below the relevance threshold.
+    Empty when the reranker scores even the best chunk below the relevance threshold.
     """
     if not document_ids:
         return []
@@ -103,12 +107,19 @@ async def retrieve(question: str, tenant_id: str, document_ids: list[str]) -> li
     dense = await _vector_store.search(
         query_embedding, tenant_id, AI_CONFIG.top_k_dense, document_ids
     )
-    if not dense or dense[0].score < AI_CONFIG.no_source_threshold:
-        return []
     sparse = await _vector_store.sparse_search(
         question, tenant_id, AI_CONFIG.top_k_sparse, document_ids
     )
-    return fuse(dense, sparse, AI_CONFIG.top_k_fused)
+    fused = fuse(dense, sparse, AI_CONFIG.top_k_fused)
+    if not fused:
+        return []
+    try:
+        ranked = await asyncio.to_thread(rerank, question, fused)
+    except Exception:
+        # A fused score says nothing about relevance, so the model decides whether to answer.
+        logger.exception("reranking failed; using the fused order")
+        return fused
+    return ranked if ranked[0].score >= AI_CONFIG.no_source_threshold else []
 
 
 # The prompt below makes the model say "không tìm thấy thông tin". Only a reply that is that one

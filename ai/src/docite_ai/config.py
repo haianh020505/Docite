@@ -20,12 +20,13 @@ class AIConfig(BaseModel):
     header_max_tokens: int = 48
     top_k_dense: int = 30
     top_k_sparse: int = 30
-    top_k_fused: int = 12  # kept after fusing both searches
+    top_k_fused: int = 8  # kept after fusing both searches, then reranked
     top_k_rerank: int = 5  # passages sent to the model
-    # Lowest score of the best vector hit; calibrated in docs/reports/phase-1-embedder.md.
-    no_source_threshold: float = 0.80
+    # Lowest reranker score of the best passage; calibrated for reranker_model in
+    # docs/reports/phase-3b-reranker-refusal.md.
+    no_source_threshold: float = -2.4
     embedding_model: str = "intfloat/multilingual-e5-small"
-    # Not an environment variable: no_source_threshold is calibrated for this model.
+    # Not an environment variable: no_source_threshold belongs to this model.
     reranker_model: str = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
     # Vectors of different embedders cannot share a collection; bump with the embedder.
     # Bump chunker_version together with it: only chunker_version selects documents

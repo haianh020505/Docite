@@ -137,13 +137,13 @@ def _sweep_module():
     return module
 
 
-def test_sweep_filters_hits_by_threshold():
+def test_sweep_refuses_on_best_score():
     from metrics.retrieval import GroundTruth, Question
 
     sweep_module = _sweep_module()
     # Reports written before chunker 2 store [document_id, page, score].
     records = [
-        {"id": "a", "hits": [["d1", 3, 0.8], ["d1", 9, 0.6]]},
+        {"id": "a", "hits": [["d1", 9, 0.8], ["d1", 3, 0.6]]},
         {"id": "n", "hits": [["d1", 1, 0.7]]},
     ]
     questions = {
@@ -151,6 +151,7 @@ def test_sweep_filters_hits_by_threshold():
         "n": Question("n", "t", "?", "no_answer", ()),
     }
     low, high = sweep_module.sweep(records, questions, [0.75, 0.85])
+    # The passage scored 0.6 is on the right page and stays: only the best score refuses.
     assert (low["threshold"], low["recall_at_5"]) == (0.75, 1.0)
     assert (low["no_source_accuracy"], low["false_refusal_rate"]) == (1.0, 0.0)
     assert (high["recall_at_5"], high["false_refusal_rate"]) == (0.0, 1.0)

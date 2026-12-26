@@ -1,9 +1,9 @@
 """Re-score a saved eval run at several no-source thresholds, without re-running retrieval.
 
 Usage (from evals/):
-  python tools/threshold_sweep.py --label X [--from 0.5] [--to 0.95] [--step 0.01]
+  python tools/threshold_sweep.py --label X [--from -8] [--to 2] [--step 0.1]
 
-Run the label with --threshold 0 first, so its records keep every retrieved hit.
+Run the label with --threshold -100 first, so its records keep every retrieved hit.
 """
 
 import argparse
@@ -28,13 +28,15 @@ def _hit(record_hit: list) -> Hit:
 def sweep(
     records: list[dict], questions: dict[str, Question], thresholds: list[float]
 ) -> list[dict]:
-    """Per threshold, keep hits scoring >= threshold (as retrieve() does) and summarize."""
+    """Per threshold, refuse when the best hit scores below it (as retrieve() does); summarize."""
     rows = []
     for threshold in thresholds:
         results = [
             QuestionResult(
                 questions[r["id"]],
-                tuple(_hit(hit) for hit in r["hits"] if hit[-1] >= threshold),
+                tuple(map(_hit, r["hits"]))
+                if any(hit[-1] >= threshold for hit in r["hits"])
+                else (),
                 r.get("latency_ms", 0.0),
                 r.get("leaked", 0),
             )
@@ -48,9 +50,9 @@ def sweep(
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--label", required=True)
-    parser.add_argument("--from", dest="start", type=float, default=0.5)
-    parser.add_argument("--to", dest="stop", type=float, default=0.95)
-    parser.add_argument("--step", type=float, default=0.01)
+    parser.add_argument("--from", dest="start", type=float, default=-8)
+    parser.add_argument("--to", dest="stop", type=float, default=2)
+    parser.add_argument("--step", type=float, default=0.1)
     args = parser.parse_args()
 
     report = json.loads(
