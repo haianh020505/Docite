@@ -36,7 +36,7 @@ html:has(.lp) {
 }
 
 .lp h1 {
-  font-size: clamp(2.6rem, 4.5vw, 4.25rem);
+  font-size: clamp(min(2.6rem, 13vw), 4.5vw, 4.25rem); /* 13vw: only for enlarged text */
   letter-spacing: -.035em;
   line-height: 1.16;
 }
@@ -103,10 +103,10 @@ html:has(.lp) {
   min-height: 52px;
   border: 1.5px solid transparent;
   border-radius: 10px;
-  padding: 0 24px;
+  padding: 8px 24px;
   font-size: 1rem;
   font-weight: 600;
-  white-space: nowrap;
+  text-align: center;
   transition: background .2s, border-color .2s, color .2s;
 }
 
@@ -190,9 +190,10 @@ html:has(.lp) {
   z-index: 30;
   top: 0;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 40px;
-  height: 72px;
+  gap: 0 40px;
+  min-height: 72px;
   padding: 0 max(32px, calc((100vw - 1280px) / 2));
   background: var(--lp-field);
   font-size: .9375rem;
@@ -217,13 +218,15 @@ html:has(.lp) {
 
 .lp-header__nav ul {
   display: flex;
-  gap: 28px;
+  flex-wrap: wrap;
+  gap: 0 28px;
 }
 
 .lp-header nav a {
   display: block;
   padding: 10px 0;
   color: var(--lp-pale);
+  white-space: nowrap;
   text-decoration: none 3px var(--lp-accent);
   text-underline-offset: 8px;
 }
@@ -241,6 +244,7 @@ html:has(.lp) {
   min-height: 44px;
   padding: 0 16px;
   font-size: .9375rem;
+  white-space: nowrap;
 }
 
 .lp-header .lp-btn:not(.lp-btn--line, .lp-btn--solid):hover {
@@ -253,6 +257,7 @@ html:has(.lp) {
 
 .lp-header__actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 
@@ -310,7 +315,8 @@ html:has(.lp) {
   border-top: 1.5px solid var(--lp-line);
 }
 
-@media (max-width: 1239.98px) {
+/* In em, so that a larger text size in the browser also gets the short header. 77.5em is 1240px. */
+@media (max-width: 77.49em) {
   .lp-header__nav,
   .lp-header__actions {
     display: none;
@@ -326,7 +332,7 @@ html:has(.lp) {
   }
 }
 
-@media (min-width: 1240px) {
+@media (min-width: 77.5em) {
   .lp-menu {
     display: none;
   }

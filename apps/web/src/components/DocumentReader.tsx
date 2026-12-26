@@ -34,7 +34,7 @@ export default function DocumentReader({ documentId, filename, citation, onClose
     let active = true;
     backendDocumentChunks(documentId)
       .then((items) => { if (active) setLoaded({ id: documentId, chunks: items, error: null }); })
-      .catch((error) => { if (active) setLoaded({ id: documentId, chunks: [], error: errorText(error, "Tài liệu đã bị xoá") }); });
+      .catch((error) => { if (active) setLoaded({ id: documentId, chunks: [], error: errorText(error, "Tài liệu đã bị xóa") }); });
     return () => { active = false; };
     // Every click on a source reloads: the document may have been re-chunked, deleted or failed to load.
   }, [documentId, citation]);

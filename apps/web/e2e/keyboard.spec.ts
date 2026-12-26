@@ -152,3 +152,21 @@ for (const width of [375, 768]) {
     expect(await page.locator("[inert]").count()).toBe(0);
   });
 }
+
+for (const [name, path, first, second, last] of [["sign-in", "/auth", "Đăng nhập", "Tạo tổ chức", "Mã mời"], ["members", "/app/members", "Mã mời", "Thành viên", "Thành viên"]]) {
+  test(`tabs work with the arrows, ${name}`, async ({ page }) => {
+    await mockApi(page, name === "sign-in" ? { "POST /v1/auth/refresh": { status: 401, json: {} } } : MEMBERS);
+    await page.goto(path);
+    const tab = (text: string) => page.getByRole("tab", { name: text });
+    await tab(first).focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(tab(second)).toBeFocused();
+    await expect(tab(second)).toHaveAttribute("aria-selected", "true");
+    await expect(page.getByRole("tabpanel", { name: second })).toBeVisible();
+    await page.keyboard.press("Home");
+    await expect(tab(first)).toBeFocused();
+    await page.keyboard.press("ArrowLeft"); // wraps
+    await expect(tab(last)).toBeFocused();
+    await expect(page.locator("[role=tab][tabindex='0']")).toHaveCount(1); // one stop for the whole row
+  });
+}

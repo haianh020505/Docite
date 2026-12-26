@@ -12,7 +12,7 @@ import {
   backendRevokeInvite,
 } from "@/lib/backendApi";
 import { AUTH_SESSION_CHANGED_EVENT, apiErrorMessage, getSession } from "@/lib/auth";
-import { focusFirstItem, onMenuKeyDown } from "@/lib/menu";
+import { focusFirstItem, onMenuKeyDown, onTabKeyDown } from "@/lib/menu";
 import { useKeepFocus } from "@/lib/useKeepFocus";
 import type { Invite, Member, Role, Session } from "@/lib/types";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -328,11 +328,11 @@ export default function MembersPage() {
         </div>
       </div>
 
-      <div className="mb-4 flex flex-wrap gap-2 border-b border-[var(--docite-rule)]" role="tablist" aria-label="Quản lý thành viên và mã mời">
-        <button id="invite-tab" type="button" role="tab" aria-selected={tab === "invites"} aria-controls="invite-panel" onClick={() => setTab("invites")} className={`border-b-2 px-4 py-2 text-sm font-semibold transition ${tab === "invites" ? "border-[var(--docite-accent)] text-[var(--docite-accent)]" : "border-transparent text-[var(--docite-ink-muted)] hover:text-[var(--docite-ink)]"}`}>
+      <div className="mb-4 flex flex-wrap gap-2 border-b border-[var(--docite-rule)]" role="tablist" aria-label="Quản lý thành viên và mã mời" onKeyDown={onTabKeyDown}>
+        <button id="invite-tab" type="button" role="tab" aria-selected={tab === "invites"} tabIndex={tab === "invites" ? 0 : -1} aria-controls="invite-panel" onClick={() => setTab("invites")} className={`border-b-2 px-4 py-2 text-sm font-semibold transition ${tab === "invites" ? "border-[var(--docite-accent)] text-[var(--docite-accent)]" : "border-transparent text-[var(--docite-ink-muted)] hover:text-[var(--docite-ink)]"}`}>
           Mã mời
         </button>
-        <button id="members-tab" type="button" role="tab" aria-selected={tab === "members"} aria-controls="members-panel" onClick={() => setTab("members")} className={`border-b-2 px-4 py-2 text-sm font-semibold transition ${tab === "members" ? "border-[var(--docite-accent)] text-[var(--docite-accent)]" : "border-transparent text-[var(--docite-ink-muted)] hover:text-[var(--docite-ink)]"}`}>
+        <button id="members-tab" type="button" role="tab" aria-selected={tab === "members"} tabIndex={tab === "members" ? 0 : -1} aria-controls="members-panel" onClick={() => setTab("members")} className={`border-b-2 px-4 py-2 text-sm font-semibold transition ${tab === "members" ? "border-[var(--docite-accent)] text-[var(--docite-accent)]" : "border-transparent text-[var(--docite-ink-muted)] hover:text-[var(--docite-ink)]"}`}>
           Thành viên{loaded && ` (${members.length})`}
         </button>
       </div>

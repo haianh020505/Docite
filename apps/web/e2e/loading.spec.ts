@@ -55,7 +55,7 @@ test("only the open conversation is fetched", async ({ page }) => {
   const asked: string[] = [];
   await mockApi(page, {
     "GET /v1/chat/sessions": { json: { items: [...(chats(60).json.items), { id: "blank", title: "Cuộc trò chuyện mới" }] } },
-    "GET /v1/chat/sessions/:id/messages": (request) => { const id = request.url().split("/").at(-2)!; asked.push(id); return { json: { items: [message({ content: `Nội dung ${id}` })] } }; },
+    "GET /v1/chat/sessions/:id/messages": (request) => { const id = request.url().split("/").at(-2)!; if (id === "blank") return { json: { items: [] } }; asked.push(id); return { json: { items: [message({ content: `Nội dung ${id}` })] } }; },
   });
   await page.goto("/app/chat");
   await expect(page.getByText("Nội dung s0")).toBeVisible();
@@ -106,4 +106,13 @@ test("no connection at the start says so and keeps the page", async ({ page }) =
   reply = { json: { access_token: "token" } };
   await page.getByRole("button", { name: "Thử lại" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Kho tài liệu" })).toBeVisible();
+});
+
+test("a conversation renamed to the default title stays", async ({ page }) => {
+  await mockApi(page, {
+    "GET /v1/chat/sessions": { json: { items: [{ id: "named", title: "Cuộc trò chuyện mới" }, { id: "broken", title: "Cuộc trò chuyện mới" }, { id: "s0", title: "Cuộc 0" }] } },
+    "GET /v1/chat/sessions/:id/messages": (request) => request.url().includes("broken") ? "offline" : { json: { items: [message()] } },
+  });
+  await page.goto("/app/chat");
+  await expect(page.locator(".docite-chat__session")).toHaveText(["Cuộc trò chuyện mới", "Cuộc 0"]);
 });

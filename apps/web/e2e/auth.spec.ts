@@ -56,7 +56,7 @@ test("signed-in visitor skips the form", async ({ page }) => {
     await expect(page).toHaveURL("/app/chat");
   }
   await page.goto("/auth?tab=invite");
-  await expect(page.getByLabel("Mã mời", { exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Mã mời" })).toBeVisible();
   await expect(page).toHaveURL("/auth?tab=invite");
 });
 

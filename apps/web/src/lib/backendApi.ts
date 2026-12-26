@@ -90,7 +90,7 @@ interface MessagesPayload {
 
 function citation(value: ApiCitation): Citation {
   if ("deleted" in value) {
-    return { docName: "Tài liệu đã bị xoá", page: 0, section: "", excerpt: "", deleted: true };
+    return { docName: "Tài liệu đã bị xóa", page: 0, section: "", excerpt: "", deleted: true };
   }
   return {
     docName: value.filename,
@@ -126,7 +126,13 @@ export const NEW_CHAT_TITLE = "Cuộc trò chuyện mới";
 /** The conversations that have a question. Their messages are fetched when they are opened. */
 export async function backendChatSessions(): Promise<ChatSession[]> {
   const payload = await apiRequest<SessionsPayload>("/v1/chat/sessions");
-  return payload.items.filter((item) => item.title !== NEW_CHAT_TITLE).map((item) => ({ id: item.id, title: item.title, messages: null }));
+  const items = await Promise.all(payload.items.map(async ({ id, title }): Promise<ChatSession> => ({
+    id,
+    title,
+    // Only this title can stand for a conversation without a question, unless someone chose it as a name.
+    messages: title === NEW_CHAT_TITLE ? await backendChatMessages(id).catch(() => []) : null,
+  })));
+  return items.filter(({ messages }) => messages?.length !== 0);
 }
 
 export async function backendCreateChatSession(): Promise<ChatSession> {
