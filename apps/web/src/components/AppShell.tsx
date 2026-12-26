@@ -7,9 +7,9 @@ import { focusFirstItem, onMenuKeyDown } from "@/lib/menu";
 import type { Session } from "@/lib/types";
 
 const NAV_ITEMS = [
-  { href: "/app/chat", label: "Chat có trích dẫn", icon: MessageSquare },
-  { href: "/app/documents", label: "Kho tài liệu", icon: FolderOpen },
-  { href: "/app/members", label: "Thành viên & mã mời", icon: Users },
+  { href: "/app/chat", label: "Chat có trích dẫn", short: "Hỏi đáp", icon: MessageSquare },
+  { href: "/app/documents", label: "Kho tài liệu", short: "Tài liệu", icon: FolderOpen },
+  { href: "/app/members", label: "Thành viên & mã mời", short: "Thành viên", icon: Users },
 ];
 
 const PAGE_TITLES: Record<string, string> = {
@@ -177,7 +177,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className={`docite-app__bottom-nav-link ${active ? "is-active" : ""}`}
               >
                 <Icon size={18} />
-                <span>{item.label}</span>
+                <span>{item.short}</span>
               </Link>
             );
           })}

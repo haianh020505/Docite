@@ -87,7 +87,7 @@
   --docite-danger: var(--primitive-red-700);
   --docite-success: var(--primitive-green-700);
   --docite-warning: var(--primitive-amber-700);
-  --docite-font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --docite-font-sans: "Be Vietnam Pro", system-ui, sans-serif;
   --docite-font-mono: ui-monospace, monospace;
   --docite-radius-sm: var(--radius-sm);
   --docite-radius-md: var(--radius-md);
@@ -1859,8 +1859,14 @@ label {
 
 .docite-filter-bar__select select {
   min-height: 44px;
-  padding: 9px 13px;
+  padding: 9px 10px;
   font-size: 0.8125rem;
+}
+
+@media (max-width: 639.98px) {
+  .docite-filter-bar__select svg {
+    display: none;
+  }
 }
 
 .docite-table-shell {
