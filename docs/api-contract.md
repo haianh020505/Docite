@@ -153,9 +153,10 @@ session returns 404, even in the same tenant.
   number, every passage sent to the LLM is returned. Messages saved before this
   format have no `[[n]]`, no `chunk_index` or `section_path`, and an `excerpt` of at
   most 240 characters. A document deleted while the answer was being written is
-  `{"deleted": true}` in `citations`. If no source passes
-  the relevance check, `has_source` is false, `citations` is empty, and no LLM
-  call is made. The response is the same, after an LLM call, when the model only
+  `{"deleted": true}` in `citations`. If no passage
+  reaches the reranker's relevance threshold, `has_source` is false, `citations` is
+  empty, and no LLM call is made; while the reranker is unavailable, no question is
+  refused this way. The response is the same, after an LLM call, when the model only
   says that it found nothing; a partial answer keeps its citations. If retrieval
   or generation fails, returns 503 with a retryable Vietnamese message and stores
   nothing.

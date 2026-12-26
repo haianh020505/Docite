@@ -94,6 +94,16 @@ dừng API rồi xóa collection cũ:
 python -c "import chromadb; chromadb.PersistentClient(path='<CHROMA_DIR>').delete_collection('docite_chunks')"
 ```
 
+## Mô hình chạy trên máy
+
+- Câu hỏi đầu tiên sau khi cài tải reranker 119 MB từ Hugging Face. Trước buổi demo không có mạng, hãy hỏi
+  một câu khi còn mạng.
+- FastEmbed lưu mô hình trong thư mục tạm của hệ điều hành. Dọn thư mục tạm thì phải tải lại. Đặt
+  `FASTEMBED_CACHE_PATH` để lưu ở chỗ khác.
+- API cần khoảng 1,4 GB RAM sau câu hỏi đầu tiên, trong đó reranker khoảng 500 MB.
+- Reranker không tải được thì chat vẫn trả lời, nhưng không từ chối trước khi gọi mô hình. Log có dòng
+  `reranking failed; using the fused order`.
+
 ## Common Issues
 
 | Issue | Fix |

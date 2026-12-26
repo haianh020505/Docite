@@ -25,12 +25,13 @@ flowchart TD
 ```mermaid
 flowchart TD
  Q[User question] --> Dense[Chroma dense search: where tenant_id]
- Dense --> Guard{Best vector score at least 0.80?}
+ Dense --> Sparse[BM25 over the tenant's chunk text in Chroma]
+ Sparse --> RRF[Reciprocal Rank Fusion, best 8 passages]
+ RRF --> Rerank[Cross-encoder scores each passage with the question]
+ Rerank --> Guard{Best score at least -2.4?}
  Guard -->|No, without an LLM call| Refuse[Strict no-source response]
- Guard -->|Yes| Sparse[BM25 over the tenant's chunk text in Chroma]
- Sparse --> RRF[Reciprocal Rank Fusion of both lists]
- RRF --> Rerank[Cross-encoder reranking: planned, Phase 3b]
- Rerank --> Groq[Groq, model from GROQ_MODEL]
+ Guard -->|Yes, best 5 passages| Groq[Groq, model from GROQ_MODEL]
+ RRF -.->|Reranker failed: nothing is refused| Groq
  Groq -->|Only says it found nothing| Refuse
  Groq -->|Answers| Cite[Answer + document/page citations]
 ```

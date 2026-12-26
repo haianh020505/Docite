@@ -92,7 +92,7 @@ export const LANDING_COPY = {
         term: "Câu trả lời có thể sai",
         text: ["Không có trong tài liệu thì Docite nói không tìm thấy. Câu trả lời ", "vẫn có thể sai", ", nên hãy mở nguồn để kiểm tra."],
         measures: [
-          { total: 33, good: 30, label: "Hỏi thử 33 câu không có đáp án: 30 câu được trả lời là không tìm thấy." },
+          { total: 33, good: 31, label: "Hỏi thử 33 câu không có đáp án: 31 câu được trả lời là không tìm thấy." },
           { total: 17, good: 17, label: "Đọc tay 17 số trích dẫn: cả 17 trỏ đúng đoạn chứng minh." },
         ],
         note: "Tự đo, mẫu nhỏ.",
