@@ -8,6 +8,9 @@ import {
 } from "@/lib/backendApi";
 import { apiErrorMessage, getSession } from "@/lib/auth";
 import { LIMITS } from "@/config/limits";
+import { formatMB } from "@/lib/format";
+import { glide } from "@/lib/scroll";
+import { useKeepFocus } from "@/lib/useKeepFocus";
 import type { DocItem, DocType, Session } from "@/lib/types";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import DocumentReader from "@/components/DocumentReader";
@@ -54,6 +57,7 @@ export default function DocumentsPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
   const docsTableRef = useRef<HTMLElement>(null);
+  useKeepFocus(docsTableRef);
   const [error, setError] = useState<string | null>(null); // the last action failed
   const [loadError, setLoadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState<string | null>(null); // file name
@@ -91,6 +95,12 @@ export default function DocumentsPage() {
     const timer = window.setTimeout(refresh, 0);
     return () => window.clearTimeout(timer);
   }, []);
+
+  // The list can be long: the message about a row stands above it.
+  const errorRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ behavior: glide(), block: "nearest" });
+  }, [error]);
 
   const processing = docs.some((d) => d.status === "Processing");
   useEffect(() => {
@@ -190,7 +200,7 @@ export default function DocumentsPage() {
         value={d.docType ?? ""}
         onChange={(e) => changeDocumentType(d, (e.target.value || null) as DocType | null)}
         aria-label={`Loại tài liệu của ${d.name}`}
-        className="docite-field !min-h-[38px] !py-1.5 !px-3 text-xs max-w-[12rem]"
+        className="docite-field docite-field--compact max-w-[12rem]"
       >
         {/* The automatic option names the type detection applied. */}
         <DocTypeOptions autoLabel={d.docType === null ? docTypeText(d) : docTypeLabel(null)} />
@@ -206,54 +216,36 @@ export default function DocumentsPage() {
 
   return (
     <div className="docite-page">
-      <div className="docite-page__header !pb-3">
+      <div className="docite-page__header">
         <div className="docite-page__header-copy">
-          <p className="docite-page__eyebrow">Kho tài liệu riêng</p>
-          <div className="docite-page__title-row">
-            <h1 className="docite-page__title">Kho tài liệu tổ chức</h1>
-            {session?.role === "admin" && <span className="docite-badge text-xs">Hạn mức 200 MB</span>}
-          </div>
+          <h1 className="docite-page__title">Kho tài liệu</h1>
           <p className="docite-page__description">
             {session?.role === "admin"
-              ? "Quản trị viên tải lên tài liệu PDF. Dữ liệu được trích xuất và cách ly riêng theo tổ chức."
-              : "Xem các tài liệu đang được sử dụng làm nguồn tham chiếu cho Chat trong tổ chức."}
+              ? "Mọi thành viên đọc được mọi tài liệu ở đây."
+              : "Câu trả lời chỉ dựa trên các tài liệu này."}
           </p>
         </div>
       </div>
 
       {session?.role === "admin" && (
-        <section className="docite-panel docite-quota !p-3.5 sm:!p-4 mb-3 sm:mb-4" aria-labelledby="quota-title">
-          <div className="docite-quota__summary">
-            <h2 id="quota-title" className="docite-quota__summary-label">Hạn mức kho lưu trữ</h2>
-            <span className="docite-quota__summary-value">
-              {summary.count} / {maxDocuments} tài liệu · {summary.totalMB.toFixed(1)} / {maxTotalMB} MB
-            </span>
-          </div>
-          <div className="docite-quota__grid">
-            <div className="docite-quota__metric">
-              <div className="docite-quota__metric-head">
-                <span>Số lượng tài liệu PDF</span>
-                <strong>{summary.count} / {maxDocuments}</strong>
-              </div>
-              <div className="docite-quota__track" role="progressbar" aria-label="Hạn mức số lượng tài liệu" aria-valuemin={0} aria-valuemax={maxDocuments} aria-valuenow={summary.count}>
-                <div className="docite-quota__fill" style={{ width: `${countPercent}%` }} />
-              </div>
+        <section className="docite-panel docite-quota" aria-label="Hạn mức lưu trữ">
+          <div>
+            <p className="docite-quota__label">Tài liệu <strong>{summary.count} / {maxDocuments}</strong></p>
+            <div className="docite-quota__track" role="progressbar" aria-label="Hạn mức số lượng tài liệu" aria-valuemin={0} aria-valuemax={maxDocuments} aria-valuenow={summary.count}>
+              <div className="docite-quota__fill" style={{ width: `${countPercent}%` }} />
             </div>
-            <div className="docite-quota__metric">
-              <div className="docite-quota__metric-head">
-                <span>Dung lượng đã sử dụng</span>
-                <strong>{summary.totalMB.toFixed(1)} / {maxTotalMB} MB</strong>
-              </div>
-              <div className="docite-quota__track" role="progressbar" aria-label="Hạn mức dung lượng lưu trữ" aria-valuemin={0} aria-valuemax={maxTotalMB} aria-valuenow={summary.totalMB}>
-                <div className="docite-quota__fill docite-quota__fill--teal" style={{ width: `${mbPercent}%` }} />
-              </div>
+          </div>
+          <div>
+            <p className="docite-quota__label">Dung lượng <strong>{formatMB(summary.totalMB)} / {maxTotalMB} MB</strong></p>
+            <div className="docite-quota__track" role="progressbar" aria-label="Hạn mức dung lượng lưu trữ" aria-valuemin={0} aria-valuemax={maxTotalMB} aria-valuenow={summary.totalMB}>
+              <div className="docite-quota__fill docite-quota__fill--storage" style={{ width: `${mbPercent}%` }} />
             </div>
           </div>
         </section>
       )}
 
       {(error ?? loadError) && (
-        <div className="docite-notice docite-notice--error mb-3" role="alert">
+        <div ref={errorRef} className="docite-notice docite-notice--error mb-3" role="alert">
           <AlertCircle size={18} aria-hidden="true" />
           <span>{error ?? loadError}</span>
         </div>
@@ -266,7 +258,7 @@ export default function DocumentsPage() {
       )}
 
       {session?.role === "admin" && (
-        <div className="flex flex-col sm:flex-row gap-3 mb-3 sm:mb-4">
+        <div className="flex flex-col gap-3 lg:flex-row">
           <label
             onDragOver={(e) => {
               e.preventDefault();
@@ -274,16 +266,16 @@ export default function DocumentsPage() {
             }}
             onDragLeave={() => setIsDragging(false)}
             onDrop={onDrop}
-            className={`docite-upload !min-h-[110px] !p-4 flex-1 ${isDragging && !uploading ? "is-dragging" : ""} ${uploading ? "!cursor-progress opacity-70" : ""}`}
+            className={`docite-upload flex-1 ${isDragging && !uploading ? "is-dragging" : ""} ${uploading ? "is-busy" : ""}`}
           >
-            <span className="docite-upload__icon !w-9 !h-9 !mb-1.5"><UploadCloud size={20} aria-hidden="true" /></span>
-            <span className="docite-upload__title text-xs sm:text-sm [overflow-wrap:anywhere]" role="status">{uploading ? `Đang tải lên ${uploading}…` : "Kéo-thả tệp PDF vào đây hoặc bấm để chọn tệp"}</span>
-            <span className="docite-upload__copy !mt-0.5 text-xs">
+            <span className="docite-upload__icon"><UploadCloud size={20} aria-hidden="true" /></span>
+            <span className="docite-upload__title text-sm [overflow-wrap:anywhere]" role="status">{uploading ? `Đang tải lên ${uploading}…` : "Kéo-thả tệp PDF vào đây hoặc bấm để chọn tệp"}</span>
+            <span className="docite-upload__copy">
               Mỗi tệp tối đa {maxFileMB} MB.
             </span>
             <input type="file" accept=".pdf" disabled={uploading !== null} onChange={onFileInput} className="sr-only" />
           </label>
-          <label className="docite-settings__field sm:w-72 sm:self-center">
+          <label className="docite-settings__field lg:w-72 lg:self-center">
             <span>Loại tài liệu</span>
             <select
               value={uploadType ?? ""}
@@ -330,42 +322,40 @@ export default function DocumentsPage() {
       </div>
 
       <div className={reading ? "grid items-start gap-5 lg:grid-cols-12" : undefined}>
-      {(loaded || !loadError) && <section ref={docsTableRef} className="docite-panel docite-table-shell scroll-mt-6 min-w-0 lg:col-span-7" aria-labelledby="documents-table-title">
+      {(loaded || !loadError) && <section ref={docsTableRef} tabIndex={-1} className="docite-panel docite-table-shell scroll-mt-6 min-w-0 lg:col-span-7" aria-labelledby="documents-table-title">
         <h2 id="documents-table-title" className="sr-only">Danh sách tài liệu</h2>
 
         {/* Cards: below 1280px, and beside the reader */}
-        <div className={`divide-y divide-slate-100 ${reading ? "" : "xl:hidden"}`}>
+        <div className={`divide-y divide-[var(--docite-rule)] ${reading ? "" : "xl:hidden"}`}>
           {paginatedDocs.map((d) => (
             <div key={d.id} className="p-4 space-y-2.5">
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-start gap-2.5 min-w-0">
-                  <FileText size={18} className="text-slate-400 shrink-0 mt-0.5" aria-hidden="true" />
+                  <FileText size={18} className="text-[var(--docite-ink-muted)] shrink-0 mt-0.5" aria-hidden="true" />
                   <div className="min-w-0">
-                    <DocumentName doc={d} onOpen={setReading} className="font-semibold text-sm text-slate-800 [overflow-wrap:anywhere]" />
-                    {session?.role === "admin" && d.status === "Ready" ? <div className="mt-1.5">{typeSelect(d)}</div> : <p className="mt-0.5 text-xs text-slate-500">{docTypeText(d)}</p>}
+                    <DocumentName doc={d} onOpen={setReading} className="font-semibold text-sm text-[var(--docite-ink)] [overflow-wrap:anywhere]" />
+                    {session?.role === "admin" && d.status === "Ready" ? <div className="mt-1.5">{typeSelect(d)}</div> : <p className="mt-0.5 text-xs text-[var(--docite-ink-muted)]">{docTypeText(d)}</p>}
                   </div>
                 </div>
                 <span className={`docite-status shrink-0 ${d.status === "Ready" ? "docite-status--ready" : d.status === "Processing" ? "docite-status--processing" : "docite-status--failed"}`}>
                   {d.status === "Ready" ? "Sẵn sàng" : d.status === "Processing" ? "Đang xử lý" : "Lỗi xử lý"}
                 </span>
               </div>
-              {d.status === "Failed" && d.errorMessage && <p className="text-xs text-red-600">{d.errorMessage}</p>}
-              <div className="flex items-center justify-between text-xs text-slate-500 pt-1">
-                {session?.role === "admin" && (
-                  <>
-                    <span>{d.sizeText} · {d.uploadDate}</span>
-                    <button
-                      type="button"
-                      onClick={() => setDocumentToDelete(d)}
-                      aria-label={`Xóa tài liệu ${d.name}`}
-                      className="docite-table__action text-red-600 hover:text-red-700"
-                    >
-                      <Trash2 size={13} aria-hidden="true" />
-                      <span>Xóa</span>
-                    </button>
-                  </>
-                )}
-              </div>
+              {d.status === "Failed" && d.errorMessage && <p className="text-xs text-[var(--docite-danger)]">{d.errorMessage}</p>}
+              {session?.role === "admin" && (
+                <div className="flex items-center justify-between text-xs text-[var(--docite-ink-muted)] pt-1">
+                  <span>{d.sizeText} · {d.uploadDate}</span>
+                  <button
+                    type="button"
+                    onClick={() => setDocumentToDelete(d)}
+                    aria-label={`Xóa tài liệu ${d.name}`}
+                    className="docite-table__action docite-table__action--danger"
+                  >
+                    <Trash2 size={13} aria-hidden="true" />
+                    <span>Xóa</span>
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </div>
@@ -376,7 +366,7 @@ export default function DocumentsPage() {
             <thead>
               <tr>
                 <th scope="col">Tên tài liệu</th>
-                {session?.role === "admin" && <th scope="col">Dung lượng</th>}
+                {session?.role === "admin" && <th scope="col" className="text-right">Dung lượng</th>}
                 {session?.role === "admin" && <th scope="col">Ngày tải lên</th>}
                 <th scope="col">Loại tài liệu</th>
                 <th scope="col">Trạng thái</th>
@@ -387,20 +377,20 @@ export default function DocumentsPage() {
               {paginatedDocs.map((d) => (
                 <tr key={d.id}>
                   <td><div className="docite-table__name"><FileText size={16} aria-hidden="true" /><DocumentName doc={d} onOpen={setReading} /></div></td>
-                  {session?.role === "admin" && <td className="docite-table__mono">{d.sizeText}</td>}
+                  {session?.role === "admin" && <td className="text-right">{d.sizeText}</td>}
                   {session?.role === "admin" && <td>{d.uploadDate}</td>}
                   <td>
                     {session?.role === "admin" && d.status === "Ready" ? (
                       typeSelect(d)
                     ) : docTypeText(d)}
                   </td>
-                  <td><span className={`docite-status ${d.status === "Ready" ? "docite-status--ready" : d.status === "Processing" ? "docite-status--processing" : "docite-status--failed"}`}>{d.status === "Ready" ? "Sẵn sàng" : d.status === "Processing" ? "Đang xử lý" : "Lỗi xử lý"}</span>{d.status === "Failed" && d.errorMessage && <p className="mt-1 text-xs text-red-600">{d.errorMessage}</p>}</td>
+                  <td><span className={`docite-status ${d.status === "Ready" ? "docite-status--ready" : d.status === "Processing" ? "docite-status--processing" : "docite-status--failed"}`}>{d.status === "Ready" ? "Sẵn sàng" : d.status === "Processing" ? "Đang xử lý" : "Lỗi xử lý"}</span>{d.status === "Failed" && d.errorMessage && <p className="mt-1 text-xs text-[var(--docite-danger)]">{d.errorMessage}</p>}</td>
                   {session?.role === "admin" && <td className="text-right">
                     <button
                       type="button"
                       onClick={() => setDocumentToDelete(d)}
                       aria-label={`Xóa tài liệu ${d.name}`}
-                      className="docite-table__action"
+                      className="docite-table__action docite-table__action--danger"
                     >
                       <Trash2 size={13} aria-hidden="true" />
                       <span>Xóa</span>

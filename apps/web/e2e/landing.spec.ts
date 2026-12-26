@@ -428,3 +428,21 @@ test("a shared link says what Docite is", async ({ page }) => {
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute("content", await page.title());
   await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", (await page.locator('meta[name="description"]').getAttribute("content"))!);
 });
+
+for (const width of [1440, 1280, 768, 375]) {
+  test(`text at 200% stays on the page at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.addStyleTag({ content: "html { font-size: 200%; }" });
+    await page.evaluate(() => document.fonts.ready);
+    const wrong = await page.evaluate(() => {
+      const edge = document.documentElement.clientWidth + 1;
+      const outside = [...document.querySelectorAll<HTMLElement>("header *, main *, footer *")]
+        .filter((el) => el.checkVisibility() && !el.closest("[aria-hidden=true], .lp-skip, .lp-print-page, .lp-excerpt") && el.getBoundingClientRect().right > edge)
+        .map((el) => `${el.innerText.slice(0, 20)} ends at ${Math.round(el.getBoundingClientRect().right)}`);
+      const items = [...document.querySelectorAll<HTMLElement>("header a, header button")].filter((el) => el.checkVisibility()).map((el) => ({ name: el.innerText, box: el.getBoundingClientRect() }));
+      const touching = items.flatMap((a, i) => items.slice(i + 1).filter((b) => a.box.left < b.box.right - 1 && b.box.left < a.box.right - 1 && a.box.top < b.box.bottom - 1 && b.box.top < a.box.bottom - 1).map((b) => `${a.name} over ${b.name}`));
+      return [...outside, ...touching];
+    });
+    expect(wrong).toEqual([]);
+  });
+}

@@ -81,7 +81,7 @@ test("late list is ignored", async ({ page }) => {
   await expect.poll(() => lists).toBe(2);
   await page.getByRole("button", { name: "Xóa tài liệu quy-che.pdf" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Xóa tài liệu" }).click();
-  await expect(page.getByText('Đã xóa tài liệu "quy-che.pdf" và giải phóng 1.0 MB.')).toBeVisible();
+  await expect(page.getByText('Đã xóa tài liệu "quy-che.pdf" và giải phóng 1,0 MB.')).toBeVisible();
   await expect(status(page)).toHaveCount(0);
   const answered = page.waitForResponse("**/v1/documents");
   late.release();

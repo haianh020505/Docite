@@ -6,7 +6,7 @@ const ANONYMOUS = { "POST /v1/auth/refresh": SIGNED_OUT };
 const UPDATED = "Mật khẩu đã được cập nhật. Vui lòng đăng nhập lại.";
 const OK = { json: { message: "ok" } };
 
-const submit = (page: Page) => page.getByRole("button", { name: "Đăng nhập vào không gian làm việc" });
+const submit = (page: Page) => page.getByRole("button", { name: "Đăng nhập", exact: true });
 const password = (page: Page) => page.getByLabel("Mật khẩu", { exact: true });
 
 test("password change is confirmed", async ({ page }) => {
@@ -56,7 +56,7 @@ test("signed-in visitor skips the form", async ({ page }) => {
     await expect(page).toHaveURL("/app/chat");
   }
   await page.goto("/auth?tab=invite");
-  await expect(page.getByLabel("Mã mời", { exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Mã mời" })).toBeVisible();
   await expect(page).toHaveURL("/auth?tab=invite");
 });
 
@@ -88,11 +88,10 @@ test("session returns once the server is back", async ({ page }) => {
   let up = false;
   await mockApi(page, { "POST /v1/auth/refresh": () => (up ? { json: { access_token: "token" } } : { status: 500, json: {} }) });
   await page.goto("/app/documents");
-  await expect(page).toHaveURL("/auth");
-  await expect(submit(page)).toBeEnabled();
+  await expect(page.getByRole("alert")).toContainText("Máy chủ gặp lỗi. Vui lòng thử lại.");
   up = true;
   await page.reload();
-  await expect(page).toHaveURL("/app/documents");
+  await expect(page.getByRole("heading", { level: 1, name: "Kho tài liệu" })).toBeVisible();
 });
 
 for (const tab of ["register", "invite"]) {
@@ -113,4 +112,100 @@ test("show password by keyboard", async ({ page }) => {
   await password(page).focus();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Hiện mật khẩu" })).toBeFocused();
+});
+
+test("sign-in shows a real source", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockApi(page, ANONYMOUS);
+  await page.goto("/auth");
+  await expect(page.getByText("Theo Luật Doanh nghiệp 2020, tài sản góp vốn gồm những loại nào?")).toBeVisible();
+  await expect(page.getByText(/^Theo Điều\s34 Luật Doanh nghiệp 2020/)).toBeVisible();
+  const figure = page.getByRole("figure", { name: "luat-doanh-nghiep-2020.pdf, trang 25" });
+  await expect(figure).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => figure.locator("img").evaluate((picture: HTMLImageElement) => picture.complete && picture.naturalWidth)).toBeGreaterThan(0);
+  const frame = (await figure.locator(".docite-auth__page").boundingBox())!;
+  const mark = (await figure.locator("mark").boundingBox())!;
+  expect(mark.x).toBeGreaterThanOrEqual(frame.x);
+  expect(mark.y).toBeGreaterThanOrEqual(frame.y);
+  expect(mark.x + mark.width).toBeLessThanOrEqual(frame.x + frame.width);
+  expect(mark.y + mark.height).toBeLessThanOrEqual(frame.y + frame.height);
+});
+
+test.describe("sign-in on a phone", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 667 } });
+
+  test("phones get only the form", async ({ page }) => {
+    const pictures: string[] = [];
+    page.on("request", (request) => { if (request.resourceType() === "image" && request.url().includes("cited")) pictures.push(request.url()); });
+    await mockApi(page, ANONYMOUS);
+    await page.goto("/auth");
+    await expect(submit(page)).toBeInViewport({ ratio: 1 });
+    await expect(page.locator("#login-email")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("figure")).toBeHidden();
+    await page.waitForLoadState("networkidle");
+    expect(pictures).toEqual([]);
+  });
+});
+
+test("the heading names the task", async ({ page }) => {
+  await mockApi(page, ANONYMOUS);
+  await page.goto("/auth");
+  const heading = page.getByRole("heading", { level: 1 });
+  await expect(heading).toHaveText("Đăng nhập");
+  await page.getByRole("tab", { name: "Tạo tổ chức" }).click();
+  await expect(heading).toHaveText("Tạo tổ chức mới");
+  await page.goto("/auth?recovery=1");
+  await expect(heading).toHaveText("Quên mật khẩu?");
+});
+
+for (const width of [375, 1024, 1440]) {
+  test(`sign-in does not move when the fonts come late, ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 823 });
+    await page.addInitScript(() => {
+      const moved = globalThis as unknown as { moved: number };
+      moved.moved = 0;
+      new PerformanceObserver((list) => { for (const entry of list.getEntries()) moved.moved += (entry as PerformanceEntry & { value: number }).value; }).observe({ type: "layout-shift", buffered: true });
+    });
+    // The worst case: the accented letters are there and the plain ones still come from the fallback.
+    await page.route(/latin-(?!ext)[^/]*\.woff2$/, async (route) => { await new Promise((resolve) => setTimeout(resolve, 700)); await route.continue(); });
+    await mockApi(page, ANONYMOUS);
+    await page.goto("/auth");
+    await expect(submit(page)).toBeEnabled();
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(300); // a frame after the last font, and the observer's report
+    expect(await page.evaluate(() => (globalThis as unknown as { moved: number }).moved)).toBeLessThanOrEqual(0.05);
+  });
+}
+
+test("a long password stops before the eye", async ({ page }) => {
+  await mockApi(page, ANONYMOUS);
+  await page.goto("/auth");
+  const eye = (await page.getByRole("button", { name: "Hiện mật khẩu" }).boundingBox())!;
+  const field = (await password(page).boundingBox())!;
+  const padding = await password(page).evaluate((el) => Number.parseFloat(getComputedStyle(el).paddingRight));
+  expect(field.x + field.width - padding).toBeLessThanOrEqual(eye.x);
+});
+
+test("the way back is whole on the smallest phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await mockApi(page, ANONYMOUS);
+  await page.goto("/auth");
+  await page.evaluate(() => document.fonts.ready);
+  const link = (await page.getByRole("link", { name: "Quay lại trang chủ" }).boundingBox())!;
+  expect(link.x + link.width).toBeLessThanOrEqual(304); // the page's own margin
+});
+
+test("sign-in shows the same solid focus ring as the app", async ({ page }) => {
+  await mockApi(page, ANONYMOUS);
+  await page.goto("/auth");
+  await page.keyboard.press("Tab"); // keyboard mode, so that focus-visible applies
+  for (const control of [page.getByRole("tab", { name: "Đăng nhập" }), page.getByRole("button", { name: "Quên mật khẩu?" })]) {
+    await control.focus();
+    await expect(control).toHaveCSS("outline-color", "rgb(30, 58, 138)");
+  }
+  await page.goto("/auth?recovery=1");
+  const back = page.getByRole("button", { name: "Quay lại đăng nhập" });
+  await page.keyboard.press("Tab");
+  await back.focus();
+  await expect(back).toHaveCSS("outline-color", "rgb(30, 58, 138)");
 });

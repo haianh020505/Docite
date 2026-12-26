@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ACCOUNT, MEMBER, document, documentList, held, message, mockApi, type Handler, type Reply } from "./mock.ts";
+import { MEMBER, document, documentList, held, message, mockApi, type Handler, type Reply } from "./mock.ts";
 
 const QUESTION = "Phụ cấp công tác là bao nhiêu?";
 const ANSWER = "Ba trăm nghìn đồng mỗi ngày.";
@@ -8,6 +8,7 @@ const WAITING = "Đang tìm kiếm trong tài liệu PDF";
 
 const ask = (id: string, content: string) => message({ id, role: "user", content });
 const input = (page: Page) => page.getByRole("textbox", { name: /^Đặt câu hỏi/ });
+const inChat = (page: Page) => page.locator(".docite-chat__messages"); // the same words also stand in the region for screen readers
 const send = (page: Page) => page.getByRole("button", { name: "Gửi" });
 const chat = (page: Page, title: string) => page.getByRole("button", { name: title, exact: true });
 const question = (page: Page) => page.locator(".docite-chat__bubble--user", { hasText: QUESTION });
@@ -43,7 +44,7 @@ test("question shows while waiting", async ({ page }) => {
   await input(page).fill(QUESTION);
   await input(page).press("Enter");
   await expect(question(page)).toBeVisible();
-  await expect(page.getByText(WAITING)).toBeVisible();
+  await expect(inChat(page).getByText(WAITING)).toBeVisible();
   await expect(page.getByText("Bắt đầu cuộc trò chuyện mới")).toBeHidden();
 });
 
@@ -72,7 +73,7 @@ test("retry clears the error", async ({ page }) => {
   await expect(page.getByRole("alert")).toBeVisible();
   online = true;
   await input(page).press("Enter");
-  await expect(page.getByText(ANSWER)).toBeVisible();
+  await expect(inChat(page).getByText(ANSWER)).toBeVisible();
   await expect(page.getByRole("alert")).toBeHidden();
   await expect(question(page)).toHaveCount(1);
 });
@@ -88,7 +89,7 @@ test("failed conversation list does not look like a failed question", async ({ p
   await expect(page.getByRole("alert")).toBeVisible();
   await input(page).fill(QUESTION);
   await input(page).press("Enter");
-  await expect(page.getByText(ANSWER)).toBeVisible();
+  await expect(inChat(page).getByText(ANSWER)).toBeVisible();
   await expect(page.getByRole("alert")).toBeHidden();
 });
 
@@ -116,7 +117,7 @@ test("answer survives a failed reload", async ({ page }) => {
   });
   await input(page).fill(QUESTION);
   await input(page).press("Enter");
-  await expect(page.getByText(ANSWER)).toBeVisible();
+  await expect(inChat(page).getByText(ANSWER)).toBeVisible();
   await expect(question(page)).toHaveCount(1);
   await expect(input(page)).toHaveValue("");
   await expect(page.getByRole("alert")).toBeHidden();
@@ -143,28 +144,28 @@ test("other conversations wait without a spinner", async ({ page }) => {
   await openChats(page, reply.handler);
   await input(page).fill(QUESTION);
   await input(page).press("Enter");
-  await expect(page.getByText(WAITING)).toBeVisible();
+  await expect(inChat(page).getByText(WAITING)).toBeVisible();
   await chat(page, "Chat B").click();
   await input(page).fill("nháp B");
-  await expect(page.getByText(WAITING)).toBeHidden();
+  await expect(inChat(page).getByText(WAITING)).toBeHidden();
   await expect(send(page)).toBeDisabled();
   await expect(page.getByText("Đang chờ câu trả lời ở cuộc trò chuyện khác.")).toBeVisible();
   reply.release();
   await expect(send(page)).toBeEnabled();
   await expect(chat(page, "Chat B")).toHaveAttribute("aria-pressed", "true");
   await chat(page, "Chat A").click();
-  await expect(page.getByText(ANSWER)).toBeVisible();
+  await expect(inChat(page).getByText(ANSWER)).toBeVisible();
 });
 
 test("focus stays in the input", async ({ page }) => {
   await openChats(page, SENT);
   await input(page).fill(QUESTION);
   await input(page).press("Enter");
-  await expect(page.getByText(ANSWER)).toHaveCount(1);
+  await expect(inChat(page).getByText(ANSWER)).toHaveCount(1);
   await expect(input(page)).toBeFocused();
   await input(page).fill("Câu tiếp theo");
   await send(page).click();
-  await expect(page.getByText(ANSWER)).toHaveCount(2);
+  await expect(inChat(page).getByText(ANSWER)).toHaveCount(2);
   await expect(input(page)).toBeFocused();
 });
 
@@ -232,17 +233,6 @@ test("history is behind a button on a tablet", async ({ page }) => {
   await expect(history).toBeHidden();
 });
 
-test("header does not overlap", async ({ page }) => {
-  await page.setViewportSize({ width: 768, height: 1024 });
-  await openChats(page, SENT, {
-    "GET /v1/auth/me": { json: { ...ACCOUNT, tenant: { id: "tenant-1", name: "Tổng công ty Cổ phần Kiểm thử Phần mềm Việt Nam" } } },
-  });
-  const title = (await page.locator(".docite-app__header-left").boundingBox())!;
-  const inner = await page.locator(".docite-app__header-left").evaluate((el) => el.scrollWidth);
-  const account = (await page.getByRole("button", { name: "Mở menu tài khoản" }).boundingBox())!;
-  expect(title.x + inner).toBeLessThanOrEqual(account.x);
-});
-
 test("chat without documents", async ({ page }) => {
   await mockApi(page, { "GET /v1/documents": { json: documentList(document({ status: "processing" })) } });
   await page.goto("/app/chat");
@@ -257,4 +247,36 @@ test("chat without documents, member", async ({ page }) => {
   await expect(page.getByText("Kho chưa có tài liệu sẵn sàng.")).toBeVisible();
   await expect(page.getByText("Liên hệ quản trị viên để tải tài liệu lên.")).toBeVisible();
   await expect(page.getByRole("link", { name: "Tải tài liệu lên" })).toHaveCount(0);
+});
+
+for (const width of [320, 360, 375]) {
+  test(`send button stays in the chat at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openChats(page, SENT);
+    await input(page).fill("Phụ cấp công tác ".repeat(20));
+    const form = (await page.locator(".docite-chat__composer form").boundingBox())!;
+    const button = (await send(page).boundingBox())!;
+    expect(button.x + button.width).toBeLessThanOrEqual(form.x + form.width + 0.5);
+  });
+}
+
+test("history icons keep their size", async ({ page }) => {
+  const title = "Quy trình xin nghỉ phép dài ngày của nhân viên chính thức";
+  await openChats(page, SENT, { "GET /v1/chat/sessions": { json: { items: [{ id: "a", title }] } } });
+  expect((await chat(page, title).locator("svg").boundingBox())!.width).toBeCloseTo(14, 1);
+});
+
+test("history search shows focus", async ({ page }) => {
+  await openChats(page, SENT);
+  await page.keyboard.press("Tab"); // keyboard mode, so that focus-visible applies
+  await page.getByRole("textbox", { name: "Tìm kiếm cuộc trò chuyện" }).focus();
+  await expect(page.locator(".docite-chat__history-search")).toHaveCSS("outline-style", "solid");
+  await expect(page.locator(".docite-chat__history-search")).toHaveCSS("outline-width", "2px");
+});
+
+test("a long link stays in its bubble on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await openChats(page, SENT, { "GET /v1/chat/sessions/:id/messages": { json: { items: [ask("a1", "Câu cũ của A"), message({ content: `https://congty.vn/${"tai-lieu-noi-bo-".repeat(8)}.pdf`.replaceAll("-", "_") })] } } });
+  const bubble = page.locator(".docite-chat__bubble").last();
+  expect(await bubble.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
 });

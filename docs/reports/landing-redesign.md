@@ -91,3 +91,17 @@ trọng còn lại là thứ tự merge: `fix/not-found-answer` phải vào trư
 
 1. Có chạy lại critique bằng hai agent hay không.
 2. Cập nhật con số 30/33 khi Phase 3 đo lại.
+
+## Bổ sung 2026-12-26: đồng bộ màu với ứng dụng
+
+Nhánh `feat/brand-colours`. Người dùng thấy màu trang chủ và màu trong ứng dụng khác nhau, và chọn cobalt kết
+hợp aqua trong bốn bảng màu dựng thử.
+
+- Nguyên nhân: đen và xám của ứng dụng còn ngả tím theo giao diện cũ (tông 284 đến 294), trong khi logo và
+  trang chủ ở tông 266 đến 268.
+- Ba nơi dùng chung biến màu trong `index.css`: cobalt `#12246c` cho nền đậm, aqua `#85ced1` cho nút trên nền
+  đậm và mục đang chọn, vàng `#ffe27a` chỉ cho nguồn. Nút trên nền trắng giữ cobalt `#1E3A8A`.
+- Trang đăng nhập dùng nền cobalt với thẻ trắng; bỏ nền loang và các chuyển động nền cũ.
+- axe trên 27 màn hình ở bốn khổ: hết lỗi tương phản ở thẻ thành viên. Còn chữ cố ý làm mờ của tài khoản bị vô
+  hiệu hóa (2,4:1 và 4,2:1), có từ trước.
+- Kiểm tra: 99/99 test trình duyệt, 24/24 test đơn vị, lint, kiểu và build đạt.

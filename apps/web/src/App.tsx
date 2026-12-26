@@ -1,4 +1,5 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { useEffect } from "react";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import LandingPage from "./pages/LandingPage";
 import AuthPage from "./pages/AuthPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
@@ -9,10 +10,20 @@ import DocumentsPage from "./pages/DocumentsPage";
 import MembersPage from "./pages/MembersPage";
 import SettingsPage from "./pages/SettingsPage";
 import NotFoundPage from "./pages/NotFoundPage";
+import { pageTitle } from "./lib/pageTitle";
+import { useFocusAfterBusy } from "./lib/useKeepFocus";
+
+function PageTitle() {
+  const { pathname } = useLocation();
+  useEffect(() => { document.title = pageTitle(pathname); }, [pathname]);
+  return null;
+}
 
 export default function App() {
+  useFocusAfterBusy();
   return (
     <BrowserRouter>
+      <PageTitle />
       <Routes>
         {/* Landing Page */}
         <Route path="/" element={<LandingPage />} />

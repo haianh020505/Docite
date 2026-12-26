@@ -69,7 +69,7 @@ export default function CitationPreview({ citation, anchor, onOpen, onKeep, onLe
       onFocus={onKeep}
       onBlur={onLeave}
     >
-      {citation.deleted ? <p>Tài liệu đã bị xoá</p> : (
+      {citation.deleted ? <p>Tài liệu đã bị xóa</p> : (
         <>
           <p className="docite-citation-preview__title">{citation.docName} · Trang {citation.page}</p>
           {citation.section && <p className="docite-reader__section">{citation.section}</p>}

@@ -1,54 +1,24 @@
-import { forwardRef, useEffect, useRef, useState, type RefObject } from "react";
-import { Building2, ChevronDown, FolderOpen, LogOut, MessageSquare, Settings, Users } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ChevronDown, FolderOpen, LogOut, MessageSquare, Settings, Users } from "lucide-react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { DociteLogo } from "@/components/DociteLogo";
-import { AUTH_SESSION_CHANGED_EVENT, getSession, logout, restoreSession, type AuthState } from "@/lib/auth";
+import { AUTH_SESSION_CHANGED_EVENT, apiErrorMessage, getSession, logout, restoreSession, type AuthState } from "@/lib/auth";
 import { focusFirstItem, onMenuKeyDown } from "@/lib/menu";
 import type { Session } from "@/lib/types";
 
 const NAV_ITEMS = [
-  { href: "/app/chat", label: "Chat có trích dẫn", icon: MessageSquare },
-  { href: "/app/documents", label: "Kho tài liệu", icon: FolderOpen },
-  { href: "/app/members", label: "Thành viên & mã mời", icon: Users },
+  { href: "/app/chat", label: "Hỏi đáp tài liệu", short: "Hỏi đáp", icon: MessageSquare },
+  { href: "/app/documents", label: "Kho tài liệu", short: "Tài liệu", icon: FolderOpen },
+  { href: "/app/members", label: "Thành viên và mã mời", short: "Thành viên", icon: Users },
 ];
-
-const PAGE_TITLES: Record<string, string> = {
-  "/app/chat": "Chat có trích dẫn",
-  "/app/documents": "Kho tài liệu tổ chức",
-  "/app/members": "Thành viên & mã mời",
-  "/app/settings": "Cài đặt tài khoản",
-};
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [session, setSession] = useState<Session | null>(() => getSession());
   const [loading, setLoading] = useState(() => !getSession());
-  const [accountOpen, setAccountOpen] = useState(false);
-  const accountRef = useRef<HTMLDivElement>(null);
-  const accountTriggerRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!accountOpen) return;
-
-    function handlePointerDown(event: PointerEvent) {
-      if (!accountRef.current?.contains(event.target as Node)) setAccountOpen(false);
-    }
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setAccountOpen(false);
-        accountTriggerRef.current?.focus();
-      }
-    }
-
-    document.addEventListener("pointerdown", handlePointerDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", handlePointerDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [accountOpen]);
+  const [connectError, setConnectError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     function handleSessionChanged() {
@@ -74,22 +44,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       setSession(restored);
       setLoading(false);
       if (!restored) navigate("/auth", { replace: true, state: { from: location.pathname } satisfies AuthState });
+    }).catch((error) => {
+      if (active) setConnectError(apiErrorMessage(error)); // maybe signed in: do not ask for the password again
     });
     return () => {
       active = false;
     };
-  }, [location.pathname, navigate]);
+  }, [location.pathname, navigate, attempt]);
 
   useEffect(() => {
     if (session?.role === "member" && location.pathname === "/app/members") {
       navigate("/app/chat", { replace: true });
     }
   }, [location.pathname, navigate, session?.role]);
-
-  function closeAccount() {
-    accountTriggerRef.current?.focus();
-    setAccountOpen(false);
-  }
 
   async function signOut() {
     const state: AuthState = { signedOut: true };
@@ -98,6 +65,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
     setSession(null);
     navigate("/auth", { replace: true, state });
+  }
+
+  if (connectError) {
+    return (
+      <div className="docite-app__loading">
+        <div className="docite-empty" role="alert">
+          <strong>{connectError}</strong>
+          <button type="button" onClick={() => { setConnectError(null); setAttempt((count) => count + 1); }} className="docite-btn docite-btn--primary docite-btn--md">Thử lại</button>
+        </div>
+      </div>
+    );
   }
 
   if (loading) {
@@ -123,44 +101,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     return null;
   }
 
-  const currentTitle = PAGE_TITLES[location.pathname] ?? "Không gian làm việc";
+  const tenant = <p className="docite-app__tenant" title={session.tenantName}>{session.tenantName}</p>;
+  const account = <AccountMenu session={session} onSettings={() => navigate("/app/settings")} onLogout={() => void signOut()} />;
 
   return (
     <div className="docite-app">
       <aside className="docite-app__sidebar">
         <Brand theme="dark" />
-        <WorkspaceCard session={session} />
+        {tenant}
         <Navigation pathname={location.pathname} items={visibleNavItems} />
+        {account}
       </aside>
 
       <div className="docite-app__main">
+        {/* Phones only: from 768px the sidebar shows the logo and the account. */}
         <header className="docite-app__header">
-          <div className="docite-app__header-left">
-            <div className="docite-app__header-mobile-brand">
-              <Brand compact theme="light" />
-            </div>
-            <div className="docite-app__header-desktop-context">
-              <span className="docite-app__header-page-title">{currentTitle}</span>
-              <span className="docite-app__header-divider">/</span>
-              <span className="docite-app__header-tenant-badge">{session.tenantName}</span>
-            </div>
-          </div>
-          <AccountMenu
-            ref={accountRef}
-            triggerRef={accountTriggerRef}
-            session={session}
-            open={accountOpen}
-            onToggle={() => setAccountOpen((open) => !open)}
-            onClose={closeAccount}
-            onSettings={() => {
-              closeAccount();
-              navigate("/app/settings");
-            }}
-            onLogout={() => {
-              closeAccount();
-              void signOut();
-            }}
-          />
+          <Brand compact theme="light" />
+          {tenant}
+          {account}
         </header>
 
         <main className="docite-app__content">{children}</main>
@@ -177,7 +135,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 className={`docite-app__bottom-nav-link ${active ? "is-active" : ""}`}
               >
                 <Icon size={18} />
-                <span>{item.label}</span>
+                <span>{item.short}</span>
               </Link>
             );
           })}
@@ -187,15 +145,38 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-const AccountMenu = forwardRef<HTMLDivElement, {
-  triggerRef: RefObject<HTMLButtonElement | null>;
-  session: Session;
-  open: boolean;
-  onToggle: () => void;
-  onClose: () => void;
-  onSettings: () => void;
-  onLogout: () => void;
-}>(function AccountMenu({ triggerRef, session, open, onToggle, onClose, onSettings, onLogout }, ref) {
+function AccountMenu({ session, onSettings, onLogout }: { session: Session; onSettings: () => void; onLogout: () => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    function handlePointerDown(event: PointerEvent) {
+      if (!ref.current?.contains(event.target as Node)) setOpen(false);
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    }
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open]);
+
+  function close() {
+    triggerRef.current?.focus();
+    setOpen(false);
+  }
+
   const displayName = session.display_name?.trim() || session.email;
   const initials = displayName.slice(0, 1).toUpperCase();
   const roleLabel = session.role === "admin" ? "Quản trị viên" : "Thành viên";
@@ -208,8 +189,8 @@ const AccountMenu = forwardRef<HTMLDivElement, {
         className="docite-account-menu__trigger"
         aria-expanded={open}
         aria-haspopup="menu"
-        aria-label="Mở menu tài khoản"
-        onClick={onToggle}
+        aria-label={`Mở menu tài khoản ${displayName}, ${roleLabel}`}
+        onClick={() => setOpen((current) => !current)}
       >
         <span className="docite-account-menu__avatar" aria-hidden="true">{initials}</span>
         <span className="docite-account-menu__identity">
@@ -219,17 +200,13 @@ const AccountMenu = forwardRef<HTMLDivElement, {
         <ChevronDown size={16} aria-hidden="true" className={open ? "is-open" : ""} />
       </button>
       {open && (
-        <div ref={focusFirstItem} className="docite-account-menu__popover" role="menu" onKeyDown={(event) => onMenuKeyDown(event, onClose)}>
-          <div className="docite-account-menu__summary">
-            <strong>{displayName}</strong>
-            <span>{session.email}</span>
-          </div>
-          <div className="docite-account-menu__divider" />
-          <button type="button" role="menuitem" onClick={onSettings}>
+        <div ref={focusFirstItem} className="docite-account-menu__popover" role="menu" onKeyDown={(event) => onMenuKeyDown(event, close)}>
+          <p className="docite-account-menu__email">{session.email}</p>
+          <button type="button" role="menuitem" onClick={() => { close(); onSettings(); }}>
             <Settings size={16} aria-hidden="true" />
             <span>Cài đặt tài khoản</span>
           </button>
-          <button type="button" role="menuitem" onClick={onLogout}>
+          <button type="button" role="menuitem" onClick={() => { close(); onLogout(); }}>
             <LogOut size={16} aria-hidden="true" />
             <span>Đăng xuất</span>
           </button>
@@ -237,7 +214,7 @@ const AccountMenu = forwardRef<HTMLDivElement, {
       )}
     </div>
   );
-});
+}
 
 function Brand({
   compact = false,
@@ -255,20 +232,7 @@ function Brand({
         size={compact ? "sm" : "md"}
         theme={theme}
       />
-      {!compact && <span className="docite-app__workspace-label">Workspace</span>}
     </Link>
-  );
-}
-
-function WorkspaceCard({ session, compact = false }: { session: Session; compact?: boolean }) {
-  return (
-    <div className={`docite-app__workspace ${compact ? "docite-app__workspace--compact" : ""}`}>
-      <div className="docite-app__workspace-name"><Building2 size={13} aria-hidden="true" /><span className="truncate">{session.tenantName}</span></div>
-      <p className="docite-app__workspace-email">{session.email}</p>
-      <span className={`docite-app__role ${session.role === "admin" ? "docite-app__role--admin" : ""}`}>
-        {session.role === "admin" ? "Quản trị viên (Admin)" : "Thành viên (Member)"}
-      </span>
-    </div>
   );
 }
 

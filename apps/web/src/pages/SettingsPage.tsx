@@ -1,4 +1,4 @@
-import { Eye, EyeOff, KeyRound, Save, ShieldCheck, UserRound } from "lucide-react";
+import { Eye, EyeOff, KeyRound, Save } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import OtpInput from "@/components/OtpInput";
@@ -164,21 +164,18 @@ export default function SettingsPage() {
     <div className="docite-page docite-settings">
       <header className="docite-page__header">
         <div className="docite-page__header-copy">
-          <p className="docite-page__eyebrow">Tài khoản</p>
           <h1 className="docite-page__title">Cài đặt tài khoản</h1>
-          <p className="docite-page__description">Quản lý thông tin cá nhân và bảo mật đăng nhập của bạn.</p>
         </div>
       </header>
 
       <section className="docite-panel docite-panel--padded docite-settings__card" aria-labelledby="profile-title">
         <div className="docite-settings__card-heading">
-          <span className="docite-settings__icon"><UserRound size={18} /></span>
           <div><h2 id="profile-title">Hồ sơ cá nhân</h2><p>Cập nhật cách tên của bạn hiển thị trong Docite.</p></div>
         </div>
         <form onSubmit={saveProfile} className="docite-settings__form">
           <label className="docite-settings__field"><span>Tên hiển thị</span><input className="docite-field w-full px-3" maxLength={100} value={displayName} onChange={(event) => { setDisplayName(event.target.value); setProfileSuccess(false); }} /></label>
           <label className="docite-settings__field"><span>Email</span><input className="docite-field w-full px-3" value={session.email} readOnly aria-readonly="true" /></label>
-          <label className="docite-settings__field"><span>Vai trò</span><input className="docite-field w-full px-3" value={session.role === "admin" ? "Quản trị viên (Admin)" : "Thành viên (Member)"} readOnly aria-readonly="true" /></label>
+          <label className="docite-settings__field"><span>Vai trò</span><input className="docite-field w-full px-3" value={session.role === "admin" ? "Quản trị viên" : "Thành viên"} readOnly aria-readonly="true" /></label>
           {profileError && <p className="docite-settings__message docite-settings__message--error" role="alert">{profileError}</p>}
           {profileSuccess && <p className="docite-settings__message docite-settings__message--success" role="status">Đã lưu thay đổi hồ sơ.</p>}
           <button type="submit" disabled={profileSaving} className="docite-btn docite-btn--primary docite-btn--md"><Save size={16} />{profileSaving ? "Đang lưu…" : "Lưu thay đổi"}</button>
@@ -186,7 +183,7 @@ export default function SettingsPage() {
       </section>
 
       <section className="docite-panel docite-panel--padded docite-settings__card" aria-labelledby="security-title">
-        <div className="docite-settings__card-heading"><span className="docite-settings__icon"><ShieldCheck size={18} /></span><div><h2 id="security-title">Bảo mật</h2><p>Đổi mật khẩu để bảo vệ tài khoản của bạn.</p></div></div>
+        <div className="docite-settings__card-heading"><div><h2 id="security-title">Bảo mật</h2><p>Đổi mật khẩu để bảo vệ tài khoản của bạn.</p></div></div>
         <form onSubmit={savePassword} className="docite-settings__form">
           {passwordInput("current", "Mật khẩu hiện tại", "current-password")}
           {passwordInput("next", "Mật khẩu mới", "new-password")}
