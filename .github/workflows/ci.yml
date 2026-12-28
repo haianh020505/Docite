@@ -129,3 +129,30 @@ jobs:
 
       - name: Pytest
         run: pytest tests/ -v
+
+  # ────────────────────────────────────────────────────────────
+  # Job 4: Evaluation code — ruff, unit tests (no corpus, no models, no Groq)
+  # ────────────────────────────────────────────────────────────
+  evals:
+    name: Evals (ruff · pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: evals
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install ai package + dev deps
+        run: pip install -e "../ai[dev]"
+
+      - name: Ruff lint
+        run: ruff check .
+
+      - name: Pytest
+        run: python -m pytest tests -q
