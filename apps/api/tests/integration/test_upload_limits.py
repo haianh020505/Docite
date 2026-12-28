@@ -5,6 +5,7 @@ import uuid
 
 import pytest
 from sqlalchemy import select, update
+from starlette.datastructures import UploadFile
 
 from app.models.organization import Tenant
 
@@ -71,3 +72,14 @@ async def test_simultaneous_uploads_cannot_pass_the_document_limit(context):  # 
     assert sorted(r.status_code for r in responses) == [201, 413, 413, 413, 413]
     used = await quota(client, headers)
     assert (used["document_count"], used["storage_used_bytes"]) == (2, 200)
+
+
+async def test_oversized_file_is_refused_without_reading_it(context, monkeypatch):  # noqa: F811
+    client, _, headers, *_ = context
+
+    async def read(*_):
+        raise AssertionError("the whole file was read into memory")
+
+    monkeypatch.setattr(UploadFile, "read", read)
+
+    assert (await post(client, headers, MAX_FILE_BYTES + 1)).status_code == 413
