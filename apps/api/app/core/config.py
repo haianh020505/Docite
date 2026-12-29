@@ -47,7 +47,9 @@ class Settings(BaseSettings):
                 Fernet(self.invite_encryption_key.encode())
             except (ValueError, TypeError) as exc:
                 raise ValueError("INVITE_ENCRYPTION_KEY must be a Fernet key") from exc
-        if self.app_env.lower() in {"production", "prod"} and self.secret_key == "CHANGE_ME":
+        # .env.example is public, so its value would let anyone sign tokens for any tenant.
+        weak_secret = self.secret_key.startswith("CHANGE_ME") or len(self.secret_key) < 32
+        if self.app_env.lower() in {"production", "prod"} and weak_secret:
             raise ValueError("SECRET_KEY must be changed outside development")
         if "*" in self.allowed_origins:
             raise ValueError("ALLOWED_ORIGINS must not contain '*' when credentials are enabled")

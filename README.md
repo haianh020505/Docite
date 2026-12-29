@@ -23,7 +23,8 @@ python -m venv .venv
 .venv\Scripts\Activate.ps1
 pip install -e . -e ../../ai
 Copy-Item .env.example .env
-# set GROQ_API_KEY, SECRET_KEY and INVITE_ENCRYPTION_KEY in .env; this prints an invite key:
+# set GROQ_API_KEY, SECRET_KEY and INVITE_ENCRYPTION_KEY in .env; these print a secret and an invite key:
+python -c "import secrets; print(secrets.token_urlsafe(32))"
 python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 alembic upgrade head
 uvicorn app.main:app --reload

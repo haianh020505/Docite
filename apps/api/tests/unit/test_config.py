@@ -10,10 +10,21 @@ from pydantic import ValidationError
 
 from app.core.config import Settings
 
+EXAMPLE_SECRET = next(
+    line.removeprefix("SECRET_KEY=")
+    for line in (Path(__file__).parents[2] / ".env.example").read_text("utf-8").splitlines()
+    if line.startswith("SECRET_KEY=")
+)
 
-def test_production_rejects_default_secret() -> None:
+
+@pytest.mark.parametrize("secret", ["CHANGE_ME", EXAMPLE_SECRET, "", "x" * 31])
+def test_production_rejects_a_weak_secret(secret) -> None:
     with pytest.raises(ValidationError, match="SECRET_KEY must be changed"):
-        Settings(app_env="production", secret_key="CHANGE_ME")
+        Settings(app_env="production", secret_key=secret)
+
+
+def test_production_accepts_a_generated_secret() -> None:
+    assert Settings(app_env="production", secret_key="x" * 32).secret_key == "x" * 32
 
 
 def test_local_development_allows_vite_loopback_origins() -> None:
