@@ -3,7 +3,7 @@
 Usage (from evals/):  python tools/build_corpus.py [--print-hashes]
 
 Downloads are cached in .work/downloads/; a `path` source is a local file relative to
-the repository root and is read in place. Every file is checked against the sha256
+the repository root and is read in place, or skipped when absent. Every file is checked against the sha256
 recorded in the manifest; --print-hashes only prints digests (nothing is written to
 datasets/pdfs/), for adding a new source to the manifest.
 """
@@ -65,6 +65,12 @@ def main() -> None:
         return
     for tenant in manifest["tenants"]:
         for document in tenant["documents"]:
+            if "path" in document and not local_file(document).exists():
+                print(
+                    f"{tenant['tenant_id']} {document['document_id']}: skipped, "
+                    f"{document['path']} is not in the repository"
+                )
+                continue
             target = pdf_path(document["document_id"])
             target.parent.mkdir(parents=True, exist_ok=True)
             if "parts" in document:
