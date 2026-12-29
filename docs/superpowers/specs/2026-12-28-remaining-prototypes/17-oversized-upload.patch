@@ -1,0 +1,44 @@
+diff --git a/apps/api/app/api/v1/documents.py b/apps/api/app/api/v1/documents.py
+index 07e3e4b..480f078 100644
+--- a/apps/api/app/api/v1/documents.py
++++ b/apps/api/app/api/v1/documents.py
+@@ -102,10 +102,10 @@ async def upload_document(
+     _check_doc_type(doc_type)
+     if not file.filename or not file.filename.lower().endswith(".pdf"):
+         raise HTTPException(status_code=422, detail="Chỉ hỗ trợ tệp PDF.")
+-    content = await file.read()
+-    size = len(content)
++    size = file.size or 0
+     if size == 0 or size > MAX_FILE_BYTES:
+         raise HTTPException(status_code=413, detail="Tệp vượt quá giới hạn 20 MB.")
++    content = await file.read()
+     if not content.startswith(b"%PDF-"):
+         # The extension is client-controlled; the PDF signature is the real type check.
+         raise HTTPException(status_code=422, detail="Chỉ hỗ trợ tệp PDF.")
+diff --git a/apps/api/tests/integration/test_upload_limits.py b/apps/api/tests/integration/test_upload_limits.py
+index 258be6a..a3b7318 100644
+--- a/apps/api/tests/integration/test_upload_limits.py
++++ b/apps/api/tests/integration/test_upload_limits.py
+@@ -5,6 +5,7 @@ import uuid
+ 
+ import pytest
+ from sqlalchemy import select, update
++from starlette.datastructures import UploadFile
+ 
+ from app.models.organization import Tenant
+ 
+@@ -71,3 +72,14 @@ async def test_simultaneous_uploads_cannot_pass_the_document_limit(context):  #
+     assert sorted(r.status_code for r in responses) == [201, 413, 413, 413, 413]
+     used = await quota(client, headers)
+     assert (used["document_count"], used["storage_used_bytes"]) == (2, 200)
++
++
++async def test_oversized_file_is_refused_without_reading_it(context, monkeypatch):  # noqa: F811
++    client, _, headers, *_ = context
++
++    async def read(*_):
++        raise AssertionError("the whole file was read into memory")
++
++    monkeypatch.setattr(UploadFile, "read", read)
++
++    assert (await post(client, headers, MAX_FILE_BYTES + 1)).status_code == 413

@@ -1,0 +1,59 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 2d49786..aa80005 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -97,6 +97,22 @@ jobs:
+       - name: Check models match migrations
+         run: alembic check
+ 
++      - name: Migrations roll back
++        # Its own database: the downgrade drops every table.
++        env:
++          PGPASSWORD: docite
++          DATABASE_URL: postgresql+asyncpg://docite:docite@localhost:5432/docite_rollback
++        run: |
++          db() { psql -h localhost -U docite -v ON_ERROR_STOP=1 "$@"; }
++          db -d docite -c "CREATE DATABASE docite_rollback"
++          alembic upgrade head
++          db -d docite_rollback -f tests/sql/rollback_seed.sql
++          alembic downgrade 20261102_0007
++          db -d docite_rollback -f tests/sql/rollback_check.sql
++          alembic downgrade base
++          alembic upgrade head
++          alembic check
++
+       - name: Pytest
+         # Creating invites needs a key; a throwaway one keeps secrets out of the repository.
+         run: |
+diff --git a/apps/api/tests/sql/rollback_check.sql b/apps/api/tests/sql/rollback_check.sql
+new file mode 100644
+index 0000000..276dd1e
+--- /dev/null
++++ b/apps/api/tests/sql/rollback_check.sql
+@@ -0,0 +1,6 @@
++-- After `alembic downgrade 20261102_0007`: the seeded rows are kept in a form the old code accepts.
++DO $$
++BEGIN
++  ASSERT (SELECT status FROM invites WHERE code_hash = 'claimed') = 'used', 'claimed code is active again';
++  ASSERT (SELECT count(*) FROM documents) = 1, 'document was lost';
++END $$;
+diff --git a/apps/api/tests/sql/rollback_seed.sql b/apps/api/tests/sql/rollback_seed.sql
+new file mode 100644
+index 0000000..ac85b2e
+--- /dev/null
++++ b/apps/api/tests/sql/rollback_seed.sql
+@@ -0,0 +1,14 @@
++-- Rows that the downgrades have to convert, not only drop. Used by the CI rollback step.
++INSERT INTO tenants (id, name) VALUES ('00000000-0000-0000-0000-000000000001', 'Rollback');
++INSERT INTO users (id, tenant_id, email, hashed_password, role)
++VALUES ('00000000-0000-0000-0000-000000000002', '00000000-0000-0000-0000-000000000001',
++        'rollback@example.test', 'x', 'admin');
++-- 0008: a claimed reusable code must not come back to life as a single-use code.
++INSERT INTO invites (tenant_id, created_by, code_hash, role, status, expires_at, is_reusable, use_count)
++VALUES ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002',
++        'claimed', 'member', 'active', now() + interval '7 days', true, 3);
++-- 0011: the older schema does not know the report type.
++INSERT INTO documents (tenant_id, uploaded_by, filename, storage_path, size_bytes, content_hash,
++                       status, doc_type, chunk_method)
++VALUES ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000002',
++        'a.pdf', 'a.pdf', 1, 'a', 'ready', 'report', 'report');

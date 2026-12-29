@@ -1,0 +1,204 @@
+diff --git a/ai/src/docite_ai/config.py b/ai/src/docite_ai/config.py
+index 3c6af6e..416390a 100644
+--- a/ai/src/docite_ai/config.py
++++ b/ai/src/docite_ai/config.py
+@@ -22,6 +22,7 @@ class AIConfig(BaseModel):
+     top_k_sparse: int = 30
+     top_k_fused: int = 8  # kept after fusing both searches, then reranked
+     top_k_rerank: int = 5  # passages sent to the model
++    top_k_expand: int = 2  # best passages sent together with their neighbours
+     # Lowest reranker score of the best passage; calibrated for reranker_model in
+     # docs/reports/phase-3b-reranker-refusal.md.
+     no_source_threshold: float = -2.4
+diff --git a/ai/src/docite_ai/pipeline.py b/ai/src/docite_ai/pipeline.py
+index b05f2e8..e07fc78 100644
+--- a/ai/src/docite_ai/pipeline.py
++++ b/ai/src/docite_ai/pipeline.py
+@@ -130,6 +130,26 @@ async def retrieve(question: str, tenant_id: str, document_ids: list[str]) -> li
+     return [] if refused else ranked
+ 
+ 
++async def _with_neighbours(hits: list[PageChunk], tenant_id: str) -> list[PageChunk]:
++    """Put the chunks before and after the best hits beside them, when they share its section.
++
++    A long article is cut into several chunks, and one of them alone can hide the main clause.
++    """
++    sent = {(hit.document_id, hit.chunk_index) for hit in hits}
++    passages: list[PageChunk] = []
++    for rank, hit in enumerate(hits):
++        group = [hit]
++        if rank < AI_CONFIG.top_k_expand:
++            around = [hit.chunk_index - 1, hit.chunk_index + 1]
++            for near in await _vector_store.get_chunks(hit.document_id, tenant_id, around):
++                key = (near.document_id, near.chunk_index)
++                if near.section_path == hit.section_path and key not in sent:
++                    sent.add(key)
++                    group.append(near)
++        passages += sorted(group, key=lambda chunk: chunk.chunk_index)
++    return passages
++
++
+ # The prompt below makes the model say "không tìm thấy thông tin". Only a reply that is that one
+ # sentence, without a "but", counts, so a partial answer keeps its sources. A dot inside a word
+ # (TP.HCM) is allowed.
+@@ -149,7 +169,8 @@ async def answer_question(question: str, tenant_id: str, document_ids: list[str]
+     if not retrieved:
+         return _refusal()
+ 
+-    passages = [item.chunk for item in retrieved[: AI_CONFIG.top_k_rerank]]
++    hits = [item.chunk for item in retrieved[: AI_CONFIG.top_k_rerank]]
++    passages = await _with_neighbours(hits, tenant_id)
+     context = "\n\n".join(
+         f"[[{number}]] [{', '.join(filter(None, [chunk.filename, chunk.section_path]))}, "
+         f"trang {chunk.page_number}]\n{chunk.text}"
+@@ -177,8 +198,8 @@ async def answer_question(question: str, tenant_id: str, document_ids: list[str]
+     text, used = number_citations(response.choices[0].message.content or "", len(passages))
+     if _NOT_FOUND.fullmatch(MARKER.sub("", text).strip()):
+         return _refusal()
+-    # Without a valid number the source is unknown, so every passage sent is returned.
+-    cited = [passages[index] for index in used] or passages
++    # Without a valid number the source is unknown, so every passage found is returned.
++    cited = [passages[index] for index in used] or hits
+     citations = [
+         Citation(
+             chunk.document_id,
+diff --git a/ai/src/docite_ai/vectorstore/base.py b/ai/src/docite_ai/vectorstore/base.py
+index badbd95..cebc8ce 100644
+--- a/ai/src/docite_ai/vectorstore/base.py
++++ b/ai/src/docite_ai/vectorstore/base.py
+@@ -35,6 +35,12 @@ class VectorStore(ABC):
+     ) -> list[RetrievedChunk]:
+         """Like search, but ranked by exact words (BM25) instead of vectors."""
+ 
++    @abstractmethod
++    async def get_chunks(
++        self, document_id: str, tenant_id: str, chunk_indexes: list[int]
++    ) -> list[PageChunk]:
++        """Return the chunks of tenant_id's document that exist at these positions."""
++
+     @abstractmethod
+     async def list_document_ids(self, tenant_id: str) -> set[str]:
+         """Return the document IDs that have vectors inside tenant_id."""
+diff --git a/ai/src/docite_ai/vectorstore/chromadb.py b/ai/src/docite_ai/vectorstore/chromadb.py
+index fe2ba67..70e9e74 100644
+--- a/ai/src/docite_ai/vectorstore/chromadb.py
++++ b/ai/src/docite_ai/vectorstore/chromadb.py
+@@ -160,6 +160,21 @@ class ChromaVectorStore:
+         self._writes[tenant_id] += 1
+         self._indexes.pop(tenant_id, None)
+ 
++    async def get_chunks(
++        self, document_id: str, tenant_id: str, chunk_indexes: list[int]
++    ) -> list[PageChunk]:
++        if not tenant_id:
++            raise ValueError("tenant_id is required")
++        result: dict[str, Any] = self.collection.get(
++            ids=[f"{tenant_id}:{document_id}:{index}" for index in chunk_indexes],
++            where={"tenant_id": tenant_id},
++            include=["documents", "metadatas"],
++        )
++        return [
++            _page_chunk(text, metadata)
++            for text, metadata in zip(result["documents"], result["metadatas"], strict=True)
++        ]
++
+     async def list_document_ids(self, tenant_id: str) -> set[str]:
+         if not tenant_id:
+             raise ValueError("tenant_id is required")
+diff --git a/ai/tests/test_pipeline_document_scope.py b/ai/tests/test_pipeline_document_scope.py
+index 18570c6..6817faa 100644
+--- a/ai/tests/test_pipeline_document_scope.py
++++ b/ai/tests/test_pipeline_document_scope.py
+@@ -35,6 +35,16 @@ class RecordingStore:
+         self.sparse_calls: list[tuple[Any, ...]] = []
+         self.results = results or []
+         self.sparse_results = sparse_results or []
++        self.chunks: list[PageChunk] = []  # what get_chunks can find
++
++    async def get_chunks(
++        self, document_id: str, tenant_id: str, chunk_indexes: list[int]
++    ) -> list[PageChunk]:
++        return [
++            chunk
++            for chunk in self.chunks
++            if chunk.document_id == document_id and chunk.chunk_index in chunk_indexes
++        ]
+ 
+     async def search(
+         self, query_embedding: list[float], tenant_id: str, top_k: int, document_ids: list[str]
+@@ -301,7 +311,9 @@ HITS = [
+ def ask(monkeypatch):
+     """Answer one question from the given hits with a fixed LLM reply; also return its messages."""
+ 
+-    async def run(reply: str, hits: list[RetrievedChunk] = HITS) -> tuple[Answer, list[dict]]:
++    async def run(
++        reply: str, hits: list[RetrievedChunk] = HITS, stored: list[PageChunk] | None = None
++    ) -> tuple[Answer, list[dict]]:
+         import groq
+ 
+         sent: list[dict[str, str]] = []
+@@ -318,7 +330,9 @@ def ask(monkeypatch):
+ 
+         monkeypatch.setattr(groq, "AsyncGroq", FakeGroq)
+         monkeypatch.setattr(pipeline, "_embedder", RecordingEmbedder())
+-        monkeypatch.setattr(pipeline, "_vector_store", RecordingStore(hits))
++        store = RecordingStore(hits)
++        store.chunks = stored or []
++        monkeypatch.setattr(pipeline, "_vector_store", store)
+         return await pipeline.answer_question("Câu hỏi?", "tenant-a", ["d1", "d2"]), sent
+ 
+     return run
+@@ -411,3 +425,53 @@ async def test_partial_answer_keeps_its_sources(ask, reply) -> None:
+ 
+     assert answer.has_source is True
+     assert answer.citations
++
++
++def article(index: int, section: str = "Điều 5", document_id: str = "d1") -> PageChunk:
++    return PageChunk(f"phần {index}", document_id, "a.pdf", 1, index, section_path=section)
++
++
++@pytest.mark.asyncio
++@pytest.mark.parametrize(
++    "ranked, stored, sent",
++    [
++        # The two best hits bring both neighbours, in reading order; the third brings none.
++        (
++            [article(5), article(20), article(40)],
++            [article(i) for i in range(60)],
++            [4, 5, 6, 19, 20, 21, 40],
++        ),
++        ([article(5)], [article(4, "Điều 4"), article(5), article(6)], [5, 6]),  # other section
++        ([article(0)], [article(0), article(1)], [0, 1]),  # first chunk of the document
++        ([article(5), article(6)], [article(i) for i in range(9)], [4, 5, 6, 7]),  # sent once
++    ],
++)
++async def test_best_hits_are_sent_with_their_neighbours(monkeypatch, ranked, stored, sent) -> None:
++    store = RecordingStore()
++    store.chunks = stored
++    monkeypatch.setattr(pipeline, "_vector_store", store)
++
++    passages = await pipeline._with_neighbours(ranked, "tenant-a")
++
++    assert [passage.chunk_index for passage in passages] == sent
++
++
++@pytest.mark.asyncio
++@pytest.mark.parametrize("reply, cited", [("Có [[2]].", [6]), ("Có.", [5])])
++async def test_neighbour_is_a_source_only_when_cited(ask, reply, cited) -> None:
++    answer, sent = await ask(reply, [RetrievedChunk(article(5), 0.9)], [article(5), article(6)])
++
++    assert "[[2]] [a.pdf, Điều 5, trang 1]\nphần 6" in sent[-1]["content"]
++    assert [citation.chunk_index for citation in answer.citations] == cited
++
++
++@pytest.mark.asyncio
++async def test_get_chunks_stays_in_the_tenant(ingest) -> None:
++    await ingest("tenant-a", "a1", "một", "hai", "ba")
++    await ingest("tenant-b", "b1", "bốn", "năm")
++    store = pipeline._vector_store
++
++    assert [c.text for c in await store.get_chunks("a1", "tenant-a", [-1, 1, 9])] == ["hai"]
++    assert await store.get_chunks("b1", "tenant-a", [0, 1]) == []
++    with pytest.raises(ValueError):
++        await store.get_chunks("a1", "", [0])

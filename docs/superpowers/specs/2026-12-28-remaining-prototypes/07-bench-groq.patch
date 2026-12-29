@@ -1,0 +1,91 @@
+diff --git a/evals/tools/bench_groq.py b/evals/tools/bench_groq.py
+new file mode 100644
+index 0000000..106a328
+--- /dev/null
++++ b/evals/tools/bench_groq.py
+@@ -0,0 +1,85 @@
++"""Time Groq on real questions: writing time and tokens per answer. One Groq call per question.
++
++Usage (from evals/; reads only GROQ_* from apps/api/.env and never prints them):
++  python tools/bench_groq.py --label <label with an index in .work/chroma> [--count 20] [--pause 30]
++"""
++
++import argparse
++import asyncio
++import os
++import sys
++import time
++from pathlib import Path
++
++from dotenv import dotenv_values
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
++
++from dataset import ROOT, load_manifest, load_questions
++
++
++def row(name: str, samples: list[float], digits: int) -> str:
++    ordered = sorted(samples)
++    cells = (ordered[0], ordered[len(ordered) // 2], ordered[int(len(ordered) * 0.95)], ordered[-1])
++    return f"| {name} | " + " | ".join(f"{cell:.{digits}f}" for cell in cells) + " |"
++
++
++async def main() -> None:
++    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
++    parser.add_argument("--label", required=True)
++    parser.add_argument("--count", type=int, default=20)
++    parser.add_argument("--pause", type=float, default=30, help="seconds between questions")
++    args = parser.parse_args()
++    values = dotenv_values(ROOT.parent / "apps" / "api" / ".env")
++    for name in ("GROQ_API_KEY", "GROQ_MODEL"):
++        if values.get(name):
++            os.environ.setdefault(name, values[name])
++    os.environ["CHROMA_DIR"] = str(ROOT / ".work" / "chroma" / args.label)
++
++    from docite_ai import pipeline
++    from groq import APIError
++    from groq.resources.chat.completions import AsyncCompletions
++
++    calls = []
++    create = AsyncCompletions.create
++
++    async def timed(self, **kwargs):
++        started = time.perf_counter()
++        self._client.max_retries = 0  # a hidden retry would count as writing time
++        response = await create(self, **kwargs)
++        calls.append((time.perf_counter() - started, response.usage))
++        return response
++
++    AsyncCompletions.create = timed
++    documents = {
++        t["tenant_id"]: [d["document_id"] for d in t["documents"]]
++        for t in load_manifest(ROOT / "datasets" / "manifest.json")["tenants"]
++    }
++    answerable = [
++        q for q in load_questions(ROOT / "datasets" / "questions.jsonl") if q.kind == "answerable"
++    ]
++    selected = answerable[:: len(answerable) // args.count][: args.count]
++    totals, failed = [], 0
++    for number, question in enumerate(selected):
++        if number:
++            await asyncio.sleep(args.pause)
++        started = time.perf_counter()
++        try:
++            await pipeline.answer_question(
++                question.text, question.tenant_id, documents[question.tenant_id]
++            )
++        except APIError as error:
++            failed += 1
++            print(f"{question.id}: {type(error).__name__}")
++            continue
++        totals.append(time.perf_counter() - started)
++    print(f"answers {len(totals)}, Groq calls {len(calls)}, failed {failed}\n")
++    print("| | min | p50 | p95 | max |\n|---|---|---|---|---|")
++    print(row("Question to answer (s)", totals, 1))
++    print(row("Groq only (s)", [seconds for seconds, _ in calls], 1))
++    print(row("Tokens sent", [usage.prompt_tokens for _, usage in calls], 0))
++    print(row("Tokens written", [usage.completion_tokens for _, usage in calls], 0))
++
++
++if __name__ == "__main__":
++    asyncio.run(main())

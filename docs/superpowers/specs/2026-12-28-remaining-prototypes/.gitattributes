@@ -1,0 +1,2 @@
+# Line endings are part of a patch.
+*.patch -text
