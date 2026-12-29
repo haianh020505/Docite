@@ -81,3 +81,20 @@ def test_path_source_with_wrong_sha256_fails(tmp_path, monkeypatch):
     with pytest.raises(ValueError, match="deck.pdf"):
         build_corpus.main()
     assert not out.exists()
+
+
+def test_missing_local_source_is_skipped_and_the_rest_is_built(
+    tmp_path, monkeypatch, capsys
+):
+    digest = hashlib.sha256(b"%PDF-1.4 deck").hexdigest()
+    out = _path_source_corpus(tmp_path, monkeypatch, digest)
+    documents = build_corpus.load_manifest(None)["tenants"][0]["documents"]
+    documents.insert(
+        0, {"document_id": "t4-d0", "path": "data/raw/absent.pdf", "sha256": "0" * 64}
+    )
+
+    build_corpus.main()
+
+    assert out.read_bytes() == b"%PDF-1.4 deck"
+    printed = capsys.readouterr().out
+    assert "t4-d0: skipped, data/raw/absent.pdf is not in the repository" in printed
