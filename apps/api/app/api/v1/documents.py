@@ -102,10 +102,10 @@ async def upload_document(
     _check_doc_type(doc_type)
     if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=422, detail="Chỉ hỗ trợ tệp PDF.")
-    content = await file.read()
-    size = len(content)
+    size = file.size or 0
     if size == 0 or size > MAX_FILE_BYTES:
         raise HTTPException(status_code=413, detail="Tệp vượt quá giới hạn 20 MB.")
+    content = await file.read()
     if not content.startswith(b"%PDF-"):
         # The extension is client-controlled; the PDF signature is the real type check.
         raise HTTPException(status_code=422, detail="Chỉ hỗ trợ tệp PDF.")
