@@ -45,7 +45,7 @@ cd ai; pytest -v
 cd apps/web; npm run lint; npx tsc --noEmit -p tsconfig.app.json
 
 # Evaluations
-cd evals; python run_eval.py --label smoke --limit 5   # xem evals/README.md
+cd evals; python run_eval.py --label smoke --tenant eval-t1 --limit 5   # xem evals/README.md
 ```
 
 ## Database Migrations
