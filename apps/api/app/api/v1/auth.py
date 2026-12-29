@@ -7,7 +7,7 @@ from contextlib import suppress
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Cookie, HTTPException, Response, status
-from sqlalchemy import case, select, update
+from sqlalchemy import case, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -101,7 +101,7 @@ async def register(
 ) -> dict[str, object]:
     _require_fields(data, "tenant_name", "email", "password")
     email = str(data["email"]).strip().lower()
-    if await session.scalar(select(User).where(User.email.ilike(email))):
+    if await session.scalar(select(User).where(func.lower(User.email) == email)):
         raise HTTPException(status_code=409, detail="Email đã được sử dụng.")
     tenant = Tenant(name=str(data["tenant_name"]).strip())
     session.add(tenant)
@@ -135,7 +135,7 @@ async def register_with_invite(
 ) -> dict[str, object]:
     _require_fields(data, "invite_code", "email", "password")
     email = str(data["email"]).strip().lower()
-    if await session.scalar(select(User).where(User.email.ilike(email))):
+    if await session.scalar(select(User).where(func.lower(User.email) == email)):
         raise HTTPException(status_code=409, detail="Email đã được sử dụng.")
 
     invite = await session.scalar(
@@ -168,7 +168,7 @@ async def register_with_invite(
     except IntegrityError:
         # Concurrent signups with the same email must also roll back the invite claim/count.
         await session.rollback()
-        if await session.scalar(select(User).where(User.email.ilike(email))):
+        if await session.scalar(select(User).where(func.lower(User.email) == email)):
             raise HTTPException(status_code=409, detail="Email đã được sử dụng.") from None
         raise
     tenant = await session.get(Tenant, invite.tenant_id)
@@ -192,7 +192,7 @@ async def forgot_password(data: dict[str, object], session: DbSession) -> dict[s
     _require_fields(data, "email")
     email = str(data["email"]).strip().lower()
     user = await session.scalar(
-        select(User).where(User.email.ilike(email), User.is_active.is_(True))
+        select(User).where(func.lower(User.email) == email, User.is_active.is_(True))
     )
     if user is not None:
         now = datetime.now(UTC)
@@ -237,7 +237,7 @@ async def verify_forgot_password(data: dict[str, object], session: DbSession) ->
         select(PasswordResetToken)
         .join(User, User.id == PasswordResetToken.user_id)
         .where(
-            User.email.ilike(email),
+            func.lower(User.email) == email,
             User.is_active.is_(True),
             PasswordResetToken.used_at.is_(None),
         )
@@ -436,7 +436,7 @@ async def login(
 ) -> dict[str, object]:
     _require_fields(data, "email", "password")
     user = await session.scalar(
-        select(User).where(User.email.ilike(str(data["email"]).strip().lower()))
+        select(User).where(func.lower(User.email) == str(data["email"]).strip().lower())
     )
     if (
         user is None
