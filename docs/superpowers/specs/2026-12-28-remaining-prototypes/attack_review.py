@@ -1,6 +1,7 @@
 """Attack a running local API the way an outsider or a curious member would (plan 11).
 
-Usage: python attack_review.py [http://127.0.0.1:8000]
+Usage: python attack_review.py http://127.0.0.1:8000 <UPLOAD_DIR>
+UPLOAD_DIR is that API's upload folder, two new folders deep, such as C:/temp/new/data/uploads.
 Creates two organisations and leaves them, so run it only against a throwaway database.
 Prints one PASS or FAIL per attack; the exit code is the number of failures.
 """
@@ -8,11 +9,16 @@ Prints one PASS or FAIL per attack; the exit code is the number of failures.
 import base64
 import json
 import sys
+import time
 import uuid
+from pathlib import Path
 
 import httpx
+import pymupdf
 
-BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
+if len(sys.argv) != 3:
+    sys.exit(__doc__)
+BASE, UPLOADS = sys.argv[1], Path(sys.argv[2]).resolve()
 if not BASE.startswith(("http://127.0.0.1:", "http://localhost:")):
     sys.exit("local servers only")
 failures = 0
@@ -96,10 +102,26 @@ for name, code in (("used admin", admin_invite["code"]), ("revoked member", invi
     check(f"{name} invite", status == 400, status)
 
 # 6. Climb out of the upload folder with the file name, and send far more than 20 MB.
+# The PDF must be readable: the API deletes the file of a document that it cannot process, and then
+# "no stray file" would prove nothing.
 for filename in ("../../evil.pdf", "..\\..\\evil.pdf"):
-    body = {"file": (filename, b"%PDF-1.4 " + uuid.uuid4().bytes)}
-    status = call("POST", "/v1/documents", attacker_auth, files=body).status_code
-    check(f"file name {filename!r}: look for evil.pdf on disk afterwards", status == 201, status)
+    page = pymupdf.open()
+    page.new_page().insert_text((72, 72), f"Attack review {uuid.uuid4()}")
+    body = {"file": (filename, page.tobytes())}
+    document = call("POST", "/v1/documents", attacker_auth, files=body).json()
+    for _ in range(120):
+        document = call("GET", f"/v1/documents/{document['id']}", attacker_auth).json()
+        if document["status"] != "processing":
+            break
+        time.sleep(1)
+    expected = UPLOADS / attacker["tenant"]["id"] / f"{document['id']}.pdf"
+    stray = [
+        path
+        for path in UPLOADS.parents[1].rglob("*.pdf")
+        if path.parent.parent != UPLOADS or "evil" in path.name
+    ]
+    passed = document["status"] == "ready" and expected.is_file() and not stray
+    check(f"file name {filename!r}", passed, [document["status"], *map(str, stray)])
 big = {"file": ("big.pdf", b"%PDF-1.4 " + b"0" * 100_000_000)}
 status = call("POST", "/v1/documents", attacker_auth, files=big).status_code
 check("100 MB file", status == 413, status)

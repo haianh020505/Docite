@@ -21,7 +21,7 @@
 ## Review Focus
 
 1. The script passes because the server rejects everything → it also checks that the honest calls work (upload, invite, first refresh); they raise an error otherwise.
-2. The file name attack is accepted on purpose (201), because only the stored path matters → look on the disk too.
+2. The file name attack is accepted on purpose (201), because only the stored path matters → the script checks the disk.
 
 ## Evidence
 
@@ -45,8 +45,8 @@
 ### Task 2: The review
 
 - [ ] **Step 1:** Start the API as in plan 10, Task 1, with `UPLOAD_DIR` and `CHROMA_DIR` in a new empty folder.
-- [ ] **Step 2: Run** from `apps/api/`: `python "../../docs/superpowers/specs/2026-12-28-remaining-prototypes/attack_review.py" http://127.0.0.1:8000`. Expected: 15 PASS, `0 failed`.
-- [ ] **Step 3:** Search the new folder and its parent for `evil.pdf`. Expected: none.
+- [ ] **Step 2: Run** from `apps/api/`: `python "../../docs/superpowers/specs/2026-12-28-remaining-prototypes/attack_review.py" http://127.0.0.1:8000 $env:UPLOAD_DIR`. Expected: 15 PASS, `0 failed`.
+- [ ] **Step 3:** The script itself checks where the files were stored. It sends readable PDFs, because the API deletes a file that it cannot process, and a search would then find nothing whatever the code does.
 - [ ] **Step 4: Think once more**, 30 minutes, about what is not in the table: password guessing (no rate limit, noted in `api-contract.md`), the fixed reset code in development mode, text inside a PDF that tells the model what to say. Write each down with its risk; do not fix anything here.
 - [ ] **Step 5:** Write `docs/reports/attack-review.md` in Vietnamese: the table with fresh results, the commit tried, and the list of Step 4.
 - [ ] **Step 6: Commit** `docs: attack review`
