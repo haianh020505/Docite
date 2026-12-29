@@ -25,8 +25,7 @@ older `python` ends with "requires a different Python". Then call a newer one by
 cd apps/api
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-# [dev] adds pytest and Ruff. Do this before the first start: the API creates storage/, and pip
-# then refuses to install this folder again.
+# [dev] adds pytest and Ruff
 pip install -e "../../ai[dev]" -e ".[dev]"
 Copy-Item .env.example .env
 # set GROQ_API_KEY, SECRET_KEY and INVITE_ENCRYPTION_KEY in .env; these print a secret and an invite key:

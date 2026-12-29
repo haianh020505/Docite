@@ -32,10 +32,9 @@ From `evals/`, with the API's virtual environment from the root README (any envi
 ../apps/api/.venv/Scripts/python.exe run_eval.py --label phase2-g448 --general-max-tokens 448 --reuse-index --with-generation
 ```
 
-- `build_corpus.py` downloads about 70 MB for `eval-t1..3`, then needs the slide decks of `eval-t4` in
-  `data/raw/`. They are not in the repository, so on a fresh clone it stops there with
-  `FileNotFoundError`. The first three tenants are complete by then: score them with
-  `--tenant eval-t1 --tenant eval-t2 --tenant eval-t3`.
+- The slide decks of `eval-t4` are not in the repository, so on a fresh clone `build_corpus.py` skips
+  them. Name the other tenants when you run the evaluation there: `--tenant eval-t1 --tenant eval-t2
+  --tenant eval-t3 --tenant eval-t5 --tenant eval-t6`.
 - `--tenant <tenant_id>` (repeatable) ingests and scores only those tenants, e.g.
   `run_eval.py --label phase2-t4-baseline --tenant eval-t4`; the default is every tenant.
 - `--kind <kind>` (repeatable) scores only `answerable`, `confusable` or `no_answer` questions, e.g.
