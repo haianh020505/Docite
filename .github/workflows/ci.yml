@@ -97,6 +97,22 @@ jobs:
       - name: Check models match migrations
         run: alembic check
 
+      - name: Migrations roll back
+        # Its own database: the downgrade drops every table.
+        env:
+          PGPASSWORD: docite
+          DATABASE_URL: postgresql+asyncpg://docite:docite@localhost:5432/docite_rollback
+        run: |
+          db() { psql -h localhost -U docite -v ON_ERROR_STOP=1 "$@"; }
+          db -d docite -c "CREATE DATABASE docite_rollback"
+          alembic upgrade head
+          db -d docite_rollback -f tests/sql/rollback_seed.sql
+          alembic downgrade 20261102_0007
+          db -d docite_rollback -f tests/sql/rollback_check.sql
+          alembic downgrade base
+          alembic upgrade head
+          alembic check
+
       - name: Pytest
         # Creating invites needs a key; a throwaway one keeps secrets out of the repository.
         run: |
