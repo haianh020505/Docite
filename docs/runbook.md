@@ -17,7 +17,7 @@ Get-Service -Name postgresql*
 cd apps/api
 python -m venv .venv
 .venv\Scripts\Activate.ps1
-pip install -e . -e ../../ai
+pip install -e "../../ai[dev]" -e ".[dev]"
 # Copy and edit env:
 Copy-Item .env.example .env
 uvicorn app.main:app --reload
@@ -36,16 +36,16 @@ npm run dev
 
 ```powershell
 # API tests
-cd apps/api; pytest -v
+cd apps/api; pytest -v   # INVITE_ENCRYPTION_KEY and DATABASE_URL must be set in .env
 
 # AI tests
 cd ai; pytest -v
 
 # Frontend lint + typecheck
-cd apps/web; npm run lint; npx tsc --noEmit
+cd apps/web; npm run lint; npx tsc --noEmit -p tsconfig.app.json
 
 # Evaluations
-cd evals; python run_eval.py
+cd evals; python run_eval.py --label smoke --tenant eval-t1 --limit 5   # xem evals/README.md
 ```
 
 ## Database Migrations

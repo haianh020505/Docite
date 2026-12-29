@@ -21,16 +21,20 @@ committed), reports (`reports/`, git-ignored) or any secret.
 
 ## Run
 
-From `evals/`, with the `ai/` virtual environment:
+From `evals/`, with the API's virtual environment from the root README (any environment with
+`docite-ai[dev]` works):
 
 ```powershell
-../ai/.venv/Scripts/python.exe tools/build_corpus.py          # once: download + verify PDFs
-../ai/.venv/Scripts/python.exe -m pytest tests -q             # unit tests
-../ai/.venv/Scripts/python.exe run_eval.py --label smoke --limit 5
-../ai/.venv/Scripts/python.exe run_eval.py --label phase2-g448 --general-max-tokens 448
-../ai/.venv/Scripts/python.exe run_eval.py --label phase2-g448 --general-max-tokens 448 --reuse-index --with-generation
+../apps/api/.venv/Scripts/python.exe tools/build_corpus.py          # once: download + verify PDFs
+../apps/api/.venv/Scripts/python.exe -m pytest tests -q             # unit tests
+../apps/api/.venv/Scripts/python.exe run_eval.py --label smoke --limit 5
+../apps/api/.venv/Scripts/python.exe run_eval.py --label phase2-g448 --general-max-tokens 448
+../apps/api/.venv/Scripts/python.exe run_eval.py --label phase2-g448 --general-max-tokens 448 --reuse-index --with-generation
 ```
 
+- The slide decks of `eval-t4` are not in the repository, so on a fresh clone `build_corpus.py` skips
+  them. Name the other tenants when you run the evaluation there: `--tenant eval-t1 --tenant eval-t2
+  --tenant eval-t3 --tenant eval-t5 --tenant eval-t6`.
 - `--tenant <tenant_id>` (repeatable) ingests and scores only those tenants, e.g.
   `run_eval.py --label phase2-t4-baseline --tenant eval-t4`; the default is every tenant.
 - `--kind <kind>` (repeatable) scores only `answerable`, `confusable` or `no_answer` questions, e.g.
