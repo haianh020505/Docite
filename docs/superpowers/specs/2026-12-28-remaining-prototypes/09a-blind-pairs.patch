@@ -1,0 +1,129 @@
+diff --git a/evals/tests/test_blind_pairs.py b/evals/tests/test_blind_pairs.py
+new file mode 100644
+index 0000000..6821ca5
+--- /dev/null
++++ b/evals/tests/test_blind_pairs.py
+@@ -0,0 +1,31 @@
++from types import SimpleNamespace
++
++import pytest
++
++from tools.blind_pairs import make, score
++
++QUESTIONS = {i: SimpleNamespace(text=f"hỏi {i}", reference_answer="mẫu") for i in ("q1", "q2")}
++
++
++def test_make_hides_the_run_and_skips_equal_answers():
++    text, key = make({"q1": "cũ", "q2": "giống"}, {"q1": "mới", "q2": "giống"}, QUESTIONS)
++
++    assert list(key) == ["q1"]
++    assert f"**{key['q1']}:** mới" in text
++    assert "q2" not in text
++
++
++def test_make_refuses_runs_with_different_questions():
++    with pytest.raises(SystemExit):
++        make({"q1": "a"}, {"q2": "a"}, QUESTIONS)
++
++
++def test_score_counts_from_the_new_answers_side():
++    key = {"q1": "A", "q2": "B", "q3": "A"}
++
++    assert score(key, {"q1": "A", "q2": "A", "q3": "="}) == (1, 1, 1)
++
++
++def test_score_needs_every_verdict():
++    with pytest.raises(SystemExit):
++        score({"q1": "A"}, {"q1": ""})
+diff --git a/evals/tools/blind_pairs.py b/evals/tools/blind_pairs.py
+new file mode 100644
+index 0000000..0305f75
+--- /dev/null
++++ b/evals/tools/blind_pairs.py
+@@ -0,0 +1,86 @@
++"""Compare the answers of two runs without knowing which run wrote which.
++
++Usage (from evals/):
++  python tools/blind_pairs.py make --base B1 B2 --new N1 N2     (labels in reports/)
++  python tools/blind_pairs.py score
++`make` writes .work/blind/pairs.md to read and .work/blind/verdicts.csv to fill in with A, B or =.
++The key stays in .work/blind/key.json; do not open it before every verdict is written.
++"""
++
++import argparse
++import csv
++import json
++import random
++import sys
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
++
++from dataset import ROOT, load_questions
++
++REPORTS, BLIND = ROOT / "reports", ROOT / ".work" / "blind"
++
++
++def answers(labels: list[str]) -> dict[str, str]:
++    return {
++        record["id"]: record["answer"] or "(không có câu trả lời)"
++        for label in labels
++        for record in json.loads((REPORTS / f"{label}.json").read_text(encoding="utf-8"))["records"]
++    }
++
++
++def make(base: dict[str, str], new: dict[str, str], questions: dict) -> tuple[str, dict[str, str]]:
++    """Return the text to read and, per question, which letter is the new answer."""
++    if base.keys() != new.keys():
++        sys.exit("the two runs hold different questions")
++    rng, key, parts = random.Random(7), {}, []
++    for question_id in sorted(base):
++        if base[question_id] == new[question_id]:
++            continue
++        key[question_id] = rng.choice("AB")
++        a, b = base[question_id], new[question_id]
++        if key[question_id] == "A":
++            a, b = b, a
++        question = questions[question_id]
++        parts.append(
++            f"## {question_id}\n\n**Hỏi:** {question.text}\n\n"
++            f"**Đáp án mẫu:** {question.reference_answer}\n\n**A:** {a}\n\n**B:** {b}\n"
++        )
++    return "\n".join(parts), key
++
++
++def score(key: dict[str, str], verdicts: dict[str, str]) -> tuple[int, int, int]:
++    """Return how many answers got better, worse and stayed equal."""
++    missing = [i for i in key if verdicts.get(i) not in ("A", "B", "=")]
++    if missing:
++        sys.exit(f"no verdict (A, B or =) for: {', '.join(missing)}")
++    better = sum(verdicts[i] == letter for i, letter in key.items())
++    equal = sum(verdicts[i] == "=" for i in key)
++    return better, len(key) - better - equal, equal
++
++
++def main() -> None:
++    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
++    parser.add_argument("mode", choices=["make", "score"])
++    parser.add_argument("--base", nargs="+", default=[])
++    parser.add_argument("--new", nargs="+", default=[])
++    args = parser.parse_args()
++    if args.mode == "make":
++        questions = {q.id: q for q in load_questions(ROOT / "datasets" / "questions.jsonl")}
++        text, key = make(answers(args.base), answers(args.new), questions)
++        BLIND.mkdir(parents=True, exist_ok=True)
++        (BLIND / "pairs.md").write_text(text, encoding="utf-8")
++        (BLIND / "key.json").write_text(json.dumps(key), encoding="utf-8")
++        rows = "id,verdict\n" + "".join(f"{question_id},\n" for question_id in key)
++        (BLIND / "verdicts.csv").write_text(rows, encoding="utf-8")
++        print(f"{len(key)} pairs to read in {BLIND / 'pairs.md'}")
++        return
++    key = json.loads((BLIND / "key.json").read_text(encoding="utf-8"))
++    with (BLIND / "verdicts.csv").open(encoding="utf-8-sig", newline="") as file:
++        verdicts = {r["id"]: r["verdict"].strip().upper() for r in csv.DictReader(file)}
++    better, worse, equal = score(key, verdicts)
++    print(f"better {better}, worse {worse}, equal {equal}, net {better - worse:+d}")
++
++
++if __name__ == "__main__":
++    main()

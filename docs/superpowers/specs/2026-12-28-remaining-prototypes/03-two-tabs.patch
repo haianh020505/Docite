@@ -1,0 +1,39 @@
+diff --git a/apps/web/e2e/auth.spec.ts b/apps/web/e2e/auth.spec.ts
+index f76573e..ed212dd 100644
+--- a/apps/web/e2e/auth.spec.ts
++++ b/apps/web/e2e/auth.spec.ts
+@@ -209,3 +209,34 @@ test("sign-in shows the same solid focus ring as the app", async ({ page }) => {
+   await back.focus();
+   await expect(back).toHaveCSS("outline-color", "rgb(30, 58, 138)");
+ });
++
++test("two tabs never refresh at the same time", async ({ context }) => {
++  let running = 0;
++  let most = 0;
++  let calls = 0;
++  const refresh = async () => {
++    calls += 1;
++    running += 1;
++    most = Math.max(most, running);
++    await new Promise((resolve) => setTimeout(resolve, 300));
++    running -= 1;
++    return { json: { access_token: "token" } };
++  };
++  const tabs = [await context.newPage(), await context.newPage()];
++  for (const tab of tabs) await mockApi(tab, { "POST /v1/auth/refresh": refresh });
++
++  await Promise.all(tabs.map((tab) => tab.goto("/app/documents")));
++
++  for (const tab of tabs) {
++    await expect(tab.getByRole("heading", { level: 1, name: "Kho tài liệu" })).toBeVisible();
++  }
++  expect(calls).toBe(2);
++  expect(most).toBe(1);
++});
++
++test("the session is restored without Web Locks", async ({ page }) => {
++  await page.addInitScript(() => Object.defineProperty(navigator, "locks", { value: undefined }));
++  await mockApi(page);
++  await page.goto("/app/documents");
++  await expect(page.getByRole("heading", { level: 1, name: "Kho tài liệu" })).toBeVisible();
++});
