@@ -1,5 +1,6 @@
 """Required security tests: auth, roles, tenant isolation and user-private chat over the API."""
 
+import base64
 import uuid
 
 import httpx
@@ -194,3 +195,17 @@ async def test_chat_is_private_to_its_owner_even_for_admins(context):
     listed = (await client.get("/v1/chat/sessions", headers=a_member)).json()["items"]
     owned = [item for item in listed if item["id"] == session_id]
     assert len(owned) == 1 and owned[0]["title"] != "stolen"
+
+
+async def test_token_with_another_tenant_is_rejected(context):
+    client, tenant_ids = context
+    a_admin, *_ = await tenant_with_member(client, tenant_ids)
+    b_admin, *_ = await tenant_with_member(client, tenant_ids)
+    header, payload, signature = a_admin["Authorization"].removeprefix("Bearer ").split(".")
+    b_payload = b_admin["Authorization"].split(".")[1]
+    unsigned = base64.urlsafe_b64encode(b'{"alg":"none","typ":"JWT"}').rstrip(b"=").decode()
+
+    for token in (f"{header}.{b_payload}.{signature}", f"{unsigned}.{b_payload}."):
+        forged = {"Authorization": f"Bearer {token}"}
+        assert (await client.get("/v1/documents", headers=forged)).status_code == 401
+    assert (await client.get("/v1/documents", headers=b_admin)).status_code == 200
