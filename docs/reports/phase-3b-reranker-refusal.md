@@ -192,6 +192,45 @@ thêm 120 câu (`"split": "holdout"`) viết từ các trang lấy ngẫu nhiên
 - 0 rò rỉ giữa các tổ chức. Thời gian p50/p95 là 1.380/2.648 ms, câu không dấu 1.620/2.618 ms.
 - Chưa sinh câu trả lời bằng Groq cho 120 câu này.
 
+## ROUGE-L trên đủ sáu tổ chức
+
+12 câu có đáp án đầu tiên của mỗi tổ chức, `openai/gpt-oss-120b`, 0 câu lỗi, 0 rò rỉ. `t2` đến `t5` chạy ngày
+2026-12-29 trên bản cuối. `t1` và `t6` lấy từ lượt 2026-12-26, trước lần sửa sau review. `t4` chạy lại vì `t4-a06` khi
+đó bị từ chối nhầm, nay đã được trả lời đúng. Cột cuối là kết quả đọc cả 72 câu trả lời cạnh đáp án mẫu; câu đáng nghi
+và câu có ROUGE-L dưới 0,2 được đối chiếu với trang PDF.
+
+| Tổ chức | Recall@5 | MRR | ROUGE-L | Sai hoặc thiếu ý chính |
+|---|---|---|---|---|
+| t1 | 1,000 | 1,000 | 0,568 | 1 |
+| t2 | 1,000 | 0,917 | 0,542 | 1 |
+| t3 | 1,000 | 0,917 | 0,479 | 0 |
+| t4 | 1,000 | 1,000 | 0,523 | 0 |
+| t5 | 0,833 | 0,628 | 0,414 | 1 |
+| t6 | 1,000 | 0,819 | 0,260 | 2, và 1 câu nói không tìm thấy |
+| **Trung bình** | **0,972** | **0,880** | **0,464** | **5/72, và 1 câu không tìm thấy** |
+
+Cả năm câu sai đều có kèm trích dẫn:
+
+- `t1-a09`: nêu hai khát vọng, trang 57 có bốn. Đáp án mẫu cũng thiếu một, vì chỉ ghi ba.
+- `t2-a03`: gỗ Nhóm IIA trong rừng đặc dụng tự nhiên là từ 01 đến dưới 03 m³. Mô hình lấy mức 05 đến dưới 10 m³ của
+  điểm ngay trước đó.
+- `t5-a01`: thiếu bản cam kết khi chứng chỉ bị mất, dù nó nằm ngay dưới đơn đề nghị ở trang 3.
+- `t6-a05`: lấy số ở sai cột (34.409 thay vì 206.234 triệu đồng).
+- `t6-a12`: lấy tài sản thuê tài chính thay cho tài sản sở hữu, như đã nêu ở trên. `t6-a04` có số liệu ở trang 6 nhưng
+  mô hình nói không tìm thấy.
+
+Cách đọc ROUGE-L:
+
+- **ROUGE-L không cho biết câu trả lời đúng hay sai.** Trong 6 câu dưới 0,2 có 3 câu đúng (`t1-a11`, `t4-a07`,
+  `t5-a05`), còn `t2-a03` sai mà được 0,57. Chỉ dùng nó để so hai bản với nhau.
+- `t6` thấp một phần vì đáp án mẫu chỉ là một con số, còn câu trả lời là cả câu.
+- Ở `t5`, `t5-a02` và `t5-a11` không có trang đúng trong 5 đoạn đầu, nhưng câu trả lời vẫn đúng.
+
+Hai lỗi hiển thị nhỏ: `t6-a11` để lộ ký hiệu trích dẫn riêng của mô hình (`【1†L1-L7】`), và 5/72 câu dùng dấu chấm
+kiểu Trung Quốc (`。`). Cả hai chưa sửa.
+
+Giới hạn: mỗi câu chạy một lần, và một người đọc biết trước đáp án mẫu.
+
 ## Kiểm tra
 
 - Test của `ai`, `evals`, API đều qua. Test không bao giờ tải mô hình thật.
