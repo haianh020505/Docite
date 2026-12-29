@@ -265,8 +265,9 @@ test("signed-in visitor goes to the workspace", async ({ page }) => {
 });
 
 test("skip link reaches the content", async ({ page }) => {
-  await page.keyboard.press("Tab");
   const skip = page.getByRole("link", { name: "Bỏ qua menu" });
+  await skip.waitFor({ state: "attached" }); // the load event can come before the first render
+  await page.keyboard.press("Tab");
   await expect(skip).toBeFocused();
   await expect(skip).toBeInViewport();
   await page.keyboard.press("Enter");
